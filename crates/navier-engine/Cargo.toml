@@ -1,0 +1,20 @@
+[package]
+name = "navier-engine"
+description = "The hybrid runtime: pins the busy-spin engine thread, owns the SPSC rings and control plane."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# Programs against navier-venue only — must NOT gain a navier-hyperliquid edge.
+[dependencies]
+navier-core = { workspace = true }
+navier-venue = { workspace = true }
+navier-book = { workspace = true }
+navier-signal = { workspace = true }
+navier-strategy = { workspace = true }
+navier-risk = { workspace = true }
+navier-oms = { workspace = true }
+
+[lints]
+workspace = true

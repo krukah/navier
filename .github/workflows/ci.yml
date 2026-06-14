@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# The Phase-0 gate set (CONVENTIONS §7, ROADMAP Gate 0). The jitter/allocation
+# regression benches are deliberately NOT here — they need the target box and are
+# nightly/manual (CONVENTIONS §7, TODO-VERIFY).
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: "-D warnings"
+
+jobs:
+  check:
+    name: fmt · clippy · test · doc
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # rust-toolchain.toml pins the channel + components (rustfmt, clippy).
+      - uses: Swatinem/rust-cache@v2
+      - name: Formatting
+        run: cargo fmt --all --check
+      - name: Clippy (warnings denied)
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Build
+        run: cargo build --workspace --all-targets
+      - name: Test (incl. the dependency-direction architecture gate)
+        run: cargo test --workspace
+      - name: Docs (broken intra-doc links denied)
+        run: RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps
+
+  deny:
+    name: cargo-deny (licenses · advisories · bans)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2

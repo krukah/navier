@@ -1,0 +1,6 @@
+# Pin the toolchain so CI and every dev agree (CONVENTIONS §7).
+# TODO-VERIFY: settle on an exact pinned version (e.g. "1.85.0") once the team's
+# baseline is fixed; "stable" is the Phase-0 placeholder. Edition 2024 needs >= 1.85.
+[toolchain]
+channel = "stable"
+components = ["rustfmt", "clippy"]

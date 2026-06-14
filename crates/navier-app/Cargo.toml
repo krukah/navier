@@ -1,0 +1,30 @@
+[package]
+name = "navier-app"
+description = "Composition root + binaries: live trader, recorder, replay/backtest runner. The only crate naming navier-hyperliquid."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "navier"
+path = "src/main.rs"
+
+# The composition root: the ONLY crate permitted to depend on navier-hyperliquid, and
+# the only crate permitted to use anyhow (CONVENTIONS §2).
+[dependencies]
+navier-core = { workspace = true }
+navier-venue = { workspace = true }
+navier-book = { workspace = true }
+navier-signal = { workspace = true }
+navier-record = { workspace = true }
+navier-strategy = { workspace = true }
+navier-risk = { workspace = true }
+navier-oms = { workspace = true }
+navier-engine = { workspace = true }
+navier-sim = { workspace = true }
+navier-hyperliquid = { workspace = true }
+anyhow = { workspace = true }
+
+[lints]
+workspace = true

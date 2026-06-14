@@ -1,6 +1,58 @@
-[package]
-name = "navier"
+[workspace]
+resolver = "3"
+members = [
+    "crates/navier-core",
+    "crates/navier-book",
+    "crates/navier-venue",
+    "crates/navier-signal",
+    "crates/navier-record",
+    "crates/navier-strategy",
+    "crates/navier-risk",
+    "crates/navier-oms",
+    "crates/navier-engine",
+    "crates/navier-hyperliquid",
+    "crates/navier-sim",
+    "crates/navier-app",
+    "tools/navier-dep-check",
+]
+
+[workspace.package]
 version = "0.1.0"
 edition = "2024"
+license = "UNLICENSED"
+publish = false
 
-[dependencies]
+# Internal crates are referenced via the workspace dependency table so the DAG is
+# declared in exactly one place (root) and inherited by `<dep>.workspace = true`.
+[workspace.dependencies]
+navier-core = { path = "crates/navier-core" }
+navier-book = { path = "crates/navier-book" }
+navier-venue = { path = "crates/navier-venue" }
+navier-signal = { path = "crates/navier-signal" }
+navier-record = { path = "crates/navier-record" }
+navier-strategy = { path = "crates/navier-strategy" }
+navier-risk = { path = "crates/navier-risk" }
+navier-oms = { path = "crates/navier-oms" }
+navier-engine = { path = "crates/navier-engine" }
+navier-hyperliquid = { path = "crates/navier-hyperliquid" }
+navier-sim = { path = "crates/navier-sim" }
+# Third-party.
+thiserror = "2"
+anyhow = "1"
+toml = "0.8"
+
+# Workspace-wide lints, inherited by every crate via `[lints] workspace = true`.
+# Rationale lives in docs/CONVENTIONS.md §2, §3, §7.
+[workspace.lints.rust]
+unsafe_code = "deny"          # crates needing unsafe opt in locally with a // SAFETY: note (CONVENTIONS §7)
+missing_docs = "warn"         # every public item carries a doc comment (CONVENTIONS §7)
+unreachable_pub = "warn"
+
+[workspace.lints.rustdoc]
+broken_intra_doc_links = "deny"
+
+[workspace.lints.clippy]
+# NOTE (CONVENTIONS §3/§7, open question): the full hot-path `disallowed-methods`
+# ban list (unwrap/expect/panic/f64-money/HashMap-order) is deliberately deferred —
+# it must be scoped to hot-path modules so it does not fire in test code. Tracked as
+# TODO-VERIFY in CONVENTIONS §7. The default clippy set runs under `-D warnings`.

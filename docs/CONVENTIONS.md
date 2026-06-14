@@ -226,6 +226,31 @@ Hyperliquid action correctness is signature-critical and is **encoded once in `n
 
 ---
 
+## 10. Style & taste
+
+Applies to **every** Rust file in the repo. `cargo fmt` does not enforce most of these.
+
+- **Blank lines go BETWEEN blocks, never INSIDE them.** A block is anything with a body (`fn`, `impl`, `trait`, `struct`, `enum`, `mod`).
+  - **Inside a fn body: no blank lines.** Cuddle statements together, even across logical sections. Don't separate comment-labeled sections with blanks — if a fn needs visual sections, split it into multiple fns.
+  - **Between fns in an `impl`/`trait`: one blank line.** `cargo fmt` does not add this. Bulk fix (run once per indent level): `perl -i -0pe 's/\n(    \})\n(    (?:pub(?:\([^)]+\))? )?(?:async |const |unsafe )*fn )/\n$1\n\n$2/g'`
+  - **Between trait associated types/consts and the first `fn`: one blank line** (after the last associated item, not between successive `type`/`const`).
+  - **Between module-level blocks: one blank line** (rustfmt usually handles this).
+- **Glob imports over explicit lists:** `use crate::module::*;`, not `use crate::module::{Foo, Bar};`.
+- **One-word variable names** where you can — it forces clear semantics, and underscores are ugly. Keep coupled variables the same character length for visual alignment / manifest function shape.
+- **Fully-qualified library symbols** at call sites, unless it scatters across lines or gets messy.
+- **Inline single-use bindings.** A variable used exactly once must be inlined unless the compiler forbids it.
+- **Method chains over serial reassignment.** The cleanest fn is one chained statement.
+- **Iterators over explicit `for`/`while`/`loop`.** Use chained iterators + short closures; explicit loops only for side effects, mutation, or `async`.
+- **No needless type hints.** Let inference work; reach for turbofish when it fails, explicit hints only as last resort.
+- **Use the `navier-core` newtypes** (`Price`/`Qty`/`Notional`/`SignedQty`/`Side`) — never bare `f64`/integers for money, size, or direction on the order path (§1). Float lives only inside signal/strategy math.
+- **`where` clauses for trait bounds**, never inline `<T: Bound>`.
+- **No `pub` fields.** Expose data through shallow one-liner accessors returning `&T`/`&mut T` (or a `Copy` for small newtypes). Preserves encapsulation; makes refactoring internals painless.
+- **Re-export from the parent module.** A `pub` symbol's parent `lib.rs`/`mod` re-exports it (`mod foo; pub use foo::*;`) unless it collides.
+
+> Carryover: `navier-core` currently uses `pub` newtype/DTO fields from the Phase-0 pass; retrofit to accessors as those modules are touched.
+
+---
+
 ## Open questions
 
 Deliberately deferred; resolve before or during implementation. External facts marked **TODO-VERIFY** are unconfirmed against the live venue / a fresh benchmark.

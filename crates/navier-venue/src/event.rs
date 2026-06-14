@@ -2,16 +2,7 @@
 //!
 //! SKETCH (ADR-0004): shapes are illustrative, not field-level binding.
 
-use navier_core::{AssetId, Cloid, MonoInstant, Oid, Price, Qty, Side, WallMs};
-
-/// One aggregated price level in an L2 book.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct BookLevel {
-    /// Level price.
-    pub price: Price,
-    /// Total resting size at this level.
-    pub qty: Qty,
-}
+use navier_core::{AssetId, Cloid, Level, MonoInstant, Oid, Price, Qty, Side, WallMs};
 
 /// A public trade print.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,9 +30,9 @@ pub enum MarketEvent {
         /// Instrument.
         asset: AssetId,
         /// Bid levels, best first.
-        bids: Vec<BookLevel>,
+        bids: Vec<Level>,
         /// Ask levels, best first.
-        asks: Vec<BookLevel>,
+        asks: Vec<Level>,
         /// Engine monotonic receive time.
         t_mono: MonoInstant,
         /// Wall-clock receive time.
@@ -52,9 +43,9 @@ pub enum MarketEvent {
         /// Instrument.
         asset: AssetId,
         /// Best bid, if any.
-        bid: Option<BookLevel>,
+        bid: Option<Level>,
         /// Best ask, if any.
-        ask: Option<BookLevel>,
+        ask: Option<Level>,
         /// Engine monotonic receive time.
         t_mono: MonoInstant,
     },

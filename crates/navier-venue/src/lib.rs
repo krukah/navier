@@ -17,5 +17,5 @@ mod traits;
 
 pub use command::{OrderAction, OrderPlan, PlaceOrder};
 pub use error::VenueError;
-pub use event::{AccountSnapshot, BookLevel, MarketEvent, Trade};
+pub use event::{AccountSnapshot, MarketEvent, Trade};
 pub use traits::{AccountState, ExecutionSink, MarketDataSource};

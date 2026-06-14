@@ -131,7 +131,7 @@ impl Qty {
         if !raw.is_finite() || raw <= 0.0 {
             return Err(CoreError::InvalidQty(raw));
         }
-        let v = round_to_decimals(raw, inst.sz_decimals as i32, mode);
+        let v = round_to_decimals(raw, inst.sz_decimals() as i32, mode);
         let mantissa = (v * SCALE as f64).round() as i64;
         if mantissa <= 0 {
             return Err(CoreError::InvalidQty(raw));
@@ -208,12 +208,12 @@ mod tests {
 
     fn btc() -> Instrument {
         // BTC-like: szDecimals = 5 ⇒ max 1 price decimal, and <=5 sig figs.
-        Instrument::new(AssetId(0), "BTC", 5, 50)
+        Instrument::new(AssetId::new(0), "BTC", 5, 50)
     }
 
     fn sol() -> Instrument {
         // SOL-like: szDecimals = 2 ⇒ max 4 price decimals.
-        Instrument::new(AssetId(2), "SOL", 2, 20)
+        Instrument::new(AssetId::new(2), "SOL", 2, 20)
     }
 
     #[test]

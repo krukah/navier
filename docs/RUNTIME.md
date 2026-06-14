@@ -12,21 +12,24 @@ Concretely, this means the runtime is optimized so that the variance of our inte
 
 Two planes, communicating only through two lock-free SPSC rings. This split is the load-bearing decision of the whole system.
 
-```
-            ┌──────────────────────── CONTROL PLANE (tokio multi-thread) ─────────────────────────┐
-            │  WS reader tasks  REST info/exchange  action sender  liveness/scheduleCancel         │
-            │  reconnect/resync supervisor   rate-limit governor   telemetry/recorder drains       │
-            └───────────────┬───────────────────────────────────────────────▲────────────────────┘
-                            │ MarketEvent (normalized,                       │ OrderPlan
-                            │ incl. looped-back own fills/order-updates)      │
-                       ┌────▼─────────── ingress ring ──────┐        ┌────────┴──── egress ring ────┐
-                       │  SPSC, fixed cap, alloc-free        │        │  SPSC, fixed cap, alloc-free │
-                       └────┬────────────────────────────────┘        └────────▲─────────────────────┘
-                            │ drain (batched)                                   │ publish
-            ┌───────────────▼──────────────── ENGINE / HOT PATH ───────────────┴────────────────────┐
-            │  core-pinned, busy-spin std::thread:  book → signal → strategy → allocator → risk → oms │
-            │  allocation-free & syscall-free in steady state;  TSC clock;  no .await, no lock         │
-            └────────────────────────────────────────────────────────────────────────────────────────┘
+```mermaid
+flowchart TB
+    subgraph CP["CONTROL PLANE — tokio multi-thread (makes no quoting decisions)"]
+        cp1["WS readers · REST info/exchange · action sender · liveness / scheduleCancel"]
+        cp2["reconnect/resync supervisor · rate-limit governor · telemetry / recorder drains"]
+    end
+
+    ing["INGRESS RING<br/>SPSC · fixed cap · alloc-free"]
+    egr["EGRESS RING<br/>SPSC · fixed cap · alloc-free"]
+
+    subgraph ENG["ENGINE / HOT PATH — core-pinned, busy-spin std::thread"]
+        eng1["book → signal → strategy → allocator → risk → oms<br/>alloc-free & syscall-free steady state · TSC clock · no .await, no lock"]
+    end
+
+    cp1 -->|"MarketEvent — normalized,<br/>incl. looped-back own fills/order-updates"| ing
+    ing -->|"drain (batched)"| eng1
+    eng1 -->|OrderPlan| egr
+    egr -->|publish| cp2
 ```
 
 - **Control plane** = the tokio multi-thread runtime. Owns _all_ I/O and orchestration: WS/REST connections, subscriptions, account-state sync, signing and sending actions, the `scheduleCancel` heartbeat, reconnect/resync, rate-limit governance, telemetry, recording. **It makes no quoting decisions.**

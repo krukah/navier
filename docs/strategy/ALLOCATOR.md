@@ -9,11 +9,18 @@ This document is where the conflict-resolution and weighting policy lives — th
 
 ## 1. Role and position in the pipeline
 
-```
-strategies (N, each pure) ──▶ Allocator (compose) ──▶ navier-risk (gate) ──▶ OMS (diff) ──▶ egress ring
-   MM    ─▶ IntentBuf + target_inventory          ▲
-   CARRY ─▶ IntentBuf + target_inventory     this document
-   PRED  ─▶ IntentBuf + target_inventory
+```mermaid
+flowchart LR
+    subgraph STRAT["strategies (N, each pure)<br/>IntentBuf + target_inventory"]
+        direction TB
+        mm["MM"]
+        carry["CARRY"]
+        pred["PREDICTION"]
+    end
+    STRAT --> alloc["Allocator<br/>(compose — this document)"]
+    alloc --> risk["navier-risk<br/>(gate)"]
+    risk --> oms["OMS<br/>(diff)"]
+    oms --> egr["egress ring"]
 ```
 
 Step 5 of the engine spin loop ([RUNTIME.md](../RUNTIME.md), [FRAMEWORK.md](./FRAMEWORK.md) §1): after every enabled strategy has written into the reused `IntentBuf`, before the risk gate.

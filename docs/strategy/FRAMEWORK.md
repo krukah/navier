@@ -20,21 +20,23 @@ The payoff is the same payoff CFR gets from purity: testability in isolation, re
 
 The framework owns steps 3–6 of the engine spin loop (the full loop is specified in [../RUNTIME.md](../RUNTIME.md#3-the-engine-spin-loop)). Each iteration, on the core-pinned busy-spin engine thread, allocation-free in steady state:
 
-```
-ingress ring ──▶ [1] apply MarketEvents to book        (navier-book)
-                 [2] recompute affected signals          (navier-signal) ──┐
-                 [3] update InventoryView from own fills  (navier-oms loopback) │
-                                                                              ▼
-                 [4] for each enabled Strategy:  on_features(&snap, &inv, &mut buf)   ◀── FeatureSnapshot
-                       MM ─▶ QuoteIntents     (navier-strategy)
-                       CARRY ─▶ QuoteIntents
-                       PREDICTION ─▶ QuoteIntents
-                                                                              │
-                 [5] Allocator.compose(intents) ─▶ one net target book/instr  │  (navier-strategy)
-                                                                              ▼
-                 [6] risk.check(target)  ─clamp/scale/veto─▶  approved target  (navier-risk)
-                 [7] oms.diff(approved)  ─▶  OrderPlan                          (navier-oms)
-egress ring ◀────────────────────────────────────────────────────────────────┘
+```mermaid
+flowchart TB
+    ing["ingress ring"] --> s1["[1] apply MarketEvents to book<br/>(navier-book)"]
+    s1 --> s2["[2] recompute affected signals<br/>(navier-signal)"]
+    s2 --> s3["[3] update InventoryView from own fills<br/>(navier-oms loopback)"]
+    s3 --> s4
+    snap["FeatureSnapshot"] -.-> s4
+    subgraph s4["[4] for each enabled Strategy — on_features(&snap, &inv, &mut buf) · navier-strategy"]
+        direction TB
+        mm["MM ─▶ QuoteIntents"]
+        carry["CARRY ─▶ QuoteIntents"]
+        pred["PREDICTION ─▶ QuoteIntents"]
+    end
+    s4 --> s5["[5] Allocator.compose(intents)<br/>→ one net target book / instrument (navier-strategy)"]
+    s5 --> s6["[6] risk.check(target)<br/>clamp/scale/veto → approved target (navier-risk)"]
+    s6 --> s7["[7] oms.diff(approved) → OrderPlan<br/>(navier-oms)"]
+    s7 --> egr["egress ring"]
 ```
 
 Three hard rules the framework lives under, inherited from the canon ([conventions](../DECISIONS.md#conventions)):

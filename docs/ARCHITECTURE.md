@@ -30,53 +30,47 @@ scheduler.
 
 ## Component diagram
 
-```
-                          HYPERLIQUID  (WS / REST  —  public internet / AWS)
-                                 │  RTT dominates the wire (~tens of ms)
-        ┌────────────────────────┼───────────────────────────────────────────┐
-        │ inbound feeds                                       outbound actions │
-        ▼                                                                      ▲
-┌───────────────────────────────── CONTROL PLANE  (tokio multi-thread) ───────────────┐
-│                                                                                       │
-│  WS reader tasks            action sender             liveness            rate-limit  │
-│  l2Book / bbo / trades      drains egress ring        scheduleCancel      governor    │
-│  activeAssetCtx             msgpack + EIP-712 sign     dead-man's switch   (IP weight, │
-│  user: orderUpdates,        WS 'post' (REST fallback)  + WS ping ~50s      per-addr)   │
-│        userFills,                  ▲                                                   │
-│        userEvents                  │                  reconnect / resync supervisor    │
-│      │  parse (sonic-rs,           │                  re-subscribe, re-seed from        │
-│      │  borrowed/zero-copy)        │                  isSnapshot + info queries,         │
-│      ▼  normalize → navier-core    │                  reconcile OMS on every connect     │
-│  ┌──────────────┐                  │                                                    │
-│  │ MarketEvent  │   own fills/order-updates looped back as MarketEvents ───┐            │
-│  └──────┬───────┘                  │                                       │            │
-│         │                          │                                       │            │
-└─────────┼──────────────────────────┼───────────────────────────────────────┼──────────┘
-          │                          │                                       │
-   ╔══════▼═══════╗  INGRESS RING     ║  EGRESS RING        ╔═════════════════▼═══════════╗
-   ║  SPSC (POD,  ║  control → engine  ║  engine → control   ║   recorder TAP (off-path)   ║
-   ║  no alloc)   ║                    ║                     ║   drained on a low-priority ║
-   ╚══════╤═══════╝                    ╚═══════▲════════════ ║   thread, never in-loop     ║
-          │                                    │             ╚═════════════════════════════╝
-          │                                    │                    navier-record → disk
-┌─────────▼────────────────────────────────────┼──────── ENGINE / HOT PATH ───────────────┐
-│           core-pinned, busy-spin std::thread  │   allocation-free, syscall-free steady    │
-│                                               │                                            │
-│  drain ingress (batched)                      │   push OrderPlan onto egress              │
-│        │                                      │            ▲                              │
-│        ▼                                      │            │                              │
-│  navier-book      → navier-signal  →  navier-strategy  →  Allocator  →  navier-risk  →  navier-oms
-│  in-place L2        FeatureSnapshot    QuoteIntents       net target    clamp/scale/   diff target vs
-│  reconstruct        (microprice,       per strategy       book per      veto;          believed resting
-│  + BBO              OFI, CVD,           (pure fns)         instrument    kill switch /   → minimal OrderPlan
-│                     VPIN, funding,                        (one shared   connectivity    (place/cancel/
-│                     lead-lag)                             order set)    state)          batchModify)
-└───────────────────────────────────────────────────────────────────────────────────────────┘
+```mermaid
+flowchart TB
+    HL["HYPERLIQUID — WS / REST<br/>(public internet / AWS; RTT ~tens of ms dominates the wire)"]
 
-       SIM SUBSTITUTION: navier-sim provides an in-memory navier-venue impl + virtual
-       Clock, fed by navier-record data, and runs the SAME book→signal→strategy→
-       allocator→risk→oms code paths. navier-hyperliquid is simply not present.
+    subgraph CP["CONTROL PLANE — tokio multi-thread (makes no quoting decisions)"]
+        WS["WS reader tasks<br/>l2Book · bbo · trades · activeAssetCtx<br/>user: orderUpdates · userFills · userEvents<br/>parse (sonic-rs, zero-copy) → normalize → navier-core"]
+        ME(["MarketEvent"])
+        SEND["action sender<br/>drain egress · msgpack + EIP-712 sign · WS 'post' (REST fallback)"]
+        LIVE["liveness<br/>scheduleCancel dead-man's switch + WS ping ~50s"]
+        GOV["rate-limit governor<br/>IP weight · per-addr budget"]
+        SUP["reconnect / resync supervisor<br/>re-subscribe · re-seed from isSnapshot + info queries<br/>reconcile OMS on every connect"]
+        WS --> ME
+    end
+
+    ING["INGRESS RING — SPSC (POD, no alloc)<br/>control → engine"]
+    EGR["EGRESS RING — SPSC<br/>engine → control"]
+    REC["recorder TAP (off-path)<br/>navier-record → disk<br/>drained on a low-priority thread, never in-loop"]
+
+    subgraph ENG["ENGINE / HOT PATH — core-pinned, busy-spin std::thread (alloc-free, syscall-free steady state)"]
+        direction LR
+        BOOK["navier-book<br/>in-place L2 + BBO"] --> SIG["navier-signal<br/>FeatureSnapshot<br/>(microprice, OFI, CVD,<br/>VPIN, funding, lead-lag)"]
+        SIG --> STR["navier-strategy<br/>QuoteIntents per strategy<br/>(pure fns)"]
+        STR --> ALLOC["Allocator<br/>net target book<br/>per instrument"]
+        ALLOC --> RISK["navier-risk<br/>clamp / scale / veto<br/>kill switch"]
+        RISK --> OMS["navier-oms<br/>diff target vs resting<br/>→ minimal OrderPlan<br/>(place/cancel/batchModify)"]
+    end
+
+    HL -->|inbound feeds| WS
+    SEND -->|outbound actions| HL
+    LIVE -.ping / scheduleCancel.-> HL
+    SUP -.reconnect / resync.-> HL
+    GOV -.governs.-> SEND
+    ME -->|control → engine| ING --> BOOK
+    OMS --> EGR -->|engine → control| SEND
+    ENG -.off-path tap.-> REC
 ```
+
+> **Sim substitution.** `navier-sim` provides an in-memory `navier-venue` impl + virtual
+> `Clock`, fed by `navier-record` data, and runs the SAME
+> `book → signal → strategy → allocator → risk → oms` code paths. `navier-hyperliquid`
+> is simply not present.
 
 Read the engine row left-to-right: that is the steady-state quote cycle. Read the
 control plane as a set of independently supervised, restartable tokio tasks that feed
@@ -107,37 +101,37 @@ programs against `navier-venue` traits so the engine and sim stay venue-agnostic
 
 ### Dependency DAG
 
+```mermaid
+flowchart TD
+    core["navier-core<br/>(root: Clock, newtypes, AssetId — used by all)"]
+    book["navier-book"]
+    venue["navier-venue"]
+    signal["navier-signal"]
+    record["navier-record"]
+    strategy["navier-strategy"]
+    risk["navier-risk"]
+    oms["navier-oms"]
+    engine["navier-engine<br/>(programs against venue —<br/>does NOT depend on hyperliquid)"]
+    hl["navier-hyperliquid<br/>(impl of venue)"]
+    sim["navier-sim<br/>(impl of venue)"]
+    app["navier-app<br/>(composition root —<br/>names hyperliquid + sim)"]
+
+    book --> core
+    venue --> core
+    signal --> core & book
+    record --> core & venue
+    strategy --> core & signal
+    risk --> core & signal
+    oms --> core & venue
+    engine --> book & venue & signal & strategy & risk & oms
+    hl --> book & venue
+    sim --> book & venue & signal & strategy & risk & oms & record
+    app --> engine & hl & sim
 ```
-                              navier-core
-            ┌───────────┬──────────┬─────────┬──────────────┐
-            ▼           ▼          ▼         ▼              ▼
-       navier-book  navier-    navier-   navier-       (Clock, newtypes,
-            │        venue      signal*   record        AssetId used by all)
-            │          │          ▲ *signal also deps book
-            │          │          │
-            ▼          │          ▼
-   (book feeds signal) │     navier-strategy ──┐
-            │          │          │            │ (strategy deps signal)
-            │          │          ▼            │
-            │          │     navier-risk  (deps core, signal)
-            │          ▼
-            │     navier-oms   (deps core, venue)
-            │          │
-            ▼          ▼
-        ┌──────── navier-engine ────────┐   deps: core, venue, book,
-        │   (programs against venue)    │         signal, strategy, risk, oms
-        │                               │   ── does NOT dep navier-hyperliquid ──
-        └───────────────┬───────────────┘
-                        │
-            navier-hyperliquid (impl of venue)        navier-sim (impl of venue,
-                        │       deps core, venue, book   deps core, venue, book, signal,
-                        │                                strategy, risk, oms, record)
-                        └──────────────┬────────────────────────┘
-                                       ▼
-                                   navier-app
-                       (composition root — names hyperliquid + sim,
-                        injects the concrete venue into engine)
-```
+
+Edges point from each crate to what it depends on. `navier-app` depends on every
+crate; the edges shown (`engine`, `hyperliquid`, `sim`) are the ones it wires directly,
+which transitively pull the rest.
 
 The edges that matter and must hold in review (later: `cargo-deny` / an architecture
 test):

@@ -11,17 +11,24 @@ The framing from the canon holds throughout: the venue is reached over WebSocket
 
 Three flows, one set of types:
 
-```
-                 navier-core domain types (Price/Qty/AssetId/Cloid/timestamps/Clock)
-                                    |
-        +---------------------------+---------------------------+
-        |                           |                           |
-   LIVE (Rust)                 SIM (Rust)                RESEARCH (Python/Polars)
-   navier-engine          navier-sim replays            reads recorded format,
-   real venue feeds  -->   recorded/synthetic   <-->    computes features on
-   navier-record           through the SAME              Polars; validates against
-   writes the format       navier-signal/strategy/       recorded Rust signal output
-                           risk/oms code paths
+```mermaid
+flowchart TB
+    types["navier-core domain types<br/>Price / Qty / AssetId / Cloid / timestamps / Clock"]
+
+    subgraph LIVE["LIVE (Rust)"]
+        live["navier-engine + real venue feeds<br/>navier-record writes the format"]
+    end
+    subgraph SIM["SIM (Rust)"]
+        sim["navier-sim replays recorded/synthetic data<br/>through the SAME signal/strategy/risk/oms paths"]
+    end
+    subgraph RES["RESEARCH (Python / Polars)"]
+        res["reads recorded format · computes features on Polars<br/>validates against recorded Rust signal output"]
+    end
+
+    types --> live & sim & res
+    live -->|"recorded format (the contract)"| sim
+    live -->|"recorded format + Rust signal output"| res
+    sim <-->|"parity: same inputs → same intents"| res
 ```
 
 The recorder is the hinge. Everything downstream — sim fidelity, research validity, parity testing — depends on the recorder capturing enough state, at enough resolution, with enough timestamp discipline, to deterministically reconstruct books and signals after the fact.

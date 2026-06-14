@@ -30,12 +30,12 @@ Two planes, joined by exactly two lock-free SPSC ring buffers. Nothing latency-c
 
 Per-iteration hot loop: drain ingress (batched) → apply events to in-place book reconstruction → recompute affected signals into a `FeatureSnapshot` → update inventory from looped-back fills → run enabled strategies into `QuoteIntent`s → compose into one net target book per instrument (Allocator) → pre-trade risk (clamp/scale/veto) → diff against OMS believed state into a minimal `OrderPlan` → push to egress.
 
-```text
-                     INGRESS RING (SPSC)
-  control plane  ───────────────────────────▶  engine (pinned, busy-spin)
-  (tokio I/O)                                   book→signal→strategy→
-  WS/REST, sign,   ◀───────────────────────────  allocator→risk→oms→plan
-  liveness, resync     EGRESS RING (SPSC)
+```mermaid
+flowchart LR
+    cp["control plane (tokio I/O)<br/>WS/REST · sign · liveness · resync"]
+    eng["engine (pinned, busy-spin)<br/>book→signal→strategy→<br/>allocator→risk→oms→plan"]
+    cp -->|"INGRESS RING (SPSC) — MarketEvents"| eng
+    eng -->|"EGRESS RING (SPSC) — OrderPlans"| cp
 ```
 
 See [Runtime](./docs/RUNTIME.md) for the full hybrid-runtime model, clocks, jitter budget, and shutdown semantics.

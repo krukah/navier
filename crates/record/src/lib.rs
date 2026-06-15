@@ -1,4 +1,4 @@
-//! `navier-record` — the recorder and on-disk format.
+//! `record` — the recorder and on-disk format.
 //!
 //! Captures normalized, venue-agnostic events with three clocks each ([`Stamps`]) into a
 //! versioned, self-describing journal (RESEARCH §1). This crate owns the **tier-1
@@ -11,14 +11,18 @@
 //! [`SegmentHeader`]. The explicit `tag`/`version` bytes keep the format self-describing
 //! independent of the payload codec.
 //!
-//! Depends only on `navier-core` and `navier-venue`. See `docs/RESEARCH.md`.
+//! Depends only on `base` and `venue`. See `docs/RESEARCH.md`.
 
+mod codec;
+mod events;
 mod frame;
 mod stamps;
-mod trade;
 
+pub use events::{
+    AssetCtxRecord, BboRecord, ControlEvent, ControlRecord, L2SnapshotRecord, OrderStatus,
+    OwnFillRecord, OwnOrderRecord, TradeRecord,
+};
 pub use frame::{
     FORMAT_VERSION, Frame, JournalReader, JournalWriter, RecordError, SegmentHeader, kind,
 };
 pub use stamps::Stamps;
-pub use trade::TradeRecord;

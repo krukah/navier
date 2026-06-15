@@ -60,7 +60,6 @@ mod tests {
     use super::*;
     use crate::asset_id::AssetId;
     use crate::instrument::Instrument;
-    use crate::rounding::Rounding;
 
     fn sol() -> Instrument {
         // SOL-like: szDecimals = 2.
@@ -70,12 +69,12 @@ mod tests {
     #[test]
     fn notional_enforces_ten_dollar_minimum() {
         let i = sol();
-        let price = Price::from_f64(100.0, &i, Rounding::Nearest).unwrap();
+        let price = i.price(100.0).nearest().unwrap();
         // 0.05 * 100 = $5 < $10 ⇒ rejected.
-        let small = Qty::from_f64(0.05, &i, Rounding::Nearest).unwrap();
+        let small = i.qty(0.05).nearest().unwrap();
         assert!(Notional::checked_order(price, small).is_err());
         // 0.2 * 100 = $20 ⇒ ok.
-        let ok = Qty::from_f64(0.2, &i, Rounding::Nearest).unwrap();
+        let ok = i.qty(0.2).nearest().unwrap();
         let n = Notional::checked_order(price, ok).unwrap();
         assert!(n.meets_min());
         assert!((n.as_f64() - 20.0).abs() < 1e-6);

@@ -57,19 +57,18 @@ Rules:
 
 Tick/lot/precision rounding and the min-notional floor are enforced where a newtype is built from raw math, and nowhere else. HL price rounding is: **≤5 significant figures AND ≤ `MAX_DECIMALS − szDecimals` decimal places, with `MAX_DECIMALS = 6` for perps**; min order notional is **`$10`**. (See [./HYPERLIQUID.md](./venue/HYPERLIQUID.md) for the authoritative statement and **TODO-VERIFY** of edge cases.)
 
+The instrument is the factory for its own valid prices/sizes: it owns the tick rules, so it mints `Price`/`Qty` and the rounding terminal reads at the call site. This keeps `(instrument, rounding)` encapsulated rather than threaded as positional args.
+
 ```rust
-// SKETCH — fallible, rounded construction. Caller chooses rounding mode explicitly.
-impl Price {
-    pub fn from_quote(raw: f64, inst: &Instrument, mode: Rounding) -> Result<Price, RoundError>;
-    // enforces ≤5 sig figs AND ≤ (MAX_DECIMALS − szDecimals) decimals
-}
-impl Qty {
-    pub fn from_size(raw: f64, inst: &Instrument, mode: Rounding) -> Result<Qty, RoundError>;
-}
+// fallible, rounded construction via the Instrument factory builder.
+let bid = inst.price(raw).passive(Side::Bid)?;   // bid→down, ask→up — never round through the spread
+let px  = inst.price(raw).nearest()?;            // also: .down() / .up() / .rounding(mode)
+let sz  = inst.qty(raw).down()?;                 // never over-size
+// enforces ≤5 sig figs AND ≤ (MAX_DECIMALS − szDecimals) decimals (Price), szDecimals (Qty).
 // Notional floor checked at intent → target-book conversion, not deep in the wire layer.
 ```
 
-- Rounding **mode is explicit** (`Rounding::TowardPassive` for maker quotes so we never round a bid up through the spread, etc.). No implicit nearest-even hidden in an arithmetic op.
+- Rounding **direction is explicit** at the call site — `.passive(side)` for maker quotes so we never round a bid up through the spread; `.nearest()`/`.down()`/`.up()`/`.rounding(mode)` otherwise. No implicit nearest-even hidden in an arithmetic op.
 - The wire layer in `hyperliquid` does **not** re-round; it serializes already-valid newtypes, applying only string formatting (trailing-zero stripping). Rounding twice in two places is how live and sim diverge.
 - Serialized form for the wire (string `px`/`sz` with trailing zeros stripped, lowercase hex addresses, msgpack field ordering) is owned solely by `hyperliquid`; see §9 and [./HYPERLIQUID.md](./venue/HYPERLIQUID.md).
 

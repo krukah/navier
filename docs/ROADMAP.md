@@ -6,7 +6,7 @@ The ordering is deliberate and non-negotiable in shape: **read-only connectivity
 
 Framing, restated so it governs every gate below: the venue is reached over WebSocket/REST across the public internet / AWS, so RTT to the matching engine dominates the wire. navier's edge is **determinism, low jitter, reliability, and headroom** — never be the bottleneck inside our own box, never stall through a volatility spike, reconnect flawlessly, keep tail latency tight. None of the gates reward shaving nanoseconds off framing; they reward never blowing out a tail, never losing reconciliation, never quoting blind. See [Runtime](./RUNTIME.md) and the [Glossary](./GLOSSARY.md) jitter-budget entry.
 
-Crate names, terminology, and the runtime model are used verbatim from the [Design canon](./DECISIONS.md). The dependency DAG (rooted at `navier-core`, venue-agnostic above `navier-hyperliquid`) dictates buildout order within every phase; see [Crates](./ARCHITECTURE.md).
+Crate names, terminology, and the runtime model are used verbatim from the [Design canon](./DECISIONS.md). The dependency DAG (rooted at `base`, venue-agnostic above `hyperliquid`) dictates buildout order within every phase; see [Crates](./ARCHITECTURE.md).
 
 ---
 
@@ -14,12 +14,12 @@ Crate names, terminology, and the runtime model are used verbatim from the [Desi
 
 | Phase | Theme                                 | Orders to venue? | Capital at risk     | Primary crates landed                                                                                   |
 | ----- | ------------------------------------- | ---------------- | ------------------- | ------------------------------------------------------------------------------------------------------- |
-| **0** | Foundation: docs + workspace skeleton | No               | None                | `navier-core`, `navier-venue` (traits), skeletons of all                                                |
-| **1** | Connectivity + recorder (read-only)   | **No**           | None                | `navier-hyperliquid` (read path), `navier-book`, `navier-record`                                        |
-| **2** | Simulator + research parity           | No               | None                | `navier-signal`, `navier-sim`, parity harness                                                           |
-| **3** | Paper / testnet full loop             | Testnet only     | None (testnet)      | `navier-strategy` (MM), `navier-risk`, `navier-oms`, `navier-engine`, `navier-hyperliquid` (write path) |
+| **0** | Foundation: docs + workspace skeleton | No               | None                | `base`, `venue` (traits), skeletons of all                                                |
+| **1** | Connectivity + recorder (read-only)   | **No**           | None                | `hyperliquid` (read path), `book`, `record`                                        |
+| **2** | Simulator + research parity           | No               | None                | `signal`, `sim`, parity harness                                                           |
+| **3** | Paper / testnet full loop             | Testnet only     | None (testnet)      | `strategy` (MM), `risk`, `oms`, `engine`, `hyperliquid` (write path) |
 | **4** | Live on majors, tiny size             | **Mainnet**      | Minimal (capped)    | Hardening; no new crates                                                                                |
-| **5** | Alts + CARRY + PREDICTION + scale     | Mainnet          | Scaled under limits | `navier-strategy` (carry, prediction); universe expansion                                               |
+| **5** | Alts + CARRY + PREDICTION + scale     | Mainnet          | Scaled under limits | `strategy` (carry, prediction); universe expansion                                               |
 
 Each phase below: **Goal → Deliverables → Gate**. The gate is what must be objectively true to advance; if a gate is amber, you stay in the phase.
 
@@ -32,17 +32,17 @@ Each phase below: **Goal → Deliverables → Gate**. The gate is what must be o
 **Deliverables.**
 
 - The complete doc set (this document is part of it): [CLAUDE](../CLAUDE.md), [README](../README.md), [DECISIONS](./DECISIONS.md) (the canon), [GLOSSARY](./GLOSSARY.md), [ARCHITECTURE](./ARCHITECTURE.md) (crate map + DAG), [RUNTIME](./RUNTIME.md), [CONVENTIONS](./CONVENTIONS.md), [SIGNALS](./SIGNALS.md), [FRAMEWORK](./strategy/FRAMEWORK.md), [ALLOCATOR](./strategy/ALLOCATOR.md), [MARKET_MAKING](./strategy/MARKET_MAKING.md), [FUNDING_CARRY](./strategy/FUNDING_CARRY.md), [PREDICTION](./strategy/PREDICTION.md), [HYPERLIQUID](./venue/HYPERLIQUID.md), [OMS](./OMS.md), [RISK](./RISK.md), [RESEARCH](./RESEARCH.md) (recorder format · simulator · parity harness), and [ROADMAP](./ROADMAP.md).
-- A Cargo workspace (edition 2024), one crate per the [crate map](./ARCHITECTURE.md), all `navier-*`, directory name == crate name. Every crate compiles as an empty-or-stub shell.
-- `navier-core` first-pass domain vocabulary as real (not sketch) types where the shape is settled: `Price` / `Qty` / `Notional` fixed-point newtypes, `Side`, `AssetId` / `Instrument` metadata carrier, `Cloid` / `Oid`, monotonic + wall timestamp types, and the injectable `Clock` trait. Newtypes carry the tick/lot/`MAX_DECIMALS=6`/`$10` min-notional invariants as constructors even if some validation is stubbed.
-- `navier-venue` trait surface as **SKETCH-grade but compiling**: `MarketDataSource`, `ExecutionSink`, `AccountState`, and the normalized `MarketEvent` / command DTOs in `navier-core` vocabulary.
-- CI scaffolding: `cargo fmt` + `clippy` clean, `-D warnings`, and an architecture/dependency-direction check (cargo-deny or a layering test) that fails if any library crate gains a `navier-hyperliquid` edge or if the DAG acquires a cycle.
+- A Cargo workspace (edition 2024), one crate per the [crate map](./ARCHITECTURE.md), directory name == crate name. Every crate compiles as an empty-or-stub shell.
+- `base` first-pass domain vocabulary as real (not sketch) types where the shape is settled: `Price` / `Qty` / `Notional` fixed-point newtypes, `Side`, `AssetId` / `Instrument` metadata carrier, `Cloid` / `Oid`, monotonic + wall timestamp types, and the injectable `Clock` trait. Newtypes carry the tick/lot/`MAX_DECIMALS=6`/`$10` min-notional invariants as constructors even if some validation is stubbed.
+- `venue` trait surface as **SKETCH-grade but compiling**: `MarketDataSource`, `ExecutionSink`, `AccountState`, and the normalized `MarketEvent` / command DTOs in `base` vocabulary.
+- CI scaffolding: `cargo fmt` + `clippy` clean, `-D warnings`, and an architecture/dependency-direction check (cargo-deny or a layering test) that fails if any library crate gains a `hyperliquid` edge or if the DAG acquires a cycle.
 
 **Sketch (illustrative, not binding — ADR-0004) — the venue seam everything else programs against:**
 
 ```rust
-// navier-venue — the only thing the engine/sim know about "a venue".
+// venue — the only thing the engine/sim know about "a venue".
 pub trait MarketDataSource {
-    /// Normalized, navier-core-typed events: L2 snapshot/diff, BBO, trade,
+    /// Normalized, base-typed events: L2 snapshot/diff, BBO, trade,
     /// funding/asset-ctx, and our own fill/order-update loopback.
     fn poll(&mut self, out: &mut MarketEventBuf);
 }
@@ -56,22 +56,22 @@ pub trait AccountState { /* positions, balances, resting orders, leverage */ }
 **Gate 0 → 1 (go/no-go).**
 
 1. Workspace builds clean; `fmt`/`clippy`/`-D warnings` green in CI.
-2. Dependency-direction check enforced and passing (acyclic DAG; no library crate depends on `navier-hyperliquid`; engine/sim depend only on `navier-venue` for venue access).
+2. Dependency-direction check enforced and passing (acyclic DAG; no library crate depends on `hyperliquid`; engine/sim depend only on `venue` for venue access).
 3. The doc set is internally consistent against the canon — crate names, terminology, runtime model match verbatim. No open contradiction between docs.
-4. `navier-core` newtype constructors reject obviously invalid prices/sizes (tick/lot/min-notional) in unit tests, even where deeper validation is stubbed.
+4. `base` newtype constructors reject obviously invalid prices/sizes (tick/lot/min-notional) in unit tests, even where deeper validation is stubbed.
 
 ---
 
 ## Phase 1 — Connectivity + recorder (read-only)
 
-**Goal.** Connect to Hyperliquid, subscribe to the market-data and user channels, reconstruct the book in-place, and **record everything to the versioned on-disk format — with zero order-sending capability in the binary.** This is the observe-only phase: we prove we can ingest and faithfully persist the venue's view of the world. The write path of `navier-hyperliquid` is not built yet; there is physically no code path that signs or sends an action.
+**Goal.** Connect to Hyperliquid, subscribe to the market-data and user channels, reconstruct the book in-place, and **record everything to the versioned on-disk format — with zero order-sending capability in the binary.** This is the observe-only phase: we prove we can ingest and faithfully persist the venue's view of the world. The write path of `hyperliquid` is not built yet; there is physically no code path that signs or sends an action.
 
 **Deliverables.**
 
-- `navier-hyperliquid` **read path**: WS reader tasks on the tokio control plane for `l2Book`, `bbo`, `trades`, `activeAssetCtx`, and the user channels (`orderUpdates`, `userFills`, `userEvents`); REST `info` queries (`meta`, `clearinghouseState`, `openOrders`) for state seeding. Parsing with `sonic-rs` using borrowed/zero-copy fields, partial/lazy parse of large book frames. Normalization to `navier-core` `MarketEvent`s.
-- The ingress SPSC ring wired end-to-end: control-plane producers → a (trivial, this phase) engine consumer that drives `navier-book` reconstruction. No egress ring consumer that can act; the egress side is absent or a no-op sink.
-- `navier-book`: in-place, allocation-free L2 reconstruction from `isSnapshot` + diffs and BBO; depth / imbalance / microprice / top-of-book accessors. Validated against `bbo` and against periodic full snapshots.
-- `navier-record`: the versioned, self-describing format capturing L2 snapshots+diffs, BBO, trades, funding/asset-ctx, and our own order/fill events, each stamped with **monotonic + wall + venue** timestamps. The recorder drains off the control plane / a dedicated low-priority thread and **must not perturb the hot path**.
+- `hyperliquid` **read path**: WS reader tasks on the tokio control plane for `l2Book`, `bbo`, `trades`, `activeAssetCtx`, and the user channels (`orderUpdates`, `userFills`, `userEvents`); REST `info` queries (`meta`, `clearinghouseState`, `openOrders`) for state seeding. Parsing with `sonic-rs` using borrowed/zero-copy fields, partial/lazy parse of large book frames. Normalization to `base` `MarketEvent`s.
+- The ingress SPSC ring wired end-to-end: control-plane producers → a (trivial, this phase) engine consumer that drives `book` reconstruction. No egress ring consumer that can act; the egress side is absent or a no-op sink.
+- `book`: in-place, allocation-free L2 reconstruction from `isSnapshot` + diffs and BBO; depth / imbalance / microprice / top-of-book accessors. Validated against `bbo` and against periodic full snapshots.
+- `record`: the versioned, self-describing format capturing L2 snapshots+diffs, BBO, trades, funding/asset-ctx, and our own order/fill events, each stamped with **monotonic + wall + venue** timestamps. The recorder drains off the control plane / a dedicated low-priority thread and **must not perturb the hot path**.
 - Control-plane reliability primitives, exercised read-only: WS ping (~50s; 60s server idle timeout), and the reconnect/resync supervisor that re-subscribes and re-seeds from `isSnapshot` acks + `info` queries on every (re)connect. (`scheduleCancel` and the liveness dead-man's-switch are armed-and-tested here as orchestration even though there are no orders to cancel — we want the reconnect/resync machinery proven before it ever guards capital.)
 - Universe loading: parse and validate the config-driven universe against the HL `meta` universe at startup — `szDecimals`, tick/lot, `MAX_DECIMALS=6` price rounding, `$10` min-notional, asset index. See [Markets](./RISK.md).
 - A Python/Polars reader that opens the recorded format and reproduces BBO/microprice from the recording — the first, weak parity check.
@@ -88,12 +88,12 @@ pub trait AccountState { /* positions, balances, resting orders, leverage */ }
 
 ## Phase 2 — Simulator + research parity
 
-**Goal.** Build the event-driven simulator and the signal substrate, then **prove parity**: signals/intents computed live equal those computed by replaying the recording through the _same_ `navier-signal` / `navier-strategy` code paths, and equal what Python/Polars computes on the same recorded data. This is the phase that makes every later backtest trustworthy. Still no orders, still no capital.
+**Goal.** Build the event-driven simulator and the signal substrate, then **prove parity**: signals/intents computed live equal those computed by replaying the recording through the _same_ `signal` / `strategy` code paths, and equal what Python/Polars computes on the same recorded data. This is the phase that makes every later backtest trustworthy. Still no orders, still no capital.
 
 **Deliverables.**
 
-- `navier-signal`: the `FeatureSnapshot` and the full feature set — microprice (Stoikov), order-book imbalance, multi-level OFI (Cont–Kukanov–Stoikov), signed trade-flow/CVD, VPIN-style toxicity, funding/carry context, cross-venue/spot lead-lag. Allocation-free on the hot path; definitions are the parity contract. See [Signals](./SIGNALS.md).
-- `navier-sim`: an in-memory `navier-venue` implementation backed by recorded (or synthetic) data and driven by an **injected virtual `Clock`**, replaying events through the real engine wiring where possible. Models fills, fees (maker rebate / taker), funding accrual on the oracle price, and latency.
+- `signal`: the `FeatureSnapshot` and the full feature set — microprice (Stoikov), order-book imbalance, multi-level OFI (Cont–Kukanov–Stoikov), signed trade-flow/CVD, VPIN-style toxicity, funding/carry context, cross-venue/spot lead-lag. Allocation-free on the hot path; definitions are the parity contract. See [Signals](./SIGNALS.md).
+- `sim`: an in-memory `venue` implementation backed by recorded (or synthetic) data and driven by an **injected virtual `Clock`**, replaying events through the real engine wiring where possible. Models fills, fees (maker rebate / taker), funding accrual on the oracle price, and latency.
 - The **replay parity harness** as a first-class CI artifact: replay a recorded session and assert that `FeatureSnapshot`s — and, once MM exists in Phase 3, `QuoteIntent`s — match between the live recording and the sim replay, bit-for-bit where types are deterministic and within explicit tolerance where float math is involved.
 - The Python/Polars research path matured: notebooks compute the same feature definitions over the recorded format and are validated against the Rust output. Where a signal is Rust-only on the hot path, Python reads its **recorded output** rather than reimplementing it (ADR-0003).
 - Canonical formulas locked in code and docs, including:
@@ -116,14 +116,14 @@ pub trait AccountState { /* positions, balances, resting orders, leverage */ }
 
 **Deliverables.**
 
-- `navier-strategy`: the `Strategy` trait, the `IntentBuf` / `QuoteIntent` types, the deterministic **Portfolio/Allocator**, and **MM as strategy #1** — a microprice-centered quote ladder under the AS/GLFT reservation-price + inventory-skew law. CARRY and PREDICTION are _not_ enabled this phase; MM runs alone so the loop is auditable. See [Framework](./strategy/FRAMEWORK.md) and [Market making](./strategy/MARKET_MAKING.md).
+- `strategy`: the `Strategy` trait, the `IntentBuf` / `QuoteIntent` types, the deterministic **Portfolio/Allocator**, and **MM as strategy #1** — a microprice-centered quote ladder under the AS/GLFT reservation-price + inventory-skew law. CARRY and PREDICTION are _not_ enabled this phase; MM runs alone so the loop is auditable. See [Framework](./strategy/FRAMEWORK.md) and [Market making](./strategy/MARKET_MAKING.md).
   - AS reservation: `r = microprice − q · γ · σ² · (T − t)`.
   - GLFT infinite-horizon variant (preferred for an always-on MM): time-stationary half-spread `c₁ + 0.5 · σ · c₂`, inventory skew `σ · c₂` per unit.
-- `navier-risk`: pre-trade checks on the composed target book — position/inventory limits, notional/leverage caps, drawdown and kill switches, connectivity-state machine — able to clamp/scale/veto and trigger emergency shutdown. Runs in the hot loop after composition, before OMS diffing. See [Risk](./RISK.md).
-- `navier-oms`: the order-lifecycle state machine keyed by `Cloid`/`Oid`; diffs the risk-approved target book into a minimal `OrderPlan` (place/cancel/`batchModify`/`cancelByCloid`); throttle + nonce/rate-limit budget; reconciliation against `orderUpdates`/`userFills` and on reconnect (corrections loop back through the ingress ring). See [OMS](./OMS.md).
-- `navier-engine`: spawns and pins the busy-spin engine thread(s), owns the spin-loop wiring + the **egress ring** (now live) + the `Clock` + backpressure + graceful/emergency shutdown, and wires the full tokio control plane (action sender, liveness/`scheduleCancel`, reconnect/resync supervisor, rate-limit governor, telemetry). Programs against `navier-venue` only.
-- `navier-hyperliquid` **write path**: msgpack action hashing, EIP-712 / phantom-agent signing with an **agent wallet**, nonce management (strictly-increasing ms, bump-on-collision, respect the 100-nonce window), WS `post` send (REST `/exchange` fallback), Alo maker-only quoting, STP `expire maker`, `batchModify` requote, `scheduleCancel` arm/refresh. **All wire fields and EIP-712 schemes verified against the live Python SDK before sending the first testnet action** (see Open questions / TODO-VERIFY).
-- `navier-app` composition root: injects `navier-hyperliquid` into `navier-engine`, wires config (universe, per-instrument params, core pinning/isolation flags, agent-wallet credentials), CLI, and process lifecycle for live / recorder / replay binaries.
+- `risk`: pre-trade checks on the composed target book — position/inventory limits, notional/leverage caps, drawdown and kill switches, connectivity-state machine — able to clamp/scale/veto and trigger emergency shutdown. Runs in the hot loop after composition, before OMS diffing. See [Risk](./RISK.md).
+- `oms`: the order-lifecycle state machine keyed by `Cloid`/`Oid`; diffs the risk-approved target book into a minimal `OrderPlan` (place/cancel/`batchModify`/`cancelByCloid`); throttle + nonce/rate-limit budget; reconciliation against `orderUpdates`/`userFills` and on reconnect (corrections loop back through the ingress ring). See [OMS](./OMS.md).
+- `engine`: spawns and pins the busy-spin engine thread(s), owns the spin-loop wiring + the **egress ring** (now live) + the `Clock` + backpressure + graceful/emergency shutdown, and wires the full tokio control plane (action sender, liveness/`scheduleCancel`, reconnect/resync supervisor, rate-limit governor, telemetry). Programs against `venue` only.
+- `hyperliquid` **write path**: msgpack action hashing, EIP-712 / phantom-agent signing with an **agent wallet**, nonce management (strictly-increasing ms, bump-on-collision, respect the 100-nonce window), WS `post` send (REST `/exchange` fallback), Alo maker-only quoting, STP `expire maker`, `batchModify` requote, `scheduleCancel` arm/refresh. **All wire fields and EIP-712 schemes verified against the live Python SDK before sending the first testnet action** (see Open questions / TODO-VERIFY).
+- `app` composition root: injects `hyperliquid` into `engine`, wires config (universe, per-instrument params, core pinning/isolation flags, agent-wallet credentials), CLI, and process lifecycle for live / recorder / replay binaries.
 - A parity extension: the Phase-2 harness now also asserts **`QuoteIntent` parity** (live recording vs sim replay) for the MM strategy.
 
 **Gate 3 → 4 (go/no-go).**
@@ -166,8 +166,8 @@ pub trait AccountState { /* positions, balances, resting orders, leverage */ }
 **Deliverables.**
 
 - Universe expansion to the curated liquid-alt set, each onboarded as a **config + validation step** (not code): confirm `szDecimals`, tick/lot, `MAX_DECIMALS=6` rounding, `$10` min-notional, margin table from HL `meta`. Liquidity/turnover admission thresholds and review cadence documented in [Markets](./RISK.md) and [Risk](./RISK.md).
-- **CARRY** (`navier-strategy`): tilts `target_inventory` toward the funding-collecting side when the rate justifies the inventory risk, and folds expected/accrued funding into the reservation price — using the **oracle** price for funding and **mark** for margin/liquidation/TPSL, never conflating them. Composes with MM rather than running separate orders. See [Carry](./strategy/FUNDING_CARRY.md).
-- **PREDICTION** (`navier-strategy`): multi-level OFI, signed CVD, and cross-venue/spot lead-lag (the leading venue's microprice as exogenous fair-value nudge; lagging-venue stale quotes treated as toxic per Glosten–Milgrom). Primarily skews/sizes the composed quotes; may emit tightly-budgeted taking intents when conviction exceeds taker fee + adverse-selection cost. Horizons sub-second to seconds, betas/horizons calibrated with strict walk-forward validation in research. See [Prediction](./strategy/PREDICTION.md).
+- **CARRY** (`strategy`): tilts `target_inventory` toward the funding-collecting side when the rate justifies the inventory risk, and folds expected/accrued funding into the reservation price — using the **oracle** price for funding and **mark** for margin/liquidation/TPSL, never conflating them. Composes with MM rather than running separate orders. See [Carry](./strategy/FUNDING_CARRY.md).
+- **PREDICTION** (`strategy`): multi-level OFI, signed CVD, and cross-venue/spot lead-lag (the leading venue's microprice as exogenous fair-value nudge; lagging-venue stale quotes treated as toxic per Glosten–Milgrom). Primarily skews/sizes the composed quotes; may emit tightly-budgeted taking intents when conviction exceeds taker fee + adverse-selection cost. Horizons sub-second to seconds, betas/horizons calibrated with strict walk-forward validation in research. See [Prediction](./strategy/PREDICTION.md).
 - External market-data feeds for the leading venue(s) added to the recorder and sim so cross-venue lead-lag is captured for parity (the recorder/sim must see what PREDICTION sees).
 - Allocator composition under load: per-strategy `target_inventory` netted into one desired exposure; `QuoteIntent`s merged/deduped (opposing intents net, consistent with STP `expire maker`); shared capital, leverage, and rate-limit/open-order budgets allocated per instrument; one shared resting-order set per instrument.
 - A calibration pipeline in research producing `γ`, `σ`, `A`, `κ` (MM), funding horizon/weighting (CARRY), and OFI/lead-lag betas/horizons (PREDICTION), fed back into Rust params; walk-forward validated.

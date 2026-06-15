@@ -1,9 +1,9 @@
 # Market Making Strategy (Strategy #1)
 
 > Status: design pass (docs-first, per [ADR-0004](../DECISIONS.md#adr-0004)). Every Rust block here is a **SKETCH** — illustrative trait/type shape, not compiled, not binding at field level.
-> Canon: terminology is defined once in [../GLOSSARY.md](../GLOSSARY.md) and used verbatim. Siblings: [../FRAMEWORK.md](./FRAMEWORK.md) (Strategy trait + Allocator), [../SIGNALS.md](../SIGNALS.md) (`navier-signal` / `FeatureSnapshot`), [../RISK.md](../RISK.md) (`navier-risk` gate), [../OMS.md](../OMS.md) (diffing/requote), [../HYPERLIQUID.md](../venue/HYPERLIQUID.md) (wire correctness), [../RUNTIME.md](../RUNTIME.md) (hot-path contract), and the peer strategies [./CARRY.md](./FUNDING_CARRY.md) and [./PREDICTION.md](./PREDICTION.md).
+> Canon: terminology is defined once in [../GLOSSARY.md](../GLOSSARY.md) and used verbatim. Siblings: [../FRAMEWORK.md](./FRAMEWORK.md) (Strategy trait + Allocator), [../SIGNALS.md](../SIGNALS.md) (`signal` / `FeatureSnapshot`), [../RISK.md](../RISK.md) (`risk` gate), [../OMS.md](../OMS.md) (diffing/requote), [../HYPERLIQUID.md](../venue/HYPERLIQUID.md) (wire correctness), [../RUNTIME.md](../RUNTIME.md) (hot-path contract), and the peer strategies [./CARRY.md](./FUNDING_CARRY.md) and [./PREDICTION.md](./PREDICTION.md).
 
-This is the spec for `mm`, the spread-capture + inventory-management strategy: the first concrete implementor of the `Strategy` trait in `navier-strategy` ([ADR-0002](../DECISIONS.md#adr-0002), [ADR-0006](../DECISIONS.md#adr-0006)). It is a pure function of `(FeatureSnapshot, InventoryView, params) → QuoteIntents`. It never touches the venue, the OMS, `navier-risk`, or the other strategies; composition with `carry` and `prediction` happens once, downstream, in the Allocator ([../FRAMEWORK.md](./FRAMEWORK.md)).
+This is the spec for `mm`, the spread-capture + inventory-management strategy: the first concrete implementor of the `Strategy` trait in `strategy` ([ADR-0002](../DECISIONS.md#adr-0002), [ADR-0006](../DECISIONS.md#adr-0006)). It is a pure function of `(FeatureSnapshot, InventoryView, params) → QuoteIntents`. It never touches the venue, the OMS, `risk`, or the other strategies; composition with `carry` and `prediction` happens once, downstream, in the Allocator ([../FRAMEWORK.md](./FRAMEWORK.md)).
 
 ## 0. Frame
 
@@ -17,7 +17,7 @@ The MM is always-on. That single fact selects the math: the finite-horizon Avell
 
 ### 1.1 Fair value: microprice, not mid
 
-The MM centers quotes on the **microprice** (`P^micro`), not the raw mid. The microprice is `navier`'s canonical quote-centering anchor (see [../GLOSSARY.md](../GLOSSARY.md#microprice) and [../SIGNALS.md](../SIGNALS.md)). It is computed once per affected event in `navier-signal` and read from the `FeatureSnapshot`; the MM never recomputes it.
+The MM centers quotes on the **microprice** (`P^micro`), not the raw mid. The microprice is `navier`'s canonical quote-centering anchor (see [../GLOSSARY.md](../GLOSSARY.md#microprice) and [../SIGNALS.md](../SIGNALS.md)). It is computed once per affected event in `signal` and read from the `FeatureSnapshot`; the MM never recomputes it.
 
 Definitions (best-level imbalance `I`, mid `M`, spread `S`):
 
@@ -119,7 +119,7 @@ The MM reads, never computes, the following fields per `AssetId` from the immuta
 | funding ctx (rate, next-funding, oracle/mark px) | read by `mm` only for mark/oracle hygiene; the _carry tilt_ belongs to [./CARRY.md](./FUNDING_CARRY.md), composed in the Allocator |
 | lead-lag signal                                  | the MM does **not** consume directly; `prediction` owns it and skews the composed book ([./PREDICTION.md](./PREDICTION.md))        |
 
-`sigma` is produced by `navier-signal` on a configured estimation window (§3); the MM treats it as a parameter-time input, not something it estimates inline.
+`sigma` is produced by `signal` on a configured estimation window (§3); the MM treats it as a parameter-time input, not something it estimates inline.
 
 ### 2.2 Output — `QuoteIntent`s via the `Strategy` trait
 
@@ -157,12 +157,12 @@ impl Strategy for MarketMaker {
 }
 ```
 
-`emit_ladder` rounds every price to HL tick rules (≤5 sig figs **and** ≤ `MAX_DECIMALS - szDecimals` decimals; `MAX_DECIMALS = 6` for perps) and every size to lot, enforcing `≥ $10` min-notional, _before_ the intent leaves the strategy — floating-point math stays inside the strategy; only tick/lot-valid `Price`/`Qty` newtypes cross the boundary ([../CONVENTIONS.md](../CONVENTIONS.md)). Final rounding is also re-validated in `navier-hyperliquid`; the MM rounds so its intents are realizable, not as the authority.
+`emit_ladder` rounds every price to HL tick rules (≤5 sig figs **and** ≤ `MAX_DECIMALS - szDecimals` decimals; `MAX_DECIMALS = 6` for perps) and every size to lot, enforcing `≥ $10` min-notional, _before_ the intent leaves the strategy — floating-point math stays inside the strategy; only tick/lot-valid `Price`/`Qty` newtypes cross the boundary ([../CONVENTIONS.md](../CONVENTIONS.md)). Final rounding is also re-validated in `hyperliquid`; the MM rounds so its intents are realizable, not as the authority.
 
 ### 2.3 What the MM deliberately does not do
 
 - It does not net against other strategies — the Allocator does ([../FRAMEWORK.md](./FRAMEWORK.md)).
-- It does not apply position/leverage/drawdown limits — `navier-risk` does, on the _composed_ book ([../RISK.md](../RISK.md)). The MM's own `max_inventory` (§3) is a _soft_ skew-saturation bound, not the hard risk limit.
+- It does not apply position/leverage/drawdown limits — `risk` does, on the _composed_ book ([../RISK.md](../RISK.md)). The MM's own `max_inventory` (§3) is a _soft_ skew-saturation bound, not the hard risk limit.
 - It does not take liquidity. Ever.
 - It does not read mark for fair value: **mark drives margin/liquidation, oracle drives funding, `P^micro` drives quoting** — never conflate them ([../GLOSSARY.md](../GLOSSARY.md#mark-vs-oracle-price)).
 
@@ -194,7 +194,7 @@ skew_units = q * sigma * c2
 skew_capped = clamp(skew_units, -skew_max, +skew_max)
 ```
 
-As `|q| → max_inventory`, the same-side quote (the side that would add to inventory) widens toward pull-out and the opposite side tightens to attract reducing flow. At `|q| = max_inventory` the adding side is pulled entirely (no quote) and only the reducing side rests. This is the soft saturation; the _hard_ clamp is `navier-risk`.
+As `|q| → max_inventory`, the same-side quote (the side that would add to inventory) widens toward pull-out and the opposite side tightens to attract reducing flow. At `|q| = max_inventory` the adding side is pulled entirely (no quote) and only the reducing side rests. This is the soft saturation; the _hard_ clamp is `risk`.
 
 ### 3.3 Layering / laddering
 
@@ -219,7 +219,7 @@ The MM recomputes the ladder every engine tick it is invoked (the engine calls `
 - **Inventory change:** a fill moved `q` by ≥ `requote_q_eps`, changing the skew enough to shift a level by ≥1 tick.
 - **Spread regime change:** `sigma`, VPIN, or OFI crossed a band that changes `half` by ≥1 tick (§4).
 - **Staleness / liveness:** a quote has rested longer than `max_quote_age` without a refresh (defensive re-anchor; also interacts with the `scheduleCancel` heartbeat owned by the control plane — [../RUNTIME.md](../RUNTIME.md), [../RISK.md](../RISK.md)).
-- **Connectivity / posture:** a `navier-risk` posture downgrade or connectivity-state change forces widen/pull (handled by risk on the composed book, but the MM also widens proactively when the snapshot carries a degraded flag).
+- **Connectivity / posture:** a `risk` posture downgrade or connectivity-state change forces widen/pull (handled by risk on the composed book, but the MM also widens proactively when the snapshot carries a degraded flag).
 
 `requote_eps` and friends are hysteresis bands: they trade requote frequency (rate-limit/jitter cost) against quote staleness (adverse-selection cost). The diff/throttle that turns "materially different ladder" into actual wire actions, and the IP-weight accounting (`batchModify` weight = `1 + floor(n/40)`), live in [../OMS.md](../OMS.md) — the MM only decides _what it wants_, deterministically.
 
@@ -245,7 +245,7 @@ The weights and the functional forms (`f_*`) are calibrated (§5). The widening 
 
 ### 4.2 Quote pull (the discrete defense)
 
-Widening is continuous; pulling is the discrete limit. When toxicity/vol/OFI cross hard thresholds, or `navier-risk` signals a posture downgrade or connectivity loss, the MM stops emitting the threatened side (or both sides) entirely — emits an empty ladder for that side. The Allocator/OMS then cancels the resting orders. Pulling is cheaper than being adversely filled. The authoritative pull/halt under risk breach or disconnect is `navier-risk`'s ([../RISK.md](../RISK.md) §4, §7); the MM's in-strategy pull is the fast first line that fires from the same snapshot.
+Widening is continuous; pulling is the discrete limit. When toxicity/vol/OFI cross hard thresholds, or `risk` signals a posture downgrade or connectivity loss, the MM stops emitting the threatened side (or both sides) entirely — emits an empty ladder for that side. The Allocator/OMS then cancels the resting orders. Pulling is cheaper than being adversely filled. The authoritative pull/halt under risk breach or disconnect is `risk`'s ([../RISK.md](../RISK.md) §4, §7); the MM's in-strategy pull is the fast first line that fires from the same snapshot.
 
 ### 4.3 Interaction with requote latency
 
@@ -264,7 +264,7 @@ All parameters are per-`AssetId` (keyed by the config-driven universe, [ADR-0005
 | `gamma`        | risk aversion (GLFT)              | calibrated               | `1e-4 .. 1e-1`, instrument- and capital-scaled; higher → wider + more skew. **TODO-VERIFY**               |
 | `A`            | base order-arrival intensity      | calibrated from fills/L2 | fit from `lambda(delta)=A*exp(-k*delta)`. **TODO-VERIFY**                                                 |
 | `k` (`kappa`)  | fill-prob decay vs depth          | calibrated from fills/L2 | higher → quote tighter. **TODO-VERIFY**                                                                   |
-| `sigma`        | volatility estimate               | **`navier-signal`**      | not an MM param; produced on `sigma_window` (below)                                                       |
+| `sigma`        | volatility estimate               | **`signal`**      | not an MM param; produced on `sigma_window` (below)                                                       |
 | `sigma_window` | vol estimation window             | config (signal)          | e.g. EWMA half-life `~5s .. 5min` per horizon; defined in [../SIGNALS.md](../SIGNALS.md). **TODO-VERIFY** |
 | `c1`, `c2`     | derived half-spread / skew coeffs | derived                  | computed from `(gamma, A, k, sigma)`; not free params                                                     |
 
@@ -279,7 +279,7 @@ All parameters are per-`AssetId` (keyed by the config-driven universe, [ADR-0005
 | `step`          | inter-level spacing                    | config/calibrated | in ticks or `fraction*sigma`; `0.25 .. 1.0 * half` to start. **TODO-VERIFY**                                                     |
 | `base_size`     | size at touch                          | config            | from per-instrument capital share + `≥ $10` min-notional                                                                         |
 | `size_curve`    | size vs depth                          | config/calibrated | flat / front- / back-loaded                                                                                                      |
-| `max_inventory` | soft skew-saturation bound (units)     | config            | a _fraction_ of the hard `navier-risk` per-instrument limit ([../RISK.md](../RISK.md) §3.1) so skew saturates before risk vetoes |
+| `max_inventory` | soft skew-saturation bound (units)     | config            | a _fraction_ of the hard `risk` per-instrument limit ([../RISK.md](../RISK.md) §3.1) so skew saturates before risk vetoes |
 | `skew_max`      | skew saturation cap (price)            | derived/config    | bounds `q*sigma*c2`                                                                                                              |
 | `target_q`      | desired inventory (`target_inventory`) | config            | default `0`; nonzero only via explicit operator/inventory-target override (carry tilt is composed, not set here)                 |
 
@@ -310,11 +310,11 @@ All parameters are per-`AssetId` (keyed by the config-driven universe, [ADR-0005
 
 ### 5.6 What is calibrated from data vs configured
 
-- **Calibrated (research, parity-validated):** `A`, `k`; the widening weights/curves `w_*`/`f_*` and pull thresholds; OFI `beta`; `eta`; the microprice `g(I,S)` and `sigma` estimator (owned by `navier-signal`).
+- **Calibrated (research, parity-validated):** `A`, `k`; the widening weights/curves `w_*`/`f_*` and pull thresholds; OFI `beta`; `eta`; the microprice `g(I,S)` and `sigma` estimator (owned by `signal`).
 - **Operator-configured (risk-appetite / capital):** `gamma`, `max_inventory`, `base_size`, `N`, `step`, `size_curve`, `half_floor`, `target_q`, requote hysteresis.
 - **Derived:** `c1`, `c2`, `skew_max`, `kappa_ac`, `t_half`.
 
-The calibration pipeline (intensity fitting from recorded fills/L2, walk-forward validation of the widening model, `g`/`sigma` estimation) is specified in [../RESEARCH.md](../RESEARCH.md). Calibrated values must reproduce bit-for-bit between live, `navier-sim`, and Python/Polars research.
+The calibration pipeline (intensity fitting from recorded fills/L2, walk-forward validation of the widening model, `g`/`sigma` estimation) is specified in [../RESEARCH.md](../RESEARCH.md). Calibrated values must reproduce bit-for-bit between live, `sim`, and Python/Polars research.
 
 ---
 
@@ -346,7 +346,7 @@ The long inventory has pushed the whole ladder ~18 cents below micro (eager to s
 ## 7. Testing & parity hooks
 
 - The MM is unit-tested as a **pure function**: fixed `(FeatureSnapshot, InventoryView, params)` → asserted `IntentBuf`. No I/O, no clock, no venue ([../CONVENTIONS.md](../CONVENTIONS.md)).
-- The replay-parity harness in `navier-sim` ([../RESEARCH.md](../RESEARCH.md)) replays a recorded session through the _same_ `navier-signal`/`navier-strategy` code paths used live and asserts MM intents match — this is the live/sim/research parity gate ([ADR-0003](../DECISIONS.md#adr-0003)).
+- The replay-parity harness in `sim` ([../RESEARCH.md](../RESEARCH.md)) replays a recorded session through the _same_ `signal`/`strategy` code paths used live and asserts MM intents match — this is the live/sim/research parity gate ([ADR-0003](../DECISIONS.md#adr-0003)).
 - Determinism: same inputs → same intents. No wall-clock and no nondeterministic ordering inside `on_features`; the injectable engine `Clock` is the only time source and it is virtual in sim ([../RUNTIME.md](../RUNTIME.md)).
 
 ---
@@ -356,12 +356,12 @@ The long inventory has pushed the whole ladder ~18 cents below micro (eager to s
 Deliberately deferred; resolve before the listed milestone. External facts unverified this pass are marked **TODO-VERIFY**.
 
 1. **GLFT asymptotic constant — TODO-VERIFY.** The `c2 = sqrt((gamma/(2Ak))(1+gamma/k)^(k/gamma+1))` form is cross-checked against the `hftbacktest` tutorial, not extracted from arXiv:1105.3115 (PDF unparseable in research). Confirm the exact paper coefficient and the simpler `delta ~ 1/k + gamma*sigma^2/(2A)` limit against the primary source before trusting calibrated `(A,k,gamma)`.
-2. **Microprice `g(I,S)` estimator — open.** `g` is data-estimated (Markov chain on `(imbalance, spread)`), not closed-form. Whether to tabulate, fit a parametric approximation, or extend multi-level is a `navier-signal` decision ([../SIGNALS.md](../SIGNALS.md)); the MM only requires it be the same in live and research.
-3. **`sigma` estimator + window — open.** Estimator family (realized vol / EWMA / range-based) and `sigma_window` are owned by `navier-signal`; GLFT spread is sensitive to both. Needs per-instrument calibration. **TODO-VERIFY** ranges.
+2. **Microprice `g(I,S)` estimator — open.** `g` is data-estimated (Markov chain on `(imbalance, spread)`), not closed-form. Whether to tabulate, fit a parametric approximation, or extend multi-level is a `signal` decision ([../SIGNALS.md](../SIGNALS.md)); the MM only requires it be the same in live and research.
+3. **`sigma` estimator + window — open.** Estimator family (realized vol / EWMA / range-based) and `sigma_window` are owned by `signal`; GLFT spread is sensitive to both. Needs per-instrument calibration. **TODO-VERIFY** ranges.
 4. **HL maker fee sign — TODO-VERIFY.** Whether HL pays a maker rebate or charges a maker fee sets `half_floor` and maker-economics breakeven ([../HYPERLIQUID.md](../venue/HYPERLIQUID.md)). Confirm against the live venue before production sizing.
 5. **OFI impact slope `beta` — TODO-VERIFY.** `beta ~ 1/(2*depth)` and the reported `R^2` are equities estimates (Cont–Kukanov–Stoikov). Recalibrate on HL crypto LOB; magnitudes will differ.
 6. **Adverse-selection widening model — open.** Functional forms `f_vol/f_tox/f_ofi`, weights, and pull thresholds are unspecified pending recorded-data calibration and walk-forward validation. Coordinate the pull thresholds with [../RISK.md](../RISK.md) so the in-strategy reflex and the risk gate do not fight.
-7. **Soft `max_inventory` vs hard risk limit — open.** The exact fraction (MM soft bound as a % of the `navier-risk` per-instrument hard limit) is a policy choice; pick it so skew saturates and the MM self-throttles before risk ever vetoes.
+7. **Soft `max_inventory` vs hard risk limit — open.** The exact fraction (MM soft bound as a % of the `risk` per-instrument hard limit) is a policy choice; pick it so skew saturates and the MM self-throttles before risk ever vetoes.
 8. **Asymmetric defensive widening vs `prediction` skew — open.** The boundary between the MM's local OFI-driven asymmetric widen (§4.1) and `prediction`'s directional book skew composed in the Allocator needs a written contract to avoid double-counting the same lead-lag/OFI signal. Owned jointly with [./PREDICTION.md](./PREDICTION.md) and [../FRAMEWORK.md](./FRAMEWORK.md).
-9. **Forced-unwind ownership — open.** Trigger conditions and parameters for the Almgren–Chriss active unwind (§1.5) are shared between `mm` and `navier-risk` (forced-flatten posture). Specify which component owns the schedule and how the MM's `reduce_only`/`urgency` intents are interpreted downstream.
-10. **L4 / queue position — deferred.** Queue-position-aware fill modeling (better `A`/`k` and fill simulation in `navier-sim`) is blocked on L4 availability, which is not in the first-party HL API ([../HYPERLIQUID.md](../venue/HYPERLIQUID.md)); deferred behind an optional third-party/self-run-node feed.
+9. **Forced-unwind ownership — open.** Trigger conditions and parameters for the Almgren–Chriss active unwind (§1.5) are shared between `mm` and `risk` (forced-flatten posture). Specify which component owns the schedule and how the MM's `reduce_only`/`urgency` intents are interpreted downstream.
+10. **L4 / queue position — deferred.** Queue-position-aware fill modeling (better `A`/`k` and fill simulation in `sim`) is blocked on L4 availability, which is not in the first-party HL API ([../HYPERLIQUID.md](../venue/HYPERLIQUID.md)); deferred behind an optional third-party/self-run-node feed.

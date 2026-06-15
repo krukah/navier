@@ -1,7 +1,7 @@
 # cargo-deny configuration (CONVENTIONS §7). Bans disallowed licenses, surfaces
 # security advisories, and forbids duplicate/yanked versions. Run in CI; not a
 # hot-path concern. cargo-deny does NOT check internal crate layering — that is the
-# job of tools/navier-dep-check (CONVENTIONS §0).
+# job of tools/dep-check (CONVENTIONS §0).
 
 [advisories]
 version = 2

@@ -1,0 +1,14 @@
+[package]
+name = "risk"
+description = "Pre-trade checks on the composed target book: limits, kill switch, connectivity state."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+base = { workspace = true }
+signal = { workspace = true }
+
+[lints]
+workspace = true

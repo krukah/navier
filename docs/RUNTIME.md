@@ -61,17 +61,17 @@ rcu_nocbs=<engine cores>     # offload RCU callbacks elsewhere
 
 …and steer NIC/device IRQs _away_ from the engine cores, leave each engine core's hyperthread sibling idle (SMT contention is jitter), and set `SCHED_FIFO` on the engine thread (`thread-priority`). Use `hwloc`/`hwlocality` **at startup only** to discover NUMA/L3/HT topology so we pin to a physically isolated core on the NIC's NUMA node — it is discovery tooling, never a hot-path dependency.
 
-**Dev fallback.** On a consumer laptop none of the kernel tuning exists. Behind a config/feature flag the same binary runs unpinned with a `Sleep`/park wait strategy, so it is _runnable_ anywhere; the jitter budget (§9) is simply not a gate in that mode. One binary, two profiles — this is a [navier-app](./ARCHITECTURE.md) config concern, not a separate build.
+**Dev fallback.** On a consumer laptop none of the kernel tuning exists. Behind a config/feature flag the same binary runs unpinned with a `Sleep`/park wait strategy, so it is _runnable_ anywhere; the jitter budget (§9) is simply not a gate in that mode. One binary, two profiles — this is a [app](./ARCHITECTURE.md) config concern, not a separate build.
 
 > SKETCH — engine bootstrap shape (illustrative, not binding):
 >
 > ```rust
-> // in navier-engine
+> // in engine
 > pub struct EnginePin { pub core: Option<CoreId>, pub rt_priority: bool, pub wait: WaitStrategy }
 > pub enum WaitStrategy { BusySpinWithHint, Sleep }   // BusySpinWithHint in prod; Sleep on dev laptop
 >
 > fn spawn_engine(pin: EnginePin, /* rings, clock, wiring */) -> std::thread::JoinHandle<()> {
->     std::thread::Builder::new().name("navier-engine".into()).spawn(move || {
+>     std::thread::Builder::new().name("engine".into()).spawn(move || {
 >         if let Some(c) = pin.core { core_affinity::set_for_current(c); }
 >         if pin.rt_priority { /* thread-priority: SCHED_FIFO */ }
 >         engine_spin_loop(/* ... */);   // never returns until shutdown
@@ -83,15 +83,15 @@ rcu_nocbs=<engine cores>     # offload RCU callbacks elsewhere
 
 One engine iteration. Steps 1–9 are allocation-free and syscall-free in steady state, and bracketed by a TSC read at entry and exit (§5, §10). Crate ownership in brackets.
 
-1. **Drain ingress (batched).** Pop a batch of normalized `MarketEvent`s from the ingress ring: L2 snapshot/diff, BBO, trade, funding/asset-ctx, and our _own_ looped-back fills/order-updates. Batched draining amortizes the ring's synchronization and is where the disruptor-style design earns its keep (§4). [navier-engine]
-2. **Apply to the book.** In-place, allocation-free L2 reconstruction from snapshots/diffs; update BBO, depth ladders. Reuse buffers; never grow. [[navier-book](./ARCHITECTURE.md)]
-3. **Recompute affected signals → `FeatureSnapshot`.** Microprice (the quote-centering anchor), order-book imbalance, multi-level OFI accumulators, signed trade-flow/CVD, VPIN-style toxicity gauge, funding/carry context (HL hourly rate on the **oracle** price, next-funding time, oracle vs mark), cross-venue lead-lag. Only the features touched by this batch's events are recomputed. Definitions are the live/sim/research **parity contract** ([ADR-0003](./DECISIONS.md#adr-0003)); see [./SIGNALS.md](./SIGNALS.md). [[navier-signal](./ARCHITECTURE.md)]
-4. **Update inventory/position view** from looped-back fills (own `userFills`/`orderUpdates` arrive as `MarketEvent`s). [navier-engine]
-5. **Run enabled strategies → per-strategy `QuoteIntent`s.** Each `Strategy` is a pure function of `(FeatureSnapshot, InventoryView, Params)`, writing into a reused `IntentBuf` (no per-tick alloc). MM emits a ladder around the AS/GLFT reservation price; CARRY tilts target inventory and folds expected funding into its reservation; PREDICTION skews/sizes from OFI/CVD/lead-lag. Strategies cannot reach the venue/OMS/risk or each other. [[navier-strategy](./ARCHITECTURE.md)] — see [./FRAMEWORK.md](./strategy/FRAMEWORK.md), [./MARKET_MAKING.md](./strategy/MARKET_MAKING.md).
-6. **Compose intents → net target book per instrument** via the Allocator/Portfolio: sum `target_inventory`, net opposing intents (consistent with HL STP "expire maker"), merge/dedupe same-side levels, size under shared capital and rate-limit/open-order budget, resolve conflicts by an explicit priority policy. One shared set of resting quotes per instrument regardless of contributor count. [navier-strategy] — see [./FRAMEWORK.md](./strategy/FRAMEWORK.md#allocator).
-7. **Pre-trade risk on the composed target.** Position/notional/leverage caps, drawdown and kill-switch state, connectivity-state widening, rate-limit/open-order awareness. Clamp / scale / veto; can trigger emergency shutdown (§8). [[navier-risk](./ARCHITECTURE.md)] — see [./RISK.md](./RISK.md).
-8. **Diff against OMS believed state → minimal `OrderPlan`.** Diff the risk-approved target book against the OMS's believed resting orders (keyed by `Cloid`/`Oid`) to emit the smallest set of `batchModify`/cancel/place primitives. Maker-only `Alo`, correct tick/lot rounding, ≥ $10 min-notional, ≤ MAX_DECIMALS=6 price rounding — all enforced by [navier-core](./ARCHITECTURE.md) newtypes. [[navier-oms](./ARCHITECTURE.md)] — see [./OMS.md](./OMS.md).
-9. **Publish `OrderPlan` to the egress ring.** The control plane's action sender drains it, serializes (msgpack for L1 actions), EIP-712/phantom-agent signs with the agent wallet, and sends over the WS `post` channel (REST `/exchange` fallback). Serialization and signing are _not_ the engine's job. [navier-engine → control plane]
+1. **Drain ingress (batched).** Pop a batch of normalized `MarketEvent`s from the ingress ring: L2 snapshot/diff, BBO, trade, funding/asset-ctx, and our _own_ looped-back fills/order-updates. Batched draining amortizes the ring's synchronization and is where the disruptor-style design earns its keep (§4). [engine]
+2. **Apply to the book.** In-place, allocation-free L2 reconstruction from snapshots/diffs; update BBO, depth ladders. Reuse buffers; never grow. [[book](./ARCHITECTURE.md)]
+3. **Recompute affected signals → `FeatureSnapshot`.** Microprice (the quote-centering anchor), order-book imbalance, multi-level OFI accumulators, signed trade-flow/CVD, VPIN-style toxicity gauge, funding/carry context (HL hourly rate on the **oracle** price, next-funding time, oracle vs mark), cross-venue lead-lag. Only the features touched by this batch's events are recomputed. Definitions are the live/sim/research **parity contract** ([ADR-0003](./DECISIONS.md#adr-0003)); see [./SIGNALS.md](./SIGNALS.md). [[signal](./ARCHITECTURE.md)]
+4. **Update inventory/position view** from looped-back fills (own `userFills`/`orderUpdates` arrive as `MarketEvent`s). [engine]
+5. **Run enabled strategies → per-strategy `QuoteIntent`s.** Each `Strategy` is a pure function of `(FeatureSnapshot, InventoryView, Params)`, writing into a reused `IntentBuf` (no per-tick alloc). MM emits a ladder around the AS/GLFT reservation price; CARRY tilts target inventory and folds expected funding into its reservation; PREDICTION skews/sizes from OFI/CVD/lead-lag. Strategies cannot reach the venue/OMS/risk or each other. [[strategy](./ARCHITECTURE.md)] — see [./FRAMEWORK.md](./strategy/FRAMEWORK.md), [./MARKET_MAKING.md](./strategy/MARKET_MAKING.md).
+6. **Compose intents → net target book per instrument** via the Allocator/Portfolio: sum `target_inventory`, net opposing intents (consistent with HL STP "expire maker"), merge/dedupe same-side levels, size under shared capital and rate-limit/open-order budget, resolve conflicts by an explicit priority policy. One shared set of resting quotes per instrument regardless of contributor count. [strategy] — see [./FRAMEWORK.md](./strategy/FRAMEWORK.md#allocator).
+7. **Pre-trade risk on the composed target.** Position/notional/leverage caps, drawdown and kill-switch state, connectivity-state widening, rate-limit/open-order awareness. Clamp / scale / veto; can trigger emergency shutdown (§8). [[risk](./ARCHITECTURE.md)] — see [./RISK.md](./RISK.md).
+8. **Diff against OMS believed state → minimal `OrderPlan`.** Diff the risk-approved target book against the OMS's believed resting orders (keyed by `Cloid`/`Oid`) to emit the smallest set of `batchModify`/cancel/place primitives. Maker-only `Alo`, correct tick/lot rounding, ≥ $10 min-notional, ≤ MAX_DECIMALS=6 price rounding — all enforced by [base](./ARCHITECTURE.md) newtypes. [[oms](./ARCHITECTURE.md)] — see [./OMS.md](./OMS.md).
+9. **Publish `OrderPlan` to the egress ring.** The control plane's action sender drains it, serializes (msgpack for L1 actions), EIP-712/phantom-agent signs with the agent wallet, and sends over the WS `post` channel (REST `/exchange` fallback). Serialization and signing are _not_ the engine's job. [engine → control plane]
 
 > SKETCH — the loop skeleton (illustrative; real version is buffer-reuse-heavy):
 >
@@ -119,7 +119,7 @@ One engine iteration. Steps 1–9 are allocation-free and syscall-free in steady
 > }
 > ```
 >
-> Floating-point lives only inside signal math (step 3) and strategy reasoning (step 5); every price/qty crosses into a tick/lot-valid `navier-core` newtype before it leaves a strategy as an intent. The order path never sees `f64`.
+> Floating-point lives only inside signal math (step 3) and strategy reasoning (step 5); every price/qty crosses into a tick/lot-valid `base` newtype before it leaves a strategy as an intent. The order path never sees `f64`.
 
 ## 4. Queues: lock-free SPSC at exactly two edges
 
@@ -137,7 +137,7 @@ Two rings, allocated **once at startup**, fixed capacity, holding POD/`Copy` or 
 > SKETCH — ring edge types (illustrative):
 >
 > ```rust
-> // navier-engine owns construction; producers/consumers are split handles.
+> // engine owns construction; producers/consumers are split handles.
 > pub struct IngressRing;  // SPSC<MarketEvent>; engine holds the Consumer
 > pub struct EgressRing;   // SPSC<OrderPlan>;   engine holds the Producer
 >
@@ -152,12 +152,12 @@ Two clocks, sharply separated by purpose.
 1. **Monotonic engine clock** — TSC-backed, read in the hot loop with **no syscall**. We read the raw TSC (`rdtsc`) via `quanta` (cross-platform, calibrated, mockable `Clock`) by default; `minstant` is the Linux-x86-only faster alternative (~10 ns/call vs quanta ~31 ns) if profiling justifies it. **Preconditions, both mandatory**: invariant/constant TSC (every modern CPU) _and_ core-pinned engine threads — `rdtsc` is per-core, so deltas are only meaningful on a pinned thread. Both libraries fall back to `CLOCK_MONOTONIC`/std if the TSC is unstable; on the dev laptop that fallback is fine.
 2. **Wall clock** (unix ms) — touched **only at the edges**, never in the loop: nonces (strictly-increasing ms, bump on collision, respect the 100-nonce window per agent — see [./HYPERLIQUID.md](./venue/HYPERLIQUID.md#nonces)), `expiresAfter`, `scheduleCancel` times, and recorded timestamps.
 
-**Every recorded event carries three timestamps**: the monotonic engine TSC instant, the wall-clock ms, and the venue-supplied time. This is what lets [navier-sim](./ARCHITECTURE.md) reconstruct ordering deterministically and lets the parity harness assert live≡sim≡research ([ADR-0003](./DECISIONS.md#adr-0003)). The `Clock` is an **injectable trait**: prod uses the TSC clock, sim drives a virtual clock, tests mock it — so the same engine code reproduces live behavior bit-for-bit off recorded data.
+**Every recorded event carries three timestamps**: the monotonic engine TSC instant, the wall-clock ms, and the venue-supplied time. This is what lets [sim](./ARCHITECTURE.md) reconstruct ordering deterministically and lets the parity harness assert live≡sim≡research ([ADR-0003](./DECISIONS.md#adr-0003)). The `Clock` is an **injectable trait**: prod uses the TSC clock, sim drives a virtual clock, tests mock it — so the same engine code reproduces live behavior bit-for-bit off recorded data.
 
 > SKETCH — injectable clock (illustrative):
 >
 > ```rust
-> // navier-core
+> // base
 > pub trait Clock: Send {
 >     fn now_tsc(&self) -> TscInstant;   // monotonic, hot-loop safe, no syscall
 >     fn now_wall_ms(&self) -> u64;      // edge-only: nonces, expiresAfter, recording
@@ -200,9 +200,9 @@ The unifying rule: **bounded queues + explicit overflow policy**, never an unbou
 
 **Graceful.** Stop strategy intent generation → OMS cancels all resting orders (batched cancel / `cancelByCloid`) → confirm cancels via `orderUpdates` → flush telemetry and the recorder → drain rings → stop the engine spin loop → stop the tokio runtime. Ordered so we never leave the venue with orders we've stopped reasoning about.
 
-**Emergency (kill switch).** Triggered by a risk breach, connectivity loss, or the operator. Immediately stop quoting, fire `scheduleCancel` and/or a blanket cancel, and rely on the **already-armed `scheduleCancel` dead-man's switch** so that even if the process dies uncleanly, all orders auto-cancel at the venue within seconds. The kill switch and connectivity-state machine live in [navier-risk](./ARCHITECTURE.md); see [./RISK.md](./RISK.md).
+**Emergency (kill switch).** Triggered by a risk breach, connectivity loss, or the operator. Immediately stop quoting, fire `scheduleCancel` and/or a blanket cancel, and rely on the **already-armed `scheduleCancel` dead-man's switch** so that even if the process dies uncleanly, all orders auto-cancel at the venue within seconds. The kill switch and connectivity-state machine live in [risk](./ARCHITECTURE.md); see [./RISK.md](./RISK.md).
 
-**Connectivity loss is explicit, not implicit.** On WS disconnect the engine widens/halts quoting (driven by `navier-risk` connectivity state set via the §7 pressure flag); the reconnect/resync supervisor re-subscribes, re-seeds state from `isSnapshot` acks and info queries (`clearinghouseState`, `openOrders`), reconciles OMS believed-vs-venue state, and only _then_ allows quoting to resume. Throughout, the `scheduleCancel` dead-man's switch bounds worst-case exposure regardless of process health. The defense layers — pre-trade checks, position/drawdown limits, connectivity widening, kill switch, venue-side `scheduleCancel` — are deliberately stacked so exposure is bounded even on uncleaned process death.
+**Connectivity loss is explicit, not implicit.** On WS disconnect the engine widens/halts quoting (driven by `risk` connectivity state set via the §7 pressure flag); the reconnect/resync supervisor re-subscribes, re-seeds state from `isSnapshot` acks and info queries (`clearinghouseState`, `openOrders`), reconciles OMS believed-vs-venue state, and only _then_ allows quoting to resume. Throughout, the `scheduleCancel` dead-man's switch bounds worst-case exposure regardless of process health. The defense layers — pre-trade checks, position/drawdown limits, connectivity widening, kill switch, venue-side `scheduleCancel` — are deliberately stacked so exposure is bounded even on uncleaned process death.
 
 > SKETCH — shutdown surface (illustrative):
 >
@@ -233,7 +233,7 @@ The cardinal rule: **measuring the engine must not slow the engine.** Therefore:
 
 - **In-loop**: the engine only reads the TSC at iteration entry/exit and writes fixed-size counters/latency samples into a **per-engine-thread buffer or a dedicated SPSC ring** to the telemetry drain. No formatting, no allocation, no syscall, no lock, no `log!` macro in the loop.
 - **Off the hot path**: a low-priority control-plane drain consumes those samples, maintains HDR-style histograms (so we get true p99/p999, not averages), and exports metrics/logs. Same discipline as the recorder.
-- **Recording never perturbs the hot path** ([ADR-0003](./DECISIONS.md#adr-0003), [conventions](./DECISIONS.md#conventions)): `MarketEvent`s and own-order events are drained to [navier-record](./ARCHITECTURE.md) off the control plane / a dedicated low-priority thread, **never inside the spin loop**. The on-disk format is versioned, self-describing, carries monotonic+wall+venue timestamps, and is readable by Python/Polars — it _is_ the research contract. See [./RECORDING.md](./RESEARCH.md).
+- **Recording never perturbs the hot path** ([ADR-0003](./DECISIONS.md#adr-0003), [conventions](./DECISIONS.md#conventions)): `MarketEvent`s and own-order events are drained to [record](./ARCHITECTURE.md) off the control plane / a dedicated low-priority thread, **never inside the spin loop**. The on-disk format is versioned, self-describing, carries monotonic+wall+venue timestamps, and is readable by Python/Polars — it _is_ the research contract. See [./RECORDING.md](./RESEARCH.md).
 - **What we watch**: per-stage hot-loop latency (the §9 percentiles), ingress/egress ring occupancy and high-water marks (early warning of §7 backpressure), batch sizes, reconnect counts and resync durations, rate-limit weight consumption, nonce-window headroom, and the connectivity/kill-switch state. See [./OBSERVABILITY.md](./RUNTIME.md).
 
 > SKETCH — telemetry hand-off (illustrative):
@@ -252,4 +252,4 @@ The cardinal rule: **measuring the engine must not slow the engine.** Therefore:
 - **Clock library final choice.** `quanta` (cross-platform, mockable) is the default; switch to `minstant` only if Linux-x86-only and profiling shows the ~20 ns/call delta matters in aggregate. Deferred to profiling.
 - **WS framing crate.** `tokio-tungstenite` (>0.26.2) is the default; reach for `fastwebsockets` only if framing/copy CPU is profiled hot. Network RTT dominates, so unlikely to matter — but **TODO-VERIFY** with a framing benchmark if WS CPU ever surfaces. (Control-plane concern; noted here because it feeds the ingress ring.)
 - **Egress coalescing granularity.** §7 assumes at most one in-flight `OrderPlan` per instrument with newer-supersedes-older. Open: whether some plans (e.g. an emergency cancel) must bypass coalescing and jump the send queue. Resolve with [./OMS.md](./OMS.md).
-- **`spawn_blocking` for recorder I/O.** The recorder drain does blocking disk I/O off the hot path; whether it lives on a dedicated `std::thread` or tokio's blocking pool is an implementation detail deferred to [navier-record](./ARCHITECTURE.md). It is explicitly _not_ the engine.
+- **`spawn_blocking` for recorder I/O.** The recorder drain does blocking disk I/O off the hot path; whether it lives on a dedicated `std::thread` or tokio's blocking pool is an implementation detail deferred to [record](./ARCHITECTURE.md). It is explicitly _not_ the engine.

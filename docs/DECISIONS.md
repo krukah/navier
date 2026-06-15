@@ -91,7 +91,7 @@ Purity makes strategies testable in isolation and identical across live/sim/rese
 
 - We need a `QuoteIntent` rich enough to express skew, size, urgency, and reduce-only/maker-only constraints, plus a deterministic composition policy. The Allocator's conflict-resolution and weighting policy is documented and tested, not ad hoc.
 - Strategies must be pure functions of `(FeatureSnapshot, inventory, params)` wherever possible, so research and sim reproduce live decisions bit-for-bit (supports ADR-0003).
-- `navier-strategy` has **no** venue/OMS/risk dependency — strategies physically cannot reach the wire.
+- `strategy` has **no** venue/OMS/risk dependency — strategies physically cannot reach the wire.
 - Composition collapses N strategies into one shared resting book per instrument; the OMS diffs that single book into a minimal `OrderPlan`.
 
 ### Alternatives considered
@@ -112,11 +112,11 @@ Signal research iterates fastest in Python/Polars/notebooks; live execution must
 
 ### Decision
 
-Rust owns live execution and market-data recording; Python (Polars + notebooks) owns signal R&D and analysis, reading the recorded data. **The recorded on-disk format and the signal/feature definitions are the contract.** The same `navier-core` domain types flow through live, sim, and the recorder. The event-driven simulator (`navier-sim`) replays recorded (or synthetic) data through the **same** `navier-signal`/`navier-strategy`/`navier-risk`/`navier-oms` code paths used live, via an in-memory `navier-venue` implementation and an injected virtual `Clock`. A **parity test harness** — replay a recorded session, assert signals/intents match — is a first-class CI artifact.
+Rust owns live execution and market-data recording; Python (Polars + notebooks) owns signal R&D and analysis, reading the recorded data. **The recorded on-disk format and the signal/feature definitions are the contract.** The same `base` domain types flow through live, sim, and the recorder. The event-driven simulator (`sim`) replays recorded (or synthetic) data through the **same** `signal`/`strategy`/`risk`/`oms` code paths used live, via an in-memory `venue` implementation and an injected virtual `Clock`. A **parity test harness** — replay a recorded session, assert signals/intents match — is a first-class CI artifact.
 
 ### Rationale
 
-The only way to _trust_ a researched signal is parity: a feature computed in a notebook must equal the feature computed live. Sharing `navier-core` types and replaying through the real signal/strategy crates (sim feeds them exactly as live does) makes backtests faithful and structurally prevents research/live divergence. Where a signal is Rust-only on the hot path, Python reads its **recorded output** rather than reimplementing it — eliminating a whole class of reimplementation bugs.
+The only way to _trust_ a researched signal is parity: a feature computed in a notebook must equal the feature computed live. Sharing `base` types and replaying through the real signal/strategy crates (sim feeds them exactly as live does) makes backtests faithful and structurally prevents research/live divergence. Where a signal is Rust-only on the hot path, Python reads its **recorded output** rather than reimplementing it — eliminating a whole class of reimplementation bugs.
 
 ### Consequences
 

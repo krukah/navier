@@ -28,7 +28,7 @@ Write everything below to this frame: PREDICTION harvests the part of short-hori
 
 ## 1. The four feature families
 
-All four are computed once per affected event in `navier-signal` into the shared `FeatureSnapshot` (see [../SIGNALS.md](../SIGNALS.md)); every strategy reads the same values, so MM, CARRY, and PREDICTION see one consistent fair value. Definitions here are the **parity contract** ([ADR-0003](../DECISIONS.md#adr-0003)): the live Rust signal must equal the Python/Polars research definition within a documented tolerance, or read the recorded Rust output (see [../RESEARCH.md](../RESEARCH.md) §4.3). Formulas restate the canon; full derivations and citations live in [../SIGNALS.md](../SIGNALS.md) and [../RESEARCH.md](../RESEARCH.md).
+All four are computed once per affected event in `signal` into the shared `FeatureSnapshot` (see [../SIGNALS.md](../SIGNALS.md)); every strategy reads the same values, so MM, CARRY, and PREDICTION see one consistent fair value. Definitions here are the **parity contract** ([ADR-0003](../DECISIONS.md#adr-0003)): the live Rust signal must equal the Python/Polars research definition within a documented tolerance, or read the recorded Rust output (see [../RESEARCH.md](../RESEARCH.md) §4.3). Formulas restate the canon; full derivations and citations live in [../SIGNALS.md](../SIGNALS.md) and [../RESEARCH.md](../RESEARCH.md).
 
 ### 1.1 Order-Flow Imbalance (Cont–Kukanov–Stoikov)
 
@@ -76,7 +76,7 @@ Critical mechanics:
 
 - **Async ticks ⇒ Hayashi–Yoshida.** Cross-venue ticks are asynchronous and sparse; estimating the lead-lag relationship by naive resampling biases the covariance. Research uses the **Hayashi–Yoshida** estimator (async-tick-correct) to fit `β_LL` and the lead time; this is a research-layer computation, not a hot-path one (see [../RESEARCH.md](../RESEARCH.md)).
 - **External feed = recorder/sim obligation.** The leading-venue microprice is an external input. Per the recorder contract ([../RESEARCH.md](../RESEARCH.md) §1.1, `cross_venue/`), if it is not recorded it cannot be replayed and _any_ backtest of lead-lag is fiction. The recorder must subscribe to and capture these feeds with the same three-clock discipline (monotonic + wall + venue) so cross-venue alignment is reconstructable.
-- **Live ingestion is a control-plane concern.** Cross-venue WS feeds ingress on the tokio control plane like HL feeds, normalize to `navier-core` types, and cross the ingress ring as `MarketEvent`s; PREDICTION sees them in the same `FeatureSnapshot`. They are an _additional external dependency_ — their disconnection is a [connectivity-state](../GLOSSARY.md#kill-switch--connectivity-state) input to [../RISK.md](../RISK.md): if the lead feed is stale, the lead-lag signal must decay to zero (a stale lead is worse than no lead — it is a confident wrong answer).
+- **Live ingestion is a control-plane concern.** Cross-venue WS feeds ingress on the tokio control plane like HL feeds, normalize to `base` types, and cross the ingress ring as `MarketEvent`s; PREDICTION sees them in the same `FeatureSnapshot`. They are an _additional external dependency_ — their disconnection is a [connectivity-state](../GLOSSARY.md#kill-switch--connectivity-state) input to [../RISK.md](../RISK.md): if the lead feed is stale, the lead-lag signal must decay to zero (a stale lead is worse than no lead — it is a confident wrong answer).
 
 ---
 
@@ -103,7 +103,7 @@ Conviction and horizon are first-class outputs, not afterthoughts:
 > **SKETCH** — PREDICTION's signal output in the `FeatureSnapshot` (illustrative, not binding):
 >
 > ```rust
-> // navier-signal — written into FeatureSnapshot per tick, no allocation
+> // signal — written into FeatureSnapshot per tick, no allocation
 > pub struct PredictionSignal {
 >     pub asset: AssetId,
 >     pub score: f64,          // s_t, signed; standardized blend
@@ -159,7 +159,7 @@ Hard constraints on the taking instance, enforced downstream by [../RISK.md](../
 > **SKETCH** — PREDICTION as two instances over one signal (illustrative, not binding):
 >
 > ```rust
-> // navier-strategy::prediction
+> // strategy::prediction
 > pub struct PredictionParams {
 >     pub betas: Betas,            // β_OFI, β_CVD, β_MD, β_LL (from research config)
 >     pub windows: Windows,        // w per feature, z-score lookbacks, level count L
@@ -185,7 +185,7 @@ Hard constraints on the taking instance, enforced downstream by [../RISK.md](../
 > }
 > ```
 
-The same `Prediction` type is instantiated twice (a `Skew` instance and an optional `Take` instance) with distinct `StrategyId`s; both consume the _same_ `PredictionSignal` from the `FeatureSnapshot` — the signal is computed once in `navier-signal`, never per strategy.
+The same `Prediction` type is instantiated twice (a `Skew` instance and an optional `Take` instance) with distinct `StrategyId`s; both consume the _same_ `PredictionSignal` from the `FeatureSnapshot` — the signal is computed once in `signal`, never per strategy.
 
 ---
 
@@ -222,7 +222,7 @@ Evaluation is **walk-forward, out-of-sample, cost-and-latency-aware**, and repor
 
 - **Walk-forward only.** Strict train → validate → test separation, rolling forward in time; never report in-sample fit as expected live edge. This mirrors the calibration discipline already stated in [../RESEARCH.md](../RESEARCH.md) §2 for the AS/GLFT params.
 - **Net-of-cost, net-of-RTT.** Every reported edge passes through the §3.2 cost stack: taker fee (**TODO-VERIFY** sign/value of HL maker, taker ≈ 4.5bps per glossary), expected adverse selection, slippage, and RTT decay. Gross IC/R² is diagnostic only.
-- **Realistic fills.** For the take use, simulate entries/exits through `navier-sim`'s conservative fill model (latency injection, queue-position lower bound, endogenous adverse selection — [../RESEARCH.md](../RESEARCH.md) §3.1) so reported PnL is not the backtest lie of free instant fills.
+- **Realistic fills.** For the take use, simulate entries/exits through `sim`'s conservative fill model (latency injection, queue-position lower bound, endogenous adverse selection — [../RESEARCH.md](../RESEARCH.md) §3.1) so reported PnL is not the backtest lie of free instant fills.
 - **Metrics.** Information coefficient and directional accuracy _by horizon_; net Sharpe / hit-rate / average net edge per signal after costs; turnover and capacity (does the edge survive the size we would actually trade?); decay curve of edge vs. lag (the empirical RTT-headroom check).
 
 ---
@@ -250,9 +250,9 @@ PREDICTION rides the exact promotion lifecycle in [../RESEARCH.md](../RESEARCH.m
 
 1. **Discover in Python** on `lake/` data (including `cross_venue/` for lead-lag). Measure OFI→Δmicroprice, CVD/divergence, microprice drift, and Hayashi–Yoshida lead-lag with the §4–§5 methodology.
 2. **Specify** the feature definitions precisely enough to implement identically in Rust — windows, level count `L`, z-score lookbacks, the exact OFI multi-level reallocation rule, aggressor classification fallback, and the lead-feed freshness/decay rule. This spec is the parity contract; it belongs in [../SIGNALS.md](../SIGNALS.md).
-3. **Implement in `navier-signal`** — allocation-free, in the spin loop, writing `PredictionSignal` into the `FeatureSnapshot`. Same windows, same tie-breaks, same gap/resync handling as the spec.
+3. **Implement in `signal`** — allocation-free, in the spin loop, writing `PredictionSignal` into the `FeatureSnapshot`. Same windows, same tie-breaks, same gap/resync handling as the spec.
 4. **Record the Rust output** to `lake/signals/sig=prediction/` via the transcode, so Python consumes the authoritative Rust-computed series for the hot-path-only stateful accumulators (OFI over exact event ordering) rather than reimplementing them ([../RESEARCH.md](../RESEARCH.md) §4.3).
-5. **Validate parity** — Rust-computed = Python-computed within `ε_sig`; exact equality for any `navier-core` fixed-point quantity that reaches an intent.
+5. **Validate parity** — Rust-computed = Python-computed within `ε_sig`; exact equality for any `base` fixed-point quantity that reaches an intent.
 6. **Calibrate, significance-test, and gate** — fit betas/windows/horizons/conviction calibration, clear §5, commit as versioned config, and let the replay-parity harness ([../RESEARCH.md](../RESEARCH.md) §4.2) guard against future drift. Both PREDICTION instances (Skew, Take) and the Allocator composition run under replay parity, so the _composed_ behavior (prediction skewing MM, netting against CARRY) is itself regression-gated.
 
 Cross-venue lead-lag has one extra obligation already stated: the external feeds **must be recorded** or its backtest is fiction ([../RESEARCH.md](../RESEARCH.md) §1.1, §6). No lead-lag edge is reported, and no lead-lag taking is enabled, on un-recorded feeds.
@@ -267,7 +267,7 @@ The three theses are distinct in objective but compose cleanly at the intent lev
 - **PREDICTION ↔ CARRY**: both bias the shared reservation price and `target_inventory`. CARRY tilts toward the funding-collecting side; PREDICTION tilts toward the predicted direction; the Allocator nets the two desired exposures into one target. When they agree, the tilt reinforces; when they conflict, the Allocator's explicit priority/weighting policy resolves it deterministically. See [./CARRY.md](./FUNDING_CARRY.md).
 - **All three → Allocator → Risk → OMS**: composition happens once, deterministically, in the [Allocator](../GLOSSARY.md#allocator--portfolio); the composed target passes through [../RISK.md](../RISK.md) (which can clamp/scale/veto PREDICTION's taking budget and force defensive widening on toxicity/connectivity) before the [OMS](../OMS.md) diffs it into a minimal `OrderPlan`. PREDICTION never reaches the wire itself.
 
-VPIN/toxicity ([../GLOSSARY.md](../GLOSSARY.md#vpin--toxicity)) sits adjacent: it is computed in the same `navier-signal` substrate and is primarily a _defensive_ trigger owned by MM/RISK (widen/pull on one-sided informed flow). PREDICTION and VPIN are complementary — PREDICTION says _which way_, VPIN says _how toxic_ — but they are distinct signals (VPIN is a normalized toxicity gauge, not a directional predictor) and must not be conflated.
+VPIN/toxicity ([../GLOSSARY.md](../GLOSSARY.md#vpin--toxicity)) sits adjacent: it is computed in the same `signal` substrate and is primarily a _defensive_ trigger owned by MM/RISK (widen/pull on one-sided informed flow). PREDICTION and VPIN are complementary — PREDICTION says _which way_, VPIN says _how toxic_ — but they are distinct signals (VPIN is a normalized toxicity gauge, not a directional predictor) and must not be conflated.
 
 ---
 

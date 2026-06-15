@@ -1,0 +1,16 @@
+[package]
+name = "strategy"
+description = "The Strategy trait, the Allocator/Portfolio, and the mm/carry/prediction families. Pure functions."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# DAG guard (CONVENTIONS §0): strategy depends ONLY on core + signal. It must never
+# gain a venue / oms / risk edge — strategies cannot reach the wire.
+[dependencies]
+base = { workspace = true }
+signal = { workspace = true }
+
+[lints]
+workspace = true

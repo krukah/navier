@@ -1,0 +1,20 @@
+[package]
+name = "engine"
+description = "The hybrid runtime: pins the busy-spin engine thread, owns the SPSC rings and control plane."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# Programs against venue only — must NOT gain a hyperliquid edge.
+[dependencies]
+base = { workspace = true }
+venue = { workspace = true }
+book = { workspace = true }
+signal = { workspace = true }
+strategy = { workspace = true }
+risk = { workspace = true }
+oms = { workspace = true }
+
+[lints]
+workspace = true

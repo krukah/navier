@@ -2,7 +2,7 @@
 
 > Canon: see [ADR-0001](../DECISIONS.md#adr-0001) (hybrid runtime), [ADR-0005](../DECISIONS.md#adr-0005) (config-driven universe), [ADR-0006](../DECISIONS.md#adr-0006) (funding/mark/oracle distinctions). Terminology is defined once in [../GLOSSARY.md](../GLOSSARY.md) and used verbatim. This is a **spec**, not implementation; every Rust block is a **SKETCH** (illustrative shape, not compiled, not binding at field level — per [ADR-0004](../DECISIONS.md#adr-0004)).
 >
-> This document is the **authoritative source for wire correctness**. Hyperliquid's signing, rounding, nonce, rate-limit, and min-notional rules are exacting and signature-critical; they are encoded **once** in `navier-hyperliquid` ([CRATES.md#navier-hyperliquid](../ARCHITECTURE.md)) and never duplicated upstream. Nothing above `navier-hyperliquid` knows the venue exists — the engine and sim program against `navier-venue` traits ([CRATES.md#navier-venue](../ARCHITECTURE.md)).
+> This document is the **authoritative source for wire correctness**. Hyperliquid's signing, rounding, nonce, rate-limit, and min-notional rules are exacting and signature-critical; they are encoded **once** in `hyperliquid` ([CRATES.md#hyperliquid](../ARCHITECTURE.md)) and never duplicated upstream. Nothing above `hyperliquid` knows the venue exists — the engine and sim program against `venue` traits ([CRATES.md#venue](../ARCHITECTURE.md)).
 
 ## 0. Latency reality and what this spec owns
 
@@ -25,17 +25,17 @@ All of this lives on the **control plane** (tokio). The engine never touches a s
 | `info` (POST, `application/json`) | `…/info`                       | `…/info`                               |
 | `exchange` (POST, signed)         | `…/exchange`                   | `…/exchange`                           |
 
-Mainnet vs testnet is **not just a URL swap**: it changes the EIP-712 phantom-agent `source` byte (`'a'` mainnet / `'b'` testnet, §4) and the user-signed `hyperliquidChain` field (`"Mainnet"` / `"Testnet"`). It is a single config-root enum (`navier-app`) threaded into `navier-hyperliquid`; mixing the two produces a valid-looking signature the venue rejects. Source: [HL GitBook — websocket](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/websocket).
+Mainnet vs testnet is **not just a URL swap**: it changes the EIP-712 phantom-agent `source` byte (`'a'` mainnet / `'b'` testnet, §4) and the user-signed `hyperliquidChain` field (`"Mainnet"` / `"Testnet"`). It is a single config-root enum (`app`) threaded into `hyperliquid`; mixing the two produces a valid-looking signature the venue rejects. Source: [HL GitBook — websocket](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/websocket).
 
 ---
 
 ## 1. Channel inventory — what navier consumes and emits
 
-We separate **market-data channels** (per-coin, public) from **user channels** (per-address, our own orders/fills) and **action emission** (signed, outbound). Everything ingressing is normalized into `navier-core` `MarketEvent`s and pushed onto the ingress ring; nothing venue-shaped reaches the engine.
+We separate **market-data channels** (per-coin, public) from **user channels** (per-address, our own orders/fills) and **action emission** (signed, outbound). Everything ingressing is normalized into `base` `MarketEvent`s and pushed onto the ingress ring; nothing venue-shaped reaches the engine.
 
 | Channel           | Type        | Plane role                                       | Normalized to                            |
 | ----------------- | ----------- | ------------------------------------------------ | ---------------------------------------- | -------------------- |
-| `l2Book`          | WS sub      | depth → book reconstruction                      | `MarketEvent::Book{snapshot              | diff}`→`navier-book` |
+| `l2Book`          | WS sub      | depth → book reconstruction                      | `MarketEvent::Book{snapshot              | diff}`→`book` |
 | `bbo`             | WS sub      | cheap top-of-book (fires only on BBO change)     | `MarketEvent::Bbo`                       |
 | `trades`          | WS sub      | signed trade flow / CVD                          | `MarketEvent::Trade`                     |
 | `activeAssetCtx`  | WS sub      | mark/oracle/funding/OI per asset                 | `MarketEvent::AssetCtx`                  |
@@ -52,7 +52,7 @@ The looped-back own-order/own-fill events (`orderUpdates`, `userFills`) re-enter
 
 ## 2. Market-data channels (formats we parse)
 
-Parsing uses `sonic-rs` with borrowed/zero-copy fields and **partial parse on the hot frames** — we parse only the fields a signal actually needs; large book frames are not fully deserialized. The WS reader task normalizes into `navier-core` types before the ingress ring (see [CONVENTIONS.md](../CONVENTIONS.md) §JSON parsing).
+Parsing uses `sonic-rs` with borrowed/zero-copy fields and **partial parse on the hot frames** — we parse only the fields a signal actually needs; large book frames are not fully deserialized. The WS reader task normalizes into `base` types before the ingress ring (see [CONVENTIONS.md](../CONVENTIONS.md) §JSON parsing).
 
 Subscribe envelope:
 
@@ -69,7 +69,7 @@ WsBook { coin, time, levels: [ bids: WsLevel[], asks: WsLevel[] ] }
 WsLevel { px: str, sz: str, n: u32 }   // n = number of orders aggregated at that level
 ```
 
-Default ~20 levels/side. Optional `nSigFigs` (2–5) and `mantissa` (1|2|5, only when `nSigFigs=5`) coarsen the price grid — **we subscribe at full resolution** (no `nSigFigs`) so `navier-book` reconstructs the true L2. `navier-book` applies snapshot/diff in place, allocation-free (see [CRATES.md#navier-book](../ARCHITECTURE.md)).
+Default ~20 levels/side. Optional `nSigFigs` (2–5) and `mantissa` (1|2|5, only when `nSigFigs=5`) coarsen the price grid — **we subscribe at full resolution** (no `nSigFigs`) so `book` reconstructs the true L2. `book` applies snapshot/diff in place, allocation-free (see [CRATES.md#book](../ARCHITECTURE.md)).
 
 > **L4 (per-order, with addresses/oids) is NOT in the first-party API.** Public data tops out at L2 + our own `orderUpdates`. Queue-position-aware features are **deferred** behind an optional third-party/self-run-node feed (see [SIGNALS.md](../SIGNALS.md) and §Open questions). Do not design the MM to require queue position.
 
@@ -169,7 +169,7 @@ Domain `{ name:"HyperliquidSignTransaction", version:"1", chainId:42161, verifyi
 - **Scaling lever**: spread quoting across multiple agent wallets and/or sub-accounts to (a) widen the effective 100-nonce window, (b) parallelize signing, (c) multiply per-address rate-limit and open-order budgets (§rate-limits). This is a config + Allocator-budget concern, not a hot-path one.
 
 ```rust
-// SKETCH — navier-hyperliquid. Shapes only.
+// SKETCH — hyperliquid. Shapes only.
 pub struct AgentWallet { /* signing key, address, nonce cursor (per-agent) */ }
 pub enum Network { Mainnet, Testnet }   // sets source byte 'a'/'b' and hyperliquidChain
 pub trait ActionSigner {
@@ -215,7 +215,7 @@ Envelope:
 
 `batchModify` atomically cancel+replaces many resting orders in one signed action — the standard MM requote, and the reason a full ladder requote costs near-constant IP weight (§7). `cancel`/`cancelByCloid` accept many cancels per action (1 IP request, N address requests). `grouping` is `"na"` for our quotes; `normalTpsl`/`positionTpsl` (TP/SL attachment) are not used by the MM. Source: [HL GitBook — exchange-endpoint](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint).
 
-The egress ring carries `OrderPlan`s (place/cancel/batchModify primitives in `navier-core` vocabulary); `navier-hyperliquid` serializes/signs them — the engine never builds wire JSON. See [OMS.md](../OMS.md) for how the target book diffs into a minimal `OrderPlan`.
+The egress ring carries `OrderPlan`s (place/cancel/batchModify primitives in `base` vocabulary); `hyperliquid` serializes/signs them — the engine never builds wire JSON. See [OMS.md](../OMS.md) for how the target book diffs into a minimal `OrderPlan`.
 
 ---
 
@@ -243,7 +243,7 @@ navier's parameter discipline:
 - **`cloid`** is set on every order we place — 128-bit hex, navier-assigned — so the OMS reconciles by client id and survives oid-discovery races on `orderUpdates`. See [OMS.md](../OMS.md).
 
 ```rust
-// SKETCH — navier-core order-type vocabulary (venue-agnostic; navier-hyperliquid maps to a/b/p/s/r/t/c).
+// SKETCH — base order-type vocabulary (venue-agnostic; hyperliquid maps to a/b/p/s/r/t/c).
 pub enum Tif { Alo, Ioc, Gtc }
 pub struct Cloid(/* u128, hex on wire */);
 pub struct OrderIntentWire { asset: AssetId, side: Side, px: Price, sz: Qty, reduce_only: bool, tif: Tif, cloid: Cloid }
@@ -372,7 +372,7 @@ navier implication: we quote `Alo` (post-only) and never worry about washing aga
 
 ---
 
-## 12. Per-asset specs and how navier-core models them
+## 12. Per-asset specs and how base models them
 
 ### 12.1 Asset index (`a` field)
 
@@ -396,12 +396,12 @@ min notional : $10  (orders below ~$10 value rejected)
 
 Examples (perp): `1234.5` valid; `1234.56` invalid (6 sig figs); `0.001234` valid; `0.0012345` invalid (7 decimals). With `szDecimals=1`, allowed decimals = `6 − 1 = 5`. **Strip trailing zeros** before signing (§7.3 / §4.1).
 
-### 12.3 navier-core modeling
+### 12.3 base modeling
 
 These rules become **type-level invariants**, not runtime asserts. `Price`/`Qty`/`Notional` are fixed-point newtypes carrying per-`AssetId` metadata; an intent that violates tick/lot/sig-fig/min-notional **cannot be constructed** that reaches the wire (see [CONVENTIONS.md](../CONVENTIONS.md) §Newtype discipline). Strategies do float math internally, then convert to tick/lot-valid newtypes before any intent leaves the strategy (ADR-0002).
 
 ```rust
-// SKETCH — navier-core. Per-asset metadata sourced from `meta` at startup.
+// SKETCH — base. Per-asset metadata sourced from `meta` at startup.
 pub struct AssetId(/* perp universe index, resolved from name at startup */);
 pub struct Instrument {
     asset: AssetId,
@@ -463,13 +463,13 @@ The MM economics ([MARKET_MAKING.md](../strategy/MARKET_MAKING.md)) and sim fee 
 
 ## 15. Venue-abstraction boundary (sketch)
 
-`navier-hyperliquid` is the **only** implementor of the `navier-venue` traits ([CRATES.md#navier-venue](../ARCHITECTURE.md)); the engine and sim never name it. This keeps the system venue-agnostic and the sim a drop-in.
+`hyperliquid` is the **only** implementor of the `venue` traits ([CRATES.md#venue](../ARCHITECTURE.md)); the engine and sim never name it. This keeps the system venue-agnostic and the sim a drop-in.
 
 ```rust
-// SKETCH — navier-venue traits navier-hyperliquid implements (and navier-sim mocks).
+// SKETCH — venue traits hyperliquid implements (and sim mocks).
 pub trait MarketDataSource {  // WS feeds → normalized MarketEvents onto the ingress ring
     fn subscribe(&mut self, instruments: &[AssetId]) -> Result<(), VenueError>;
-    // reader tasks push MarketEvent into the ingress ring (navier-core vocabulary)
+    // reader tasks push MarketEvent into the ingress ring (base vocabulary)
 }
 pub trait ExecutionSink {     // drains egress OrderPlans → serialize/sign/send
     fn submit(&self, plan: &OrderPlan) -> Result<(), VenueError>; // batchModify/cancel/place

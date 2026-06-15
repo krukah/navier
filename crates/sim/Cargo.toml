@@ -1,0 +1,20 @@
+[package]
+name = "sim"
+description = "Event-driven simulator: replays recorded data through the same code paths via an in-memory venue."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+base = { workspace = true }
+venue = { workspace = true }
+book = { workspace = true }
+signal = { workspace = true }
+strategy = { workspace = true }
+risk = { workspace = true }
+oms = { workspace = true }
+record = { workspace = true }
+
+[lints]
+workspace = true

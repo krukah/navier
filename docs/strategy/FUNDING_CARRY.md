@@ -39,7 +39,7 @@ funding_payment = position_size · oracle_px · F           # signed; per hourly
                   position_size is signed (long +, short −) in base units
 ```
 
-A long position (`size > 0`) with `F > 0` yields `funding_payment < 0` (we pay). A short position (`size < 0`) with `F > 0` yields `funding_payment > 0` (we collect). This sign bookkeeping is the carry P&L; the Allocator and `navier-risk` treat it as a slow, deterministic cashflow on resting inventory.
+A long position (`size > 0`) with `F > 0` yields `funding_payment < 0` (we pay). A short position (`size < 0`) with `F > 0` yields `funding_payment > 0` (we collect). This sign bookkeeping is the carry P&L; the Allocator and `risk` treat it as a slow, deterministic cashflow on resting inventory.
 
 ## 2. Carry math
 
@@ -91,7 +91,7 @@ Funding is the mechanism that tethers the perp to spot; collecting it is not fre
 - The carry trade's clean form is **delta-hedged**: the funding is collected with the directional perp exposure neutralized (Section 7). Then `expected_basis_pnl` is the convergence of the basis itself, which over long horizons trends to zero (that is what funding enforces) but over the holding horizon is a real risk term.
 - Undhedged (the composed default — CARRY tilts MM inventory, it does not open a hedged spread), `expected_basis_pnl(q, H)` is just the expected oracle/mark drift over `H` applied to `q`. CARRY does **not** forecast direction — that is PREDICTION's job ([./PREDICTION.md](./PREDICTION.md)). CARRY treats expected drift as zero-mean and prices only its _variance_ (the `inventory_risk_cost` term). When PREDICTION has a directional view it composes in at the Allocator: a carry tilt aligned with a predicted move is reinforced; opposed, it is netted down. CARRY itself stays direction-agnostic.
 
-**Funding forecast.** CARRY needs a forecast `F_h` over the horizon, not just the instantaneous rate, because (a) the rate it will _actually_ collect at the next hour boundary is the hour's `avg_premium`, partially realized and partially still to be sampled, and (b) holding past one hour exposes it to the next hour's rate. The forecast is a signal owned by `navier-signal` and recorded for parity ([./SIGNALS.md](../SIGNALS.md), [ADR-0003](../DECISIONS.md#adr-0003)):
+**Funding forecast.** CARRY needs a forecast `F_h` over the horizon, not just the instantaneous rate, because (a) the rate it will _actually_ collect at the next hour boundary is the hour's `avg_premium`, partially realized and partially still to be sampled, and (b) holding past one hour exposes it to the next hour's rate. The forecast is a signal owned by `signal` and recorded for parity ([./SIGNALS.md](../SIGNALS.md), [ADR-0003](../DECISIONS.md#adr-0003)):
 
 - **Realized-so-far this hour**: the running `avg_premium` from 5s premium samples since the hour boundary, which the current-hour payment will be based on. This is the highest-confidence input as the boundary nears.
 - **HL `predictedFundings`** info query: cross-venue predicted rates + `nextFundingTime` ([./HYPERLIQUID.md](../venue/HYPERLIQUID.md)). TODO-VERIFY exact payload shape and whether it predicts HL's own next-hour rate or only constituent venues.
@@ -161,7 +161,7 @@ A positive `F` (short collects) nudges `r` down, so MM is marginally more eager 
 
 ## 6. Risk
 
-CARRY's risks are dominated by funding-regime instability and the leverage required to make hourly carry yields material. These are gated by `navier-risk` ([../RISK.md](../RISK.md)) — CARRY emits intents/targets; the gate is the chokepoint.
+CARRY's risks are dominated by funding-regime instability and the leverage required to make hourly carry yields material. These are gated by `risk` ([../RISK.md](../RISK.md)) — CARRY emits intents/targets; the gate is the chokepoint.
 
 **Funding-regime flips.** The acute hazard. A favorable rate can flip sign or collapse toward zero between hours, leaving CARRY holding a directional position that now _pays_ funding and may have moved against it on the basis. Defenses:
 
@@ -196,7 +196,7 @@ The composed default (Channel A/B, Section 5) is **unhedged**: CARRY tilts MM in
 | **Cross-venue spot hedge**      | Hedge delta on an external CEX spot (Binance/OKX)                                                               | Lowest perp-leg basis noise but adds an external venue dependency the recorder/sim must also capture for parity ([ADR-0003](../DECISIONS.md#adr-0003), [./SIGNALS.md](../SIGNALS.md)); cross-venue execution + transfer/withdrawal latency and fees; out of scope for the first pass — flagged, not built. |
 | **Cross-perp / funding-spread** | Long the cheap-funding perp, short the rich-funding perp on a correlated pair                                   | Two directional legs, two funding streams, two liquidation surfaces; correlation risk; only sensible across highly correlated majors; deferred.                                                                                                                                                            |
 
-For the first pass the **unhedged tilt is the only mode implemented**; spot and cross-venue hedges are documented here so the carry math (Section 2's `expected_basis_pnl`) is honest about what the default does and does not neutralize. Adding a hedge leg is a future Allocator/`navier-venue` concern: a hedge is just another `QuoteIntent`/exposure target on a second `AssetId`, composed by the same machinery.
+For the first pass the **unhedged tilt is the only mode implemented**; spot and cross-venue hedges are documented here so the carry math (Section 2's `expected_basis_pnl`) is honest about what the default does and does not neutralize. Adding a hedge leg is a future Allocator/`venue` concern: a hedge is just another `QuoteIntent`/exposure target on a second `AssetId`, composed by the same machinery.
 
 ## 8. Entry/exit thresholds vs forecast and convergence
 
@@ -213,7 +213,7 @@ FLIP   reverse only when F̂ crosses zero by flip_guard_bps  (avoid noise-driven
 FREEZE no tilt change within boundary_window_s of the hour boundary
 ```
 
-The thresholds are **mark-open** (Section 9). Their calibration is a research task: fit `enter`/`exit`/`flip_guard` from `fundingHistory` against the realized carry-vs-cost distribution, walk-forward validated in sim ([./RESEARCH.md](../RESEARCH.md), [./SIM.md](../RESEARCH.md)), with parity asserted between the Python/Polars forecast and the Rust `navier-signal` funding context ([ADR-0003](../DECISIONS.md#adr-0003)).
+The thresholds are **mark-open** (Section 9). Their calibration is a research task: fit `enter`/`exit`/`flip_guard` from `fundingHistory` against the realized carry-vs-cost distribution, walk-forward validated in sim ([./RESEARCH.md](../RESEARCH.md), [./SIM.md](../RESEARCH.md)), with parity asserted between the Python/Polars forecast and the Rust `signal` funding context ([ADR-0003](../DECISIONS.md#adr-0003)).
 
 ## 9. Parameters and starting ranges
 
@@ -232,7 +232,7 @@ The thresholds are **mark-open** (Section 9). Their calibration is a research ta
 | `buffer_min` (σ-multiple)       | per-asset | min mark-to-liquidation buffer to grow tilt    | ≥ 5σ (placeholder)                               | calibrate     |
 | forecast decay / mean-reversion | per-asset | funding persistence model (Section 3)          | from `fundingHistory` fit                        | calibrate     |
 
-These compose with, and are subordinate to, the `navier-risk` limit categories ([../RISK.md](../RISK.md) §9): `max_carry_notional` is bounded by the per-asset `q_max` and the universe `gross_max`/`net_max`; a carry tilt never exceeds what the gate admits.
+These compose with, and are subordinate to, the `risk` limit categories ([../RISK.md](../RISK.md) §9): `max_carry_notional` is bounded by the per-asset `q_max` and the universe `gross_max`/`net_max`; a carry tilt never exceeds what the gate admits.
 
 ## Open questions
 

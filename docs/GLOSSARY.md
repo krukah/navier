@@ -206,7 +206,7 @@ Rises on one-sided/informed flow. A **defensive trigger** in navier: high VPIN w
 
 ### Adverse-selection widening
 
-The MM's response to [Glosten–Milgrom](#glosten–milgrom) toxicity: increasing the half-spread (or pulling quotes) when [VPIN](#vpin--toxicity)/OFI bursts or leading-venue moves signal informed flow. A first-class behavior of [navier-strategy](#navier-strategy) mm, layered on the AS/GLFT base spread. See [MARKET_MAKING](./strategy/MARKET_MAKING.md).
+The MM's response to [Glosten–Milgrom](#glosten–milgrom) toxicity: increasing the half-spread (or pulling quotes) when [VPIN](#vpin--toxicity)/OFI bursts or leading-venue moves signal informed flow. A first-class behavior of [strategy](#strategy) mm, layered on the AS/GLFT base spread. See [MARKET_MAKING](./strategy/MARKET_MAKING.md).
 
 ### Agent wallet
 
@@ -214,67 +214,67 @@ A separate signing key approved via `approveAgent`, used for all action signing 
 
 ### Allocator / Portfolio
 
-The deterministic, documented composition layer in [navier-strategy](#navier-strategy) that turns N strategies' [QuoteIntents](#quoteintent) and `target_inventory` into **one** venue-facing [target book](#target-book) per instrument: sum desired exposures and reconcile against actual inventory; merge same-side levels, net opposing intents (consistent with [STP "expire maker"](#stp-self-trade-prevention--expire-maker)), resolve conflicts by an explicit priority/weighting policy; size under shared capital and rate-limit/open-order budgets. Composition happens **once**, here, before [risk](#navier-risk) and [OMS](#navier-oms) diffing. See [FRAMEWORK](./strategy/FRAMEWORK.md).
+The deterministic, documented composition layer in [strategy](#strategy) that turns N strategies' [QuoteIntents](#quoteintent) and `target_inventory` into **one** venue-facing [target book](#target-book) per instrument: sum desired exposures and reconcile against actual inventory; merge same-side levels, net opposing intents (consistent with [STP "expire maker"](#stp-self-trade-prevention--expire-maker)), resolve conflicts by an explicit priority/weighting policy; size under shared capital and rate-limit/open-order budgets. Composition happens **once**, here, before [risk](#risk) and [OMS](#oms) diffing. See [FRAMEWORK](./strategy/FRAMEWORK.md).
 
 ### AssetId / Instrument
 
-[navier-core](#navier-core) identity for a tradable market plus its venue metadata (`szDecimals`, tick, lot, min-notional, leverage, margin table). On HL the asset index = position in the meta universe (BTC = 0 mainnet) and is the order-wire `a` field. Per-instrument params and strategy enablement are keyed by `AssetId`; the universe is config-driven and validated against HL meta at startup. See [HYPERLIQUID](./venue/HYPERLIQUID.md), [RISK](./RISK.md).
+[base](#base) identity for a tradable market plus its venue metadata (`szDecimals`, tick, lot, min-notional, leverage, margin table). On HL the asset index = position in the meta universe (BTC = 0 mainnet) and is the order-wire `a` field. Per-instrument params and strategy enablement are keyed by `AssetId`; the universe is config-driven and validated against HL meta at startup. See [HYPERLIQUID](./venue/HYPERLIQUID.md), [RISK](./RISK.md).
 
 ### batchModify
 
-HL atomic cancel-and-replace of many resting orders in one signed action — navier's **primary requote primitive**. IP weight `= 1 + floor(n/40)`, so batching conserves [rate-limit](#rate-limit-governor) budget. The [OMS](#navier-oms) emits batchModify (plus place/cancel) in the [OrderPlan](#orderplan); [navier-hyperliquid](#navier-hyperliquid) serializes and signs it.
+HL atomic cancel-and-replace of many resting orders in one signed action — navier's **primary requote primitive**. IP weight `= 1 + floor(n/40)`, so batching conserves [rate-limit](#rate-limit-governor) budget. The [OMS](#oms) emits batchModify (plus place/cancel) in the [OrderPlan](#orderplan); [hyperliquid](#hyperliquid) serializes and signs it.
 
 ### navier
 
-The workspace/codename for the whole system. Not an acronym; never expanded. All crates carry the `navier-` prefix. See [README](../README.md).
+The workspace/codename for the whole system. Not an acronym; never expanded. It names the live-trader binary; crates themselves carry bare, unprefixed names (`base`, `book`, `venue`, …). See [README](../README.md).
 
-### navier-app
+### app
 
-Binaries and composition root: the live trader (injects [navier-hyperliquid](#navier-hyperliquid) into [navier-engine](#navier-engine)), the recorder, and the replay/backtest runner (drives [navier-sim](#navier-sim)). Owns config loading/validation (universe from HL meta, per-instrument params, core pinning/isolation, agent-wallet/credentials), CLI, and process lifecycle. The **only** crate that depends on `navier-hyperliquid`.
+Binaries and composition root: the live trader (injects [hyperliquid](#hyperliquid) into [engine](#engine)), the recorder, and the replay/backtest runner (drives [sim](#sim)). Owns config loading/validation (universe from HL meta, per-instrument params, core pinning/isolation, agent-wallet/credentials), CLI, and process lifecycle. The **only** crate that depends on `hyperliquid`.
 
-### navier-book
+### book
 
-Order-book reconstruction from L2 snapshots/diffs and BBO; depth, [microprice](#microprice), imbalance, top-of-book accessors. In-place, allocation-free updates suitable for the [hot path](#engine--hot-path). The substrate [navier-signal](#navier-signal) builds on. [L4](#l4) is not first-party HL data, so queue-position features are deferred. Depends on [navier-core](#navier-core).
+Order-book reconstruction from L2 snapshots/diffs and BBO; depth, [microprice](#microprice), imbalance, top-of-book accessors. In-place, allocation-free updates suitable for the [hot path](#engine--hot-path). The substrate [signal](#signal) builds on. [L4](#l4) is not first-party HL data, so queue-position features are deferred. Depends on [base](#base).
 
-### navier-core
+### base
 
-Root of the crate DAG, zero I/O. Fundamental domain vocabulary and core traits: [Price/Qty/Notional](#price--qty--notional) newtypes, [Side](#side), [AssetId/Instrument](#assetid--instrument), [Cloid/Oid](#cloid--oid), monotonic + wall timestamps and the injectable [Clock](#clock) trait, error types. The single shared vocabulary every other crate speaks; same types flow through live, sim, and recorder for [parity](#parity-livesimresearch). No `navier-*` dependencies.
+Root of the crate DAG, zero I/O. Fundamental domain vocabulary and core traits: [Price/Qty/Notional](#price--qty--notional) newtypes, [Side](#side), [AssetId/Instrument](#assetid--instrument), [Cloid/Oid](#cloid--oid), monotonic + wall timestamps and the injectable [Clock](#clock) trait, error types. The single shared vocabulary every other crate speaks; same types flow through live, sim, and recorder for [parity](#parity-livesimresearch). No internal dependencies.
 
-### navier-engine
+### engine
 
-The hybrid-runtime integration crate: spawns and pins the busy-spin [engine](#engine--hot-path) thread(s), owns the spin-loop wiring (book→signal→strategy→allocator→risk→oms→plan), constructs the [ingress/egress rings](#ingress-ring--egress-ring), wires the [control plane](#control-plane) (venue tasks, liveness/scheduleCancel, reconnect/resync supervisor, [rate-limit governor](#rate-limit-governor), telemetry), owns the engine [Clock](#clock), backpressure, and graceful/emergency [shutdown](#kill-switch--connectivity-state). Programs against [navier-venue](#navier-venue) traits — does **not** depend on `navier-hyperliquid`. See [RUNTIME](./RUNTIME.md).
+The hybrid-runtime integration crate: spawns and pins the busy-spin [engine](#engine--hot-path) thread(s), owns the spin-loop wiring (book→signal→strategy→allocator→risk→oms→plan), constructs the [ingress/egress rings](#ingress-ring--egress-ring), wires the [control plane](#control-plane) (venue tasks, liveness/scheduleCancel, reconnect/resync supervisor, [rate-limit governor](#rate-limit-governor), telemetry), owns the engine [Clock](#clock), backpressure, and graceful/emergency [shutdown](#kill-switch--connectivity-state). Programs against [venue](#venue) traits — does **not** depend on `hyperliquid`. See [RUNTIME](./RUNTIME.md).
 
-### navier-hyperliquid
+### hyperliquid
 
-The Hyperliquid implementation of [navier-venue](#navier-venue): WS feeds (`l2Book`/`bbo`/`trades`/`activeAssetCtx`/user channels), REST `info`/`exchange`, WS `post` action send, msgpack action hashing + phantom-agent EIP-712 signing with [agent wallets](#agent-wallet), [nonce](#nonce) management, [scheduleCancel](#schedulecancel-dead-mans-switch), asset-index/price-rounding rules, normalization to navier-core types. Encodes all HL specifics; the one crate where wire correctness lives. See [HYPERLIQUID](./venue/HYPERLIQUID.md).
+The Hyperliquid implementation of [venue](#venue): WS feeds (`l2Book`/`bbo`/`trades`/`activeAssetCtx`/user channels), REST `info`/`exchange`, WS `post` action send, msgpack action hashing + phantom-agent EIP-712 signing with [agent wallets](#agent-wallet), [nonce](#nonce) management, [scheduleCancel](#schedulecancel-dead-mans-switch), asset-index/price-rounding rules, normalization to base types. Encodes all HL specifics; the one crate where wire correctness lives. See [HYPERLIQUID](./venue/HYPERLIQUID.md).
 
-### navier-oms
+### oms
 
-Order lifecycle state machine and reconciliation: tracks believed resting orders by [Cloid/Oid](#cloid--oid), diffs the risk-approved [target book](#target-book) into a minimal [OrderPlan](#orderplan) (place/cancel/batchModify), enforces throttling and the [rate-limit](#rate-limit-governor)/nonce budget, and reconciles believed vs venue state from `orderUpdates`/`userFills` and on reconnect. Diffing runs in the hot loop; reconciliation runs on the control plane and loops corrections back through the ingress ring. Depends on [navier-core](#navier-core) and [navier-venue](#navier-venue). See [OMS](./OMS.md).
+Order lifecycle state machine and reconciliation: tracks believed resting orders by [Cloid/Oid](#cloid--oid), diffs the risk-approved [target book](#target-book) into a minimal [OrderPlan](#orderplan) (place/cancel/batchModify), enforces throttling and the [rate-limit](#rate-limit-governor)/nonce budget, and reconciles believed vs venue state from `orderUpdates`/`userFills` and on reconnect. Diffing runs in the hot loop; reconciliation runs on the control plane and loops corrections back through the ingress ring. Depends on [base](#base) and [venue](#venue). See [OMS](./OMS.md).
 
-### navier-record
+### record
 
 Market-data + own-order-event recorder and the versioned, self-describing on-disk format for research/replay. Captures L2 snapshots+diffs, BBO, trades, funding/asset-ctx, and our order/fill events with monotonic + wall + venue timestamps. The format is the research contract. Recording is drained **off** the hot path (control plane / dedicated low-priority thread) so it never perturbs the engine. Readable by Python/Polars. See [RECORDING](./RESEARCH.md).
 
-### navier-risk
+### risk
 
-Pre-trade checks and limits on the composed [target book](#target-book): position/inventory limits, notional and leverage caps, drawdown and [kill switches](#kill-switch--connectivity-state), connectivity-loss state, rate-limit/open-order-cap awareness. Can clamp, scale, or veto and trigger emergency shutdown. Runs in the hot loop after composition, before OMS diffing; depends on [navier-signal](#navier-signal) for toxicity/volatility-driven defensive widening. See [RISK](./RISK.md).
+Pre-trade checks and limits on the composed [target book](#target-book): position/inventory limits, notional and leverage caps, drawdown and [kill switches](#kill-switch--connectivity-state), connectivity-loss state, rate-limit/open-order-cap awareness. Can clamp, scale, or veto and trigger emergency shutdown. Runs in the hot loop after composition, before OMS diffing; depends on [signal](#signal) for toxicity/volatility-driven defensive widening. See [RISK](./RISK.md).
 
-### navier-signal
+### signal
 
-Composable signal/feature computation over book/trade/funding streams: [microprice](#microprice), multi-level [OFI](#ofi-order-flow-imbalance), [CVD](#cvd-cumulative-volume-delta--trade-flow), [VPIN](#vpin--toxicity), funding/carry context, cross-venue [lead-lag](#lead-lag). Produces the read-only [FeatureSnapshot](#featuresnapshot). **Signal definitions are the [parity](#parity-livesimresearch) contract** — identical in live Rust and Python/Polars research. Hot-path computation is allocation-free inside the spin loop. Depends on [navier-core](#navier-core) and [navier-book](#navier-book). See [SIGNALS](./SIGNALS.md).
+Composable signal/feature computation over book/trade/funding streams: [microprice](#microprice), multi-level [OFI](#ofi-order-flow-imbalance), [CVD](#cvd-cumulative-volume-delta--trade-flow), [VPIN](#vpin--toxicity), funding/carry context, cross-venue [lead-lag](#lead-lag). Produces the read-only [FeatureSnapshot](#featuresnapshot). **Signal definitions are the [parity](#parity-livesimresearch) contract** — identical in live Rust and Python/Polars research. Hot-path computation is allocation-free inside the spin loop. Depends on [base](#base) and [book](#book). See [SIGNALS](./SIGNALS.md).
 
-### navier-sim
+### sim
 
-Event-driven simulator/backtester that replays recorded or synthetic data through the **same** [navier-signal](#navier-signal)/[navier-strategy](#navier-strategy)/[navier-risk](#navier-risk)/[navier-oms](#navier-oms) code paths used live, via an in-memory [navier-venue](#navier-venue) implementation and a virtual [Clock](#clock). Models fills, fees (maker rebate/taker), funding accrual, and latency. Hosts the [parity](#parity-livesimresearch) test harness. See [SIMULATION](./RESEARCH.md).
+Event-driven simulator/backtester that replays recorded or synthetic data through the **same** [signal](#signal)/[strategy](#strategy)/[risk](#risk)/[oms](#oms) code paths used live, via an in-memory [venue](#venue) implementation and a virtual [Clock](#clock). Models fills, fees (maker rebate/taker), funding accrual, and latency. Hosts the [parity](#parity-livesimresearch) test harness. See [SIMULATION](./RESEARCH.md).
 
-### navier-strategy
+### strategy
 
-The [Strategy](#strategy) trait, the [Allocator/Portfolio](#allocator--portfolio) composition machinery, and the three concrete families: `mm` (AS/GLFT spread + inventory), `carry` (funding), `prediction` (OFI/flow/lead-lag). Strategies are pure functions of `(FeatureSnapshot, inventory view, params)` emitting [QuoteIntents](#quoteintent), not orders — they cannot reach the venue/OMS/risk or each other. Depends only on [navier-core](#navier-core) and [navier-signal](#navier-signal). See [FRAMEWORK](./strategy/FRAMEWORK.md).
+The [Strategy](#strategy) trait, the [Allocator/Portfolio](#allocator--portfolio) composition machinery, and the three concrete families: `mm` (AS/GLFT spread + inventory), `carry` (funding), `prediction` (OFI/flow/lead-lag). Strategies are pure functions of `(FeatureSnapshot, inventory view, params)` emitting [QuoteIntents](#quoteintent), not orders — they cannot reach the venue/OMS/risk or each other. Depends only on [base](#base) and [signal](#signal). See [FRAMEWORK](./strategy/FRAMEWORK.md).
 
-### navier-venue
+### venue
 
-Venue-abstraction **traits** decoupling strategies/engine from any specific exchange: `MarketDataSource`, `ExecutionSink`, `AccountState`, and the normalized event/command types they exchange (all in navier-core vocabulary). Pure traits + DTOs; [navier-hyperliquid](#navier-hyperliquid) and [navier-sim](#navier-sim) implement them. Keeps the engine and sim venue-agnostic. Depends only on [navier-core](#navier-core).
+Venue-abstraction **traits** decoupling strategies/engine from any specific exchange: `MarketDataSource`, `ExecutionSink`, `AccountState`, and the normalized event/command types they exchange (all in base vocabulary). Pure traits + DTOs; [hyperliquid](#hyperliquid) and [sim](#sim) implement them. Keeps the engine and sim venue-agnostic. Depends only on [base](#base).
 
 ### CARRY (strategy)
 
@@ -282,11 +282,11 @@ Funding-rate-carry strategy: monetizes the HL [funding](#funding-hyperliquid) [b
 
 ### Clock
 
-The injectable monotonic time abstraction (a [navier-core](#navier-core) trait). Production reads the TSC via `quanta` (no syscall; valid only because engine threads are core-pinned with invariant TSC); `minstant` is the Linux-x86 alternative if profiled-justified; sim drives a virtual clock; tests mock it. [Wall-clock](#wall-clock) ms is used only at edges. See [RUNTIME](./RUNTIME.md).
+The injectable monotonic time abstraction (a [base](#base) trait). Production reads the TSC via `quanta` (no syscall; valid only because engine threads are core-pinned with invariant TSC); `minstant` is the Linux-x86 alternative if profiled-justified; sim drives a virtual clock; tests mock it. [Wall-clock](#wall-clock) ms is used only at edges. See [RUNTIME](./RUNTIME.md).
 
 ### Cloid / Oid
 
-**Cloid** = client order id (128-bit hex, navier-assigned); **Oid** = venue order id. The [OMS](#navier-oms) keys believed resting state by these to reconcile against `orderUpdates`/`userFills`. `cancelByCloid` cancels by Cloid. See [OMS](./OMS.md).
+**Cloid** = client order id (128-bit hex, navier-assigned); **Oid** = venue order id. The [OMS](#oms) keys believed resting state by these to reconcile against `orderUpdates`/`userFills`. `cancelByCloid` cancels by Cloid. See [OMS](./OMS.md).
 
 ### Control plane
 
@@ -298,7 +298,7 @@ The core-pinned, busy-spinning `std::thread` decision loop: **book → signal �
 
 ### FeatureSnapshot
 
-The immutable, per-tick, read-only view of all computed signals and fair value ([microprice](#microprice), imbalance, OFI, CVD, toxicity, funding ctx, [lead-lag](#lead-lag)) that [strategies](#strategy) consume. Borrows engine buffers — **no allocation**. Guarantees every strategy sees one consistent fair value per tick. Produced by [navier-signal](#navier-signal).
+The immutable, per-tick, read-only view of all computed signals and fair value ([microprice](#microprice), imbalance, OFI, CVD, toxicity, funding ctx, [lead-lag](#lead-lag)) that [strategies](#strategy) consume. Borrows engine buffers — **no allocation**. Guarantees every strategy sees one consistent fair value per tick. Produced by [signal](#signal).
 
 > SKETCH (illustrative, not binding):
 >
@@ -332,11 +332,11 @@ The rough internal hot-loop tail-latency target — p50 ~ low-single-digit µs, 
 
 ### Kill switch / connectivity state
 
-[navier-risk](#navier-risk) machinery that halts or widens quoting on a risk breach or WS disconnect and triggers emergency [shutdown](#shutdown). On disconnect the engine widens/halts; the supervisor reconnects and resyncs from snapshots/info queries before quoting resumes; the [scheduleCancel](#schedulecancel-dead-mans-switch) dead-man's switch bounds worst-case exposure even on uncleaned process death. See [RISK](./RISK.md).
+[risk](#risk) machinery that halts or widens quoting on a risk breach or WS disconnect and triggers emergency [shutdown](#shutdown). On disconnect the engine widens/halts; the supervisor reconnects and resyncs from snapshots/info queries before quoting resumes; the [scheduleCancel](#schedulecancel-dead-mans-switch) dead-man's switch bounds worst-case exposure even on uncleaned process death. See [RISK](./RISK.md).
 
 ### L2 / L4
 
-**L2** = aggregated price levels (HL `l2Book`, up to ~20/side) + [BBO](#bbo-best-bid-and-offer); the depth navier reconstructs in [navier-book](#navier-book). **L4** = individual orders with addresses/oids/timestamps — **not** in the first-party HL API; available only via third-party indexers / self-run nodes, so queue-position-aware features are deferred behind an optional feed. See [HYPERLIQUID](./venue/HYPERLIQUID.md).
+**L2** = aggregated price levels (HL `l2Book`, up to ~20/side) + [BBO](#bbo-best-bid-and-offer); the depth navier reconstructs in [book](#book). **L4** = individual orders with addresses/oids/timestamps — **not** in the first-party HL API; available only via third-party indexers / self-run nodes, so queue-position-aware features are deferred behind an optional feed. See [HYPERLIQUID](./venue/HYPERLIQUID.md).
 
 ### Lead-lag
 
@@ -344,7 +344,7 @@ Cross-venue / spot-vs-perp price-discovery signal: the leading venue's [micropri
 
 ### MarketEvent
 
-A normalized, [navier-core](#navier-core)-typed event crossing the [ingress ring](#ingress-ring--egress-ring): L2 snapshot/diff, BBO, trade, funding/asset-ctx, or our own fill/order-update (looped back from the control plane). Venue-agnostic. The unit the engine drains and applies to the book each iteration.
+A normalized, [base](#base)-typed event crossing the [ingress ring](#ingress-ring--egress-ring): L2 snapshot/diff, BBO, trade, funding/asset-ctx, or our own fill/order-update (looped back from the control plane). Venue-agnostic. The unit the engine drains and applies to the book each iteration.
 
 ### MM (strategy)
 
@@ -356,11 +356,11 @@ Per-signer replay protection: a strictly-increasing ms timestamp (bump on collis
 
 ### OrderPlan
 
-The minimal set of venue primitives (place / cancel / [batchModify](#batchmodify) / cancelByCloid) the [OMS](#navier-oms) emits on the [egress ring](#ingress-ring--egress-ring) to move the venue's resting orders to the [target book](#target-book). Serialized and signed by [navier-hyperliquid](#navier-hyperliquid), **not** the engine. See [OMS](./OMS.md).
+The minimal set of venue primitives (place / cancel / [batchModify](#batchmodify) / cancelByCloid) the [OMS](#oms) emits on the [egress ring](#ingress-ring--egress-ring) to move the venue's resting orders to the [target book](#target-book). Serialized and signed by [hyperliquid](#hyperliquid), **not** the engine. See [OMS](./OMS.md).
 
 ### Parity (live/sim/research)
 
-The first-class invariant ([ADR-0003](./DECISIONS.md#adr-0003)) that signals and strategies behave **identically** across live Rust, [navier-sim](#navier-sim) replay, and Python/Polars research — enforced by shared [navier-core](#navier-core) types, shared [signal](#navier-signal) definitions, and a recorded-session replay test harness that asserts live vs sim/research signal/intent equivalence. A signal researched in a notebook must equal the signal computed live. See [RESEARCH](./RESEARCH.md), [SIMULATION](./RESEARCH.md).
+The first-class invariant ([ADR-0003](./DECISIONS.md#adr-0003)) that signals and strategies behave **identically** across live Rust, [sim](#sim) replay, and Python/Polars research — enforced by shared [base](#base) types, shared [signal](#signal) definitions, and a recorded-session replay test harness that asserts live vs sim/research signal/intent equivalence. A signal researched in a notebook must equal the signal computed live. See [RESEARCH](./RESEARCH.md), [SIMULATION](./RESEARCH.md).
 
 ### PREDICTION (strategy)
 
@@ -368,11 +368,11 @@ Short-horizon directional strategy: multi-level [OFI](#ofi-order-flow-imbalance)
 
 ### Price / Qty / Notional
 
-[navier-core](#navier-core) fixed-point newtypes enforcing [tick/lot](#tick--lot--szdecimals) and HL price rounding (≤5 sig figs **AND** ≤ `MAX_DECIMALS − szDecimals` decimals, `MAX_DECIMALS = 6` perps) and the $10 [min-notional](#notional) at the **type level**. Never `f64` on the order path; float is permitted only inside signal math and converted to a valid newtype before any intent leaves a strategy.
+[base](#base) fixed-point newtypes enforcing [tick/lot](#tick--lot--szdecimals) and HL price rounding (≤5 sig figs **AND** ≤ `MAX_DECIMALS − szDecimals` decimals, `MAX_DECIMALS = 6` perps) and the $10 [min-notional](#notional) at the **type level**. Never `f64` on the order path; float is permitted only inside signal math and converted to a valid newtype before any intent leaves a strategy.
 
 ### QuoteIntent
 
-A strategy's desired quote/exposure expressed _around_ fair value (`asset, side, price, qty, maker_only, reduce_only, urgency, source`) — **not** an order. Strategies emit intents; the [Allocator](#allocator--portfolio) composes them and the [OMS](#navier-oms) turns the composed [target book](#target-book) into wire actions.
+A strategy's desired quote/exposure expressed _around_ fair value (`asset, side, price, qty, maker_only, reduce_only, urgency, source`) — **not** an order. Strategies emit intents; the [Allocator](#allocator--portfolio) composes them and the [OMS](#oms) turns the composed [target book](#target-book) into wire actions.
 
 > SKETCH (illustrative, not binding):
 >
@@ -386,11 +386,11 @@ A strategy's desired quote/exposure expressed _around_ fair value (`asset, side,
 
 ### Rate-limit governor
 
-The [control-plane](#control-plane) task tracking IP weight (1200/min) and per-address budget (≈1 request per 1 USDC cumulative volume, +10k initial buffer; cancels get a higher cap) plus the open-order cap (1000 + 1 per 5M USDC, max 5000). It throttles the [OMS](#navier-oms)'s send rate; [batchModify](#batchmodify) and netting in the [Allocator](#allocator--portfolio) conserve budget. See [HYPERLIQUID](./venue/HYPERLIQUID.md), [OMS](./OMS.md).
+The [control-plane](#control-plane) task tracking IP weight (1200/min) and per-address budget (≈1 request per 1 USDC cumulative volume, +10k initial buffer; cancels get a higher cap) plus the open-order cap (1000 + 1 per 5M USDC, max 5000). It throttles the [OMS](#oms)'s send rate; [batchModify](#batchmodify) and netting in the [Allocator](#allocator--portfolio) conserve budget. See [HYPERLIQUID](./venue/HYPERLIQUID.md), [OMS](./OMS.md).
 
 ### Reservation price (navier usage)
 
-See [Reservation price](#reservation-price) in section A. In navier it is computed in [navier-strategy](#navier-strategy) from the [FeatureSnapshot](#featuresnapshot)'s microprice, the strategy's inventory view, and calibrated params; [CARRY](#carry-strategy) folds funding into it.
+See [Reservation price](#reservation-price) in section A. In navier it is computed in [strategy](#strategy) from the [FeatureSnapshot](#featuresnapshot)'s microprice, the strategy's inventory view, and calibrated params; [CARRY](#carry-strategy) folds funding into it.
 
 ### scheduleCancel (dead-man's switch)
 
@@ -402,11 +402,11 @@ HL cancel-on-disconnect: a scheduled cancel time ≥5s out, pushed forward conti
 
 ### Side
 
-[navier-core](#navier-core) buy/sell enum. Combined with signed [inventory](#inventory) and [reduce-only](#reduce-only) to express direction on a [QuoteIntent](#quoteintent) and the order-wire `b` (isBuy) field.
+[base](#base) buy/sell enum. Combined with signed [inventory](#inventory) and [reduce-only](#reduce-only) to express direction on a [QuoteIntent](#quoteintent) and the order-wire `b` (isBuy) field.
 
 ### Signal substrate
 
-The shared, single-computation feature layer ([navier-signal](#navier-signal) → [FeatureSnapshot](#featuresnapshot)) every strategy reads, so no strategy recomputes microprice/OFI/funding and all see one consistent fair value. Its definitions are the [parity](#parity-livesimresearch) contract. See [SIGNALS](./SIGNALS.md).
+The shared, single-computation feature layer ([signal](#signal) → [FeatureSnapshot](#featuresnapshot)) every strategy reads, so no strategy recomputes microprice/OFI/funding and all see one consistent fair value. Its definitions are the [parity](#parity-livesimresearch) contract. See [SIGNALS](./SIGNALS.md).
 
 ### SPSC ring / ingress ring / egress ring
 
@@ -441,7 +441,7 @@ A separate HL address acted on by setting `vaultAddress` in the exchange request
 
 ### Target book
 
-The single composed, per-instrument set of desired resting quotes — [maker-only (Alo)](#alo-add-liquidity-only--maker-only--post-only), [tick/lot](#tick--lot--szdecimals)-rounded, ≥$10 [notional](#notional) — produced by the [Allocator](#allocator--portfolio). [navier-risk](#navier-risk) clamps/scales/vetoes it, then the [OMS](#navier-oms) diffs it against believed resting state to produce an [OrderPlan](#orderplan). One shared set of resting orders per instrument regardless of how many strategies contributed.
+The single composed, per-instrument set of desired resting quotes — [maker-only (Alo)](#alo-add-liquidity-only--maker-only--post-only), [tick/lot](#tick--lot--szdecimals)-rounded, ≥$10 [notional](#notional) — produced by the [Allocator](#allocator--portfolio). [risk](#risk) clamps/scales/vetoes it, then the [OMS](#oms) diffs it against believed resting state to produce an [OrderPlan](#orderplan). One shared set of resting orders per instrument regardless of how many strategies contributed.
 
 ### target_inventory
 
@@ -449,7 +449,7 @@ The signed desired exposure a [strategy](#strategy) reports via `target_inventor
 
 ### Urgency
 
-A field on the [QuoteIntent](#quoteintent) expressing how aggressively a strategy wants the desired exposure achieved — informs the [Allocator](#allocator--portfolio) (e.g. prioritizing a [PREDICTION](#prediction-strategy) skew) and the [OMS](#navier-oms) (requote cadence, willingness to use [IOC](#ioc-immediate-or-cancel)).
+A field on the [QuoteIntent](#quoteintent) expressing how aggressively a strategy wants the desired exposure achieved — informs the [Allocator](#allocator--portfolio) (e.g. prioritizing a [PREDICTION](#prediction-strategy) skew) and the [OMS](#oms) (requote cadence, willingness to use [IOC](#ioc-immediate-or-cancel)).
 
 ### Wall-clock
 
@@ -465,7 +465,7 @@ The six settled architecture decisions, referenced throughout: **ADR-0001** hybr
 
 Deliberately deferred decisions and unverified external facts. Resolve before the implementation pass; cross-referenced from the relevant docs.
 
-- **Base maker fee sign/value (TODO-VERIFY).** The HL fees page rendered base-tier perp maker as a positive 0.015% in one place while listing separate negative maker-share rebate tiers. Confirm whether base-tier makers pay or are rebated against the live fees page before encoding fee math in [navier-hyperliquid](#navier-hyperliquid)/[navier-sim](#navier-sim). See [HYPERLIQUID](./venue/HYPERLIQUID.md).
+- **Base maker fee sign/value (TODO-VERIFY).** The HL fees page rendered base-tier perp maker as a positive 0.015% in one place while listing separate negative maker-share rebate tiers. Confirm whether base-tier makers pay or are rebated against the live fees page before encoding fee math in [hyperliquid](#hyperliquid)/[sim](#sim). See [HYPERLIQUID](./venue/HYPERLIQUID.md).
 - **Exact wire fields / EIP-712 types (TODO-VERIFY).** `updateLeverage`, `updateIsolatedMargin`, `createSubAccount`, `subAccountTransfer`, `approveAgent`, `approveBuilderFee`, `usdSend`/`spotSend` msgpack field order and casing — read the live Python SDK before implementing each action.
 - **Margin-tier tables (TODO-VERIFY).** Per-asset `lowerBound → maxLeverage` numeric tiers — pull live from the meta `marginTables` rather than hard-coding. See [RISK](./RISK.md).
 - **L4 availability (TODO-VERIFY).** Queue-position-aware features depend on third-party indexer / self-run node L4 feeds; confirm provider offerings, licensing, and cost. Feature deferred behind an optional feed. See [SIGNALS](./SIGNALS.md), [HYPERLIQUID](./venue/HYPERLIQUID.md).

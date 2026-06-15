@@ -22,39 +22,39 @@ The framework owns steps 3–6 of the engine spin loop (the full loop is specifi
 
 ```mermaid
 flowchart TB
-    ing["ingress ring"] --> s1["[1] apply MarketEvents to book<br/>(navier-book)"]
-    s1 --> s2["[2] recompute affected signals<br/>(navier-signal)"]
-    s2 --> s3["[3] update InventoryView from own fills<br/>(navier-oms loopback)"]
+    ing["ingress ring"] --> s1["[1] apply MarketEvents to book<br/>(book)"]
+    s1 --> s2["[2] recompute affected signals<br/>(signal)"]
+    s2 --> s3["[3] update InventoryView from own fills<br/>(oms loopback)"]
     s3 --> s4
     snap["FeatureSnapshot"] -.-> s4
-    subgraph s4["[4] for each enabled Strategy — on_features(&snap, &inv, &mut buf) · navier-strategy"]
+    subgraph s4["[4] for each enabled Strategy — on_features(&snap, &inv, &mut buf) · strategy"]
         direction TB
         mm["MM ─▶ QuoteIntents"]
         carry["CARRY ─▶ QuoteIntents"]
         pred["PREDICTION ─▶ QuoteIntents"]
     end
-    s4 --> s5["[5] Allocator.compose(intents)<br/>→ one net target book / instrument (navier-strategy)"]
-    s5 --> s6["[6] risk.check(target)<br/>clamp/scale/veto → approved target (navier-risk)"]
-    s6 --> s7["[7] oms.diff(approved) → OrderPlan<br/>(navier-oms)"]
+    s4 --> s5["[5] Allocator.compose(intents)<br/>→ one net target book / instrument (strategy)"]
+    s5 --> s6["[6] risk.check(target)<br/>clamp/scale/veto → approved target (risk)"]
+    s6 --> s7["[7] oms.diff(approved) → OrderPlan<br/>(oms)"]
     s7 --> egr["egress ring"]
 ```
 
 Three hard rules the framework lives under, inherited from the canon ([conventions](../DECISIONS.md#conventions)):
 
-1. **Strategies are pure and reach nothing.** A `Strategy` sees a read-only `FeatureSnapshot`, a read-only `InventoryView`, and its own `Params`. It cannot touch the venue, the OMS, [navier-risk](../ARCHITECTURE.md), or another strategy. It emits `QuoteIntent`s, never wire actions. This is what makes it a CFR-style local rule.
+1. **Strategies are pure and reach nothing.** A `Strategy` sees a read-only `FeatureSnapshot`, a read-only `InventoryView`, and its own `Params`. It cannot touch the venue, the OMS, [risk](../ARCHITECTURE.md), or another strategy. It emits `QuoteIntent`s, never wire actions. This is what makes it a CFR-style local rule.
 2. **Allocation-free in the loop.** Strategies write into a reused `IntentBuf`; the `FeatureSnapshot` borrows engine buffers; the Allocator works in pre-sized scratch. `smallvec` for bounded inline collections, a `bumpalo` arena bulk-reset each tick for transients. No global allocator hits inside steps 3–6.
-3. **Float in, newtype out.** Signal and strategy math may use `f64` internally; every value that leaves a strategy as a `QuoteIntent` price/size is converted to a tick/lot-valid [navier-core](../ARCHITECTURE.md) `Price`/`Qty` newtype, which enforces HL rounding (≤5 sig figs **and** ≤ `MAX_DECIMALS−szDecimals` decimals, `MAX_DECIMALS=6` for perps) and the $10 min-notional at the type level. See [../HYPERLIQUID.md](../venue/HYPERLIQUID.md#price-rounding).
+3. **Float in, newtype out.** Signal and strategy math may use `f64` internally; every value that leaves a strategy as a `QuoteIntent` price/size is converted to a tick/lot-valid [base](../ARCHITECTURE.md) `Price`/`Qty` newtype, which enforces HL rounding (≤5 sig figs **and** ≤ `MAX_DECIMALS−szDecimals` decimals, `MAX_DECIMALS=6` for perps) and the $10 min-notional at the type level. See [../HYPERLIQUID.md](../venue/HYPERLIQUID.md#price-rounding).
 
 ## 2. The signal substrate
 
-A single shared substrate ([navier-signal](../ARCHITECTURE.md)) computes every feature **once per affected event** into an immutable `FeatureSnapshot`, so all strategies see one consistent fair value and feature set. This is the parity contract ([ADR-0003](../DECISIONS.md#adr-0003)): a signal's definition is identical in live Rust and in the Python/Polars research that reads recorded data. Full signal mathematics live in [../SIGNALS.md](../SIGNALS.md); this section specifies how signals behave _as a substrate_ — composable, cacheable, pure-ish — and what the framework guarantees about them.
+A single shared substrate ([signal](../ARCHITECTURE.md)) computes every feature **once per affected event** into an immutable `FeatureSnapshot`, so all strategies see one consistent fair value and feature set. This is the parity contract ([ADR-0003](../DECISIONS.md#adr-0003)): a signal's definition is identical in live Rust and in the Python/Polars research that reads recorded data. Full signal mathematics live in [../SIGNALS.md](../SIGNALS.md); this section specifies how signals behave _as a substrate_ — composable, cacheable, pure-ish — and what the framework guarantees about them.
 
 ### 2.1 Signals as composable, cacheable, pure-ish functions
 
 A signal is conceptually `fn(stream state) -> value`, but the streams are high-rate and the engine is allocation- and syscall-free, so signals are realized as **incrementally-updated accumulators** with a pure _read_ and an impure-but-local _update_:
 
 - **Pure read.** Reading a signal's current value out of the `FeatureSnapshot` is a pure projection of substrate state. Two reads in the same tick return the same value; strategies cannot perturb it.
-- **Local update.** `update(&mut self, event)` folds one `MarketEvent` into the accumulator. It is "pure-ish": deterministic in `(prior state, event)`, no I/O, no clock except the injectable engine `Clock`, no allocation. Given the same event stream from the same seed state it produces the same trajectory — the property the [navier-sim](../ARCHITECTURE.md) parity harness asserts.
+- **Local update.** `update(&mut self, event)` folds one `MarketEvent` into the accumulator. It is "pure-ish": deterministic in `(prior state, event)`, no I/O, no clock except the injectable engine `Clock`, no allocation. Given the same event stream from the same seed state it produces the same trajectory — the property the [sim](../ARCHITECTURE.md) parity harness asserts.
 - **Cacheable / memoized within a tick.** A derived signal (e.g. microprice) is computed once when its inputs change and cached for the rest of the tick. Strategies that all want microprice pay for it once. This is the same memoization discipline as caching infoset abstractions in a solver: compute the bucket once, read it many times.
 - **Composable.** Signals form a small DAG: `imbalance` and `spread` feed `microprice`; per-level OFI feeds aggregate OFI; trades feed CVD and VPIN; funding/asset-ctx feeds the carry context. The substrate recomputes only the sub-DAG touched by the current event batch (dirty-flag propagation), never the whole set.
 
@@ -66,9 +66,9 @@ A signal is conceptually `fn(stream state) -> value`, but the streams are high-r
 | **Order-book imbalance** `I` | best-level (and multi-level) size imbalance                                                                 | MM, PREDICTION                        | [../SIGNALS.md](../SIGNALS.md#imbalance)                                         |
 | **Multi-level OFI**          | Cont–Kukanov–Stoikov net best-quote queue flow, extended deeper                                             | PREDICTION (skew), MM (defense)       | [GLOSSARY](../GLOSSARY.md#ofi-order-flow-imbalance)                              |
 | **CVD / trade-flow**         | signed cumulative executed volume (buy-initiated − sell-initiated)                                          | PREDICTION                            | [GLOSSARY](../GLOSSARY.md#cvd-cumulative-volume-delta--trade-flow)               |
-| **VPIN-style toxicity**      | volume-clock order-flow-toxicity gauge; defensive trigger                                                   | MM, [navier-risk](../ARCHITECTURE.md) | [GLOSSARY](../GLOSSARY.md#vpin--toxicity)                                        |
+| **VPIN-style toxicity**      | volume-clock order-flow-toxicity gauge; defensive trigger                                                   | MM, [risk](../ARCHITECTURE.md) | [GLOSSARY](../GLOSSARY.md#vpin--toxicity)                                        |
 | **Funding/carry context**    | HL **hourly** rate on the **oracle** price, next-funding time, oracle vs mark                               | CARRY, MM (reservation)               | [GLOSSARY](../GLOSSARY.md#funding-hyperliquid)                                   |
-| **Volatility** `σ`           | short-horizon realized vol estimate (drives AS/GLFT spread & skew)                                          | MM, [navier-risk](../ARCHITECTURE.md) | [../SIGNALS.md](../SIGNALS.md#volatility)                                        |
+| **Volatility** `σ`           | short-horizon realized vol estimate (drives AS/GLFT spread & skew)                                          | MM, [risk](../ARCHITECTURE.md) | [../SIGNALS.md](../SIGNALS.md#volatility)                                        |
 | **Cross-venue lead-lag**     | leading venue's microprice as an exogenous fair-value nudge                                                 | PREDICTION                            | [GLOSSARY](../GLOSSARY.md#lead-lag)                                              |
 
 The microprice is the load-bearing one. Every strategy quotes _around_ it, which is precisely why it must be computed once in the substrate: if MM and PREDICTION disagreed about fair value, composition would be incoherent. The relationship to the naive weighted-mid is exact and worth pinning here:
@@ -111,7 +111,7 @@ impl<'a> FeatureSnapshot<'a> {
 }
 ```
 
-A signal that is **Rust-only on the hot path** (an accumulator too hot to reimplement in Python) is _recorded_ so research reads its emitted output rather than reimplementing it — the recorder ([navier-record](../ARCHITECTURE.md)) captures the signal's output stream alongside the raw events. Cross-venue feeds are **external inputs** the recorder and sim must also capture, or parity breaks ([ADR-0006](../DECISIONS.md#adr-0006) consequences). See [../RECORDING.md](../RESEARCH.md).
+A signal that is **Rust-only on the hot path** (an accumulator too hot to reimplement in Python) is _recorded_ so research reads its emitted output rather than reimplementing it — the recorder ([record](../ARCHITECTURE.md)) captures the signal's output stream alongside the raw events. Cross-venue feeds are **external inputs** the recorder and sim must also capture, or parity breaks ([ADR-0006](../DECISIONS.md#adr-0006) consequences). See [../RECORDING.md](../RESEARCH.md).
 
 ## 3. The `Strategy` trait
 
@@ -184,7 +184,7 @@ Note the composition wiring the canon calls out: prediction _skews MM's_ quotes;
 
 ## 4. Composition: the Allocator
 
-The Allocator (a.k.a. Portfolio) is a first-class, documented, deterministic component in [navier-strategy](../ARCHITECTURE.md). It is the **only** place strategies are combined. It turns N strategies' intents into exactly one venue-facing **target book** per instrument, then hands that to risk → OMS. The detailed policy and edge cases live in [../ALLOCATOR.md](./ALLOCATOR.md); this section specifies the contract and the algorithm shape.
+The Allocator (a.k.a. Portfolio) is a first-class, documented, deterministic component in [strategy](../ARCHITECTURE.md). It is the **only** place strategies are combined. It turns N strategies' intents into exactly one venue-facing **target book** per instrument, then hands that to risk → OMS. The detailed policy and edge cases live in [../ALLOCATOR.md](./ALLOCATOR.md); this section specifies the contract and the algorithm shape.
 
 ### 4.1 The fold (deterministic, four stages)
 
@@ -208,7 +208,7 @@ compose( intents: &IntentBuf, inv: &InventoryView, budgets: &Budgets ) -> Target
 
   (4) EMIT TARGET BOOK
       one set of maker-only (Alo) quotes per instrument,
-      tick/lot-rounded, ≥ $10 notional                                     # navier-core newtypes enforce
+      tick/lot-rounded, ≥ $10 notional                                     # base newtypes enforce
 ```
 
 The defining property: **one shared set of resting orders per instrument regardless of how many strategies contributed.** This is what conserves the rate-limit and open-order budget (HL: IP weight 1200/min; `batchModify` weight `1 + floor(n/40)`), and it is why the OMS later produces a _minimal_ diff rather than three strategies' worth of competing orders. See [../HYPERLIQUID.md](../venue/HYPERLIQUID.md#rate-limits) and [../OMS.md](../OMS.md).
@@ -218,7 +218,7 @@ The defining property: **one shared set of resting orders per instrument regardl
 Two distinct kinds of "conflict," resolved in two distinct places:
 
 - **Intent-level composition conflicts** (two strategies want incompatible things at the same level, or opposing directions) are resolved **in the Allocator** by an explicit, documented priority/weighting policy keyed by `StrategyId` and `Urgency` — deterministic, same inputs → same target book. Opposing intents _net_ (HL STP "expire maker" means an aggressor against our own resting order cancels the resting maker, no fill, no fee — so we never want to place crossing orders against ourselves; netting at compose time is the clean prevention). The policy is a first-class spec artifact, not a heuristic buried in code — see [../ALLOCATOR.md](./ALLOCATOR.md#conflict-policy).
-- **Target-vs-reality conflicts** (the composed target violates a position/notional/leverage/drawdown limit, or connectivity is degraded) are resolved **in [navier-risk](../ARCHITECTURE.md)**, which runs _after_ composition and _before_ OMS diffing, and may clamp, scale, or veto the whole target book or trigger emergency shutdown. The Allocator proposes; risk disposes. See [../RISK.md](../RISK.md).
+- **Target-vs-reality conflicts** (the composed target violates a position/notional/leverage/drawdown limit, or connectivity is degraded) are resolved **in [risk](../ARCHITECTURE.md)**, which runs _after_ composition and _before_ OMS diffing, and may clamp, scale, or veto the whole target book or trigger emergency shutdown. The Allocator proposes; risk disposes. See [../RISK.md](../RISK.md).
 
 The OMS does **not** resolve strategy conflicts — by the time the [OMS](../ARCHITECTURE.md) sees a risk-approved target book, all composition is already done. The OMS only diffs that single target book against believed resting state to emit the minimal `OrderPlan`. Keeping conflict resolution out of the OMS is deliberate: the OMS is about _order lifecycle correctness_, not _strategy arbitration_.
 
@@ -228,9 +228,9 @@ All strategies and the Allocator read one `InventoryView` per instrument, update
 
 ## 5. Lifecycle
 
-A strategy's lifecycle is owned by [navier-engine](../ARCHITECTURE.md) (live) or [navier-sim](../ARCHITECTURE.md) (replay); the strategy itself is just the pure rule. States:
+A strategy's lifecycle is owned by [engine](../ARCHITECTURE.md) (live) or [sim](../ARCHITECTURE.md) (replay); the strategy itself is just the pure rule. States:
 
-- **Constructed** — instantiated with validated `Params` at composition root ([navier-app](../ARCHITECTURE.md)), registered with a `StrategyId`, slotted into the per-instrument enable matrix.
+- **Constructed** — instantiated with validated `Params` at composition root ([app](../ARCHITECTURE.md)), registered with a `StrategyId`, slotted into the per-instrument enable matrix.
 - **Enabled** — `on_features` is called each tick the strategy is active for an instrument. Enablement is per `(StrategyId, AssetId)` and config-driven ([ADR-0005](../DECISIONS.md#adr-0005)): a strategy can be on for BTC/ETH and off for an alt.
 - **Quiescing** — toggled off but inventory ≠ 0: it stops emitting _new_ exposure (`target_inventory → 0`) and emits only reduce-only / inventory-shedding intents until flat, so toggling a strategy off never strands a position. The Almgren–Chriss hyperbolic-sine schedule governs an active unwind (`x_j = X·sinh(κ(T−t_j))/sinh(κT)`); see [../MARKET_MAKING.md](./MARKET_MAKING.md#inventory-unwind).
 - **Disabled** — flat and off; contributes nothing to composition. Re-enabling is a clean toggle.
@@ -257,7 +257,7 @@ Because a `Strategy` is a pure function and a signal is a deterministic accumula
 
 1. **Unit** — each signal and each strategy tested as a pure function: hand-built `FeatureSnapshot` + `InventoryView` + `Params` → assert exact `QuoteIntent`s. No engine, no venue.
 2. **Composition** — feed crafted multi-strategy intents to the Allocator → assert the exact net target book (netting, dedupe, conflict policy, budget clamps, tick/lot/min-notional). The Allocator is itself a unit-testable pure fold.
-3. **Replay-parity** — the first-class CI artifact ([ADR-0003](../DECISIONS.md#adr-0003)): [navier-sim](../ARCHITECTURE.md) replays a recorded session through the **same** [navier-signal](../ARCHITECTURE.md)/[navier-strategy](../ARCHITECTURE.md)/[navier-risk](../ARCHITECTURE.md)/[navier-oms](../ARCHITECTURE.md) code paths, driven by a virtual `Clock`, and asserts that signals and intents match what was emitted live, tick-for-tick. A Python/Polars recomputation of a signal must equal the Rust live value within a documented tolerance. Drift here is a build failure, not a footnote. See [../SIM.md](../RESEARCH.md).
+3. **Replay-parity** — the first-class CI artifact ([ADR-0003](../DECISIONS.md#adr-0003)): [sim](../ARCHITECTURE.md) replays a recorded session through the **same** [signal](../ARCHITECTURE.md)/[strategy](../ARCHITECTURE.md)/[risk](../ARCHITECTURE.md)/[oms](../ARCHITECTURE.md) code paths, driven by a virtual `Clock`, and asserts that signals and intents match what was emitted live, tick-for-tick. A Python/Polars recomputation of a signal must equal the Rust live value within a documented tolerance. Drift here is a build failure, not a footnote. See [../SIM.md](../RESEARCH.md).
 
 The injectable `Clock` ([../RUNTIME.md](../RUNTIME.md#5-time-and-clocks)) is what makes (3) reproducible: prod reads the TSC, sim drives a virtual clock, tests mock it, and the strategy code is none the wiser.
 

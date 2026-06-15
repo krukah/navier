@@ -2,31 +2,31 @@
 
 > Canon: see [ADR-0001](./DECISIONS.md#adr-0001) (hybrid runtime; planes, rings, `OrderPlan`), [ADR-0002](./DECISIONS.md#adr-0002) (intents → composed target book), [ADR-0005](./DECISIONS.md#adr-0005) (config-driven universe, tick/lot/$10-min-notional newtypes). Terminology is defined once in [./GLOSSARY.md](./GLOSSARY.md) and used verbatim. This is a **spec**, not implementation; every Rust block is a **SKETCH** — illustrative shape, not compiled, not binding at field level (per [ADR-0004](./DECISIONS.md#adr-0004)).
 >
-> `navier-oms` is the authoritative source for **order lifecycle, the target-book→orders diff, throttling, and reconciliation**. Wire correctness (msgpack/EIP-712 signing, nonces, rate-limit weights, asset indices, price rounding) is **not** here — it lives once in `navier-hyperliquid` ([./venue/HYPERLIQUID.md](./venue/HYPERLIQUID.md)). The OMS speaks `navier-core`/`navier-venue` vocabulary only; it never builds wire JSON, never signs, never touches a socket.
+> `oms` is the authoritative source for **order lifecycle, the target-book→orders diff, throttling, and reconciliation**. Wire correctness (msgpack/EIP-712 signing, nonces, rate-limit weights, asset indices, price rounding) is **not** here — it lives once in `hyperliquid` ([./venue/HYPERLIQUID.md](./venue/HYPERLIQUID.md)). The OMS speaks `base`/`venue` vocabulary only; it never builds wire JSON, never signs, never touches a socket.
 
 ## 1. Position in the pipeline
 
 The OMS is the **last engine stage** before the egress ring. It consumes the risk-approved net target book and emits the minimal set of venue primitives to make the venue's resting orders match that target.
 
 ```
-strategies → Allocator (compose) → navier-risk (gate) → OMS (diff) → egress ring → control plane (sign/send) → venue
+strategies → Allocator (compose) → risk (gate) → OMS (diff) → egress ring → control plane (sign/send) → venue
    intents      one target book/      clamp/scale/veto    OrderPlan                  msgpack+EIP-712, post/exchange
                 instrument                                    ▲
                                                         this document
 ```
 
-Upstream (per [ADR-0002](./DECISIONS.md#adr-0002), [./strategy/FRAMEWORK.md](./strategy/FRAMEWORK.md), [./strategy/ALLOCATOR.md](./strategy/ALLOCATOR.md)): strategies emit `QuoteIntent`s (desired exposure, **not** orders); the Allocator composes them into **one** net **target book** per instrument; `navier-risk` clamps/scales/vetoes it ([./RISK.md](./RISK.md)). The OMS receives a single, already-arbitrated, already-bounded target book per instrument. **It does not resolve strategy conflicts** ([./strategy/FRAMEWORK.md](./strategy/FRAMEWORK.md) §4.2) — by the time it runs, composition is done. Its job is _order-lifecycle correctness_, not strategy arbitration.
+Upstream (per [ADR-0002](./DECISIONS.md#adr-0002), [./strategy/FRAMEWORK.md](./strategy/FRAMEWORK.md), [./strategy/ALLOCATOR.md](./strategy/ALLOCATOR.md)): strategies emit `QuoteIntent`s (desired exposure, **not** orders); the Allocator composes them into **one** net **target book** per instrument; `risk` clamps/scales/vetoes it ([./RISK.md](./RISK.md)). The OMS receives a single, already-arbitrated, already-bounded target book per instrument. **It does not resolve strategy conflicts** ([./strategy/FRAMEWORK.md](./strategy/FRAMEWORK.md) §4.2) — by the time it runs, composition is done. Its job is _order-lifecycle correctness_, not strategy arbitration.
 
 The OMS runs **on the engine hot path** — step 8 of the spin loop ([./RUNTIME.md](./RUNTIME.md) §3): `book → signal → strategy → allocator → risk → oms → plan`. Consequences, inherited from the canon:
 
 - **Allocation-free and syscall-free in steady state.** Believed-resting state lives in pre-sized, core-local structures keyed by `AssetId`; diff scratch is reused, never grown. No `.await`, no lock, no heap hit, no clock except the injectable TSC `Clock`.
-- **Deterministic.** Same `(approved target book, believed resting state, budget view, OMS config)` → same `OrderPlan`. This is the parity invariant ([ADR-0003](./DECISIONS.md#adr-0003)): the OMS diff runs identically in live, [./RESEARCH.md](./RESEARCH.md)/sim replay, and tests, because it reads the same `navier-core` types and the same `Clock`.
-- **It produces an `OrderPlan`, not wire actions.** An **`OrderPlan`** ([ADR-0001](./DECISIONS.md#adr-0001) term) is the minimal set of venue primitives — `place` / `cancel` / `cancelByCloid` / `batchModify` expressed in `navier-core` vocabulary — that the OMS publishes on the **egress ring**. The control-plane **action sender** drains it, serializes (msgpack for L1 actions), EIP-712/phantom-agent signs with an agent wallet, assigns the nonce, and sends over the WS `post` channel (REST `/exchange` fallback). **Signing and sending are emphatically the control plane's job, not the engine's** ([./RUNTIME.md](./RUNTIME.md) §3 step 9, [./venue/HYPERLIQUID.md](./venue/HYPERLIQUID.md) §4–§5).
+- **Deterministic.** Same `(approved target book, believed resting state, budget view, OMS config)` → same `OrderPlan`. This is the parity invariant ([ADR-0003](./DECISIONS.md#adr-0003)): the OMS diff runs identically in live, [./RESEARCH.md](./RESEARCH.md)/sim replay, and tests, because it reads the same `base` types and the same `Clock`.
+- **It produces an `OrderPlan`, not wire actions.** An **`OrderPlan`** ([ADR-0001](./DECISIONS.md#adr-0001) term) is the minimal set of venue primitives — `place` / `cancel` / `cancelByCloid` / `batchModify` expressed in `base` vocabulary — that the OMS publishes on the **egress ring**. The control-plane **action sender** drains it, serializes (msgpack for L1 actions), EIP-712/phantom-agent signs with an agent wallet, assigns the nonce, and sends over the WS `post` channel (REST `/exchange` fallback). **Signing and sending are emphatically the control plane's job, not the engine's** ([./RUNTIME.md](./RUNTIME.md) §3 step 9, [./venue/HYPERLIQUID.md](./venue/HYPERLIQUID.md) §4–§5).
 
 The split is the load-bearing point: the **diff/decision is hot-path** (in-loop, deterministic, allocation-free); the **authoritative reconcile is control-plane** and loops corrections back through the ingress ring as `MarketEvent`s (§6, §7). The engine learns the corrected OMS state exactly the way it learns everything else — by draining the ingress ring.
 
 ```rust
-// SKETCH — navier-oms top-level surface. Shapes only, not binding (ADR-0004).
+// SKETCH — oms top-level surface. Shapes only, not binding (ADR-0004).
 pub trait Oms {
     /// Hot-path diff. Pure in (approved target, believed state, budget snapshot, config).
     /// Returns None when the target is already satisfied within tolerance (the steady-state
@@ -70,7 +70,7 @@ All three arrive **looped back over the ingress ring** as `MarketEvent`s ([./ven
 The pending states (`PendingNew`/`PendingModify`/`PendingCancel`) are **in-flight markers**: an order in a pending state is _not re-acted-upon_ by the diff (§4) until its ack or a timeout resolves it, so we never emit a second `place`/`cancel` for an action already on the wire. A pending state that does not resolve within `ack_timeout` is a reconciliation trigger (§6).
 
 ```rust
-// SKETCH — navier-oms believed-order record. Shapes only.
+// SKETCH — oms believed-order record. Shapes only.
 pub enum OrderState { Intended, PendingNew, Resting, PendingModify, PendingCancel,
                       PartiallyFilled, Filled, Canceled, Rejected, Expired }
 
@@ -134,7 +134,7 @@ Case **(D)** is the steady-state common path and the whole point of the **no-chu
 - prefers **(C) MODIFY via `batchModify`** over a cancel-then-place pair for a level that already has a resting order — one action, atomic, preserves the `cloid`, and is cheaper than two;
 - **coalesces** within an engine tick: all MODIFYs across instruments fold into as few `batchModify` arrays as the action shape allows; all CANCELs fold into batched `cancel`/`cancelByCloid`; all NEWs fold into batched `order` arrays;
 - emits **place** only for genuinely new levels (B), and **cancel** only for genuinely-gone levels (A);
-- all emitted `Price`/`Qty` are already tick/lot/$10-min-notional-valid `navier-core` newtypes ([ADR-0005](./DECISIONS.md#adr-0005)) — the diff cannot construct an invalid level that reaches the wire; rounding/sig-fig/min-notional are type-level invariants, not runtime checks ([./venue/HYPERLIQUID.md](./venue/HYPERLIQUID.md) §12.3, [./strategy/FRAMEWORK.md](./strategy/FRAMEWORK.md) §1 rule 3).
+- all emitted `Price`/`Qty` are already tick/lot/$10-min-notional-valid `base` newtypes ([ADR-0005](./DECISIONS.md#adr-0005)) — the diff cannot construct an invalid level that reaches the wire; rounding/sig-fig/min-notional are type-level invariants, not runtime checks ([./venue/HYPERLIQUID.md](./venue/HYPERLIQUID.md) §12.3, [./strategy/FRAMEWORK.md](./strategy/FRAMEWORK.md) §1 rule 3).
 
 ### 4.3 The cost model (why coalescing matters)
 
@@ -149,7 +149,7 @@ tick_cost     = Σ_i ( 1 + floor(n_i / 40) )   over the K separate batched actio
 So a 79-element `batchModify` costs weight `2`; two separate 40-element actions cost `1 + 1 = 2` as well, but **K separate small actions cost at least K** (the `1 +` floor per action dominates at small `n`). The diff therefore minimizes **K** (number of distinct batched actions) first, and only secondarily worries about `n` (which is nearly free up to 40). **The per-IP weight budget (1200/min) is the binding constraint from a single box** ([./venue/HYPERLIQUID.md](./venue/HYPERLIQUID.md) §7.1, §7.3): multi-agent/sub-account fan-out multiplies the _per-address_ request budget and open-order cap but **not** the per-IP weight ([./venue/HYPERLIQUID.md](./venue/HYPERLIQUID.md) §4.3). Coalescing into few large `batchModify`s is exactly the lever that keeps a full-universe requote at a handful of weight rather than one-per-order.
 
 ```rust
-// SKETCH — navier-core / navier-venue OrderPlan vocabulary. Shapes only (ADR-0004).
+// SKETCH — base / venue OrderPlan vocabulary. Shapes only (ADR-0004).
 pub struct OrderPlan {
     pub places:  SmallVec<[PlaceAction; N]>,   // batched into `order` arrays downstream
     pub modifies: SmallVec<[ModifyAction; N]>, // batched into `batchModify` (primary requote)
@@ -213,8 +213,8 @@ The **adopt-vs-cancel-orphan policy is deferred** (Open questions): the conserva
 The OMS cannot act while disconnected (no socket — that's the control plane), but it owns the _believed-state correctness_ across the gap and the _resync gate_ on the way back.
 
 - **`scheduleCancel` ownership.** The venue-side dead-man's switch ([./venue/HYPERLIQUID.md](./venue/HYPERLIQUID.md) §10, [./RISK.md](./RISK.md) §7.1) is **armed and refreshed by the control-plane liveness task**, not the OMS and not the engine — it pushes the scheduled cancel time forward continuously (a few seconds out, respecting the ≥5s-between-ops floor and ≤10 fires/UTC-day cap). If our process dies, stalls, or loses connectivity past the schedule, **all open orders auto-cancel at the venue within seconds**. This is navier's worst-case exposure bound and the reason the conservative restart policy (§6.1) is safe. The _policy_ (how far ahead, when to collapse to "cancel now") is risk's ([./RISK.md](./RISK.md) §7.1); the OMS merely relies on it as the floor under everything below.
-- **Cancel-on-disconnect behavior.** On disconnect the engine widens/halts via `navier-risk` connectivity state ([./RISK.md](./RISK.md) §7.2, [./RUNTIME.md](./RUNTIME.md) §8); the OMS stops being fed fresh targets and its believed state goes stale (we may be filled on resting orders and not know it — losing the _user channels_ is as dangerous as losing market data, [./RISK.md](./RISK.md) §7.2). Worst-case exposure is bounded by the already-armed `scheduleCancel`, independent of process health.
-- **On resync.** The OMS does **not** resume managing orders until the reconnect/resync supervisor ([./RUNTIME.md](./RUNTIME.md) §8, [./venue/HYPERLIQUID.md](./venue/HYPERLIQUID.md) §9) has re-subscribed, re-seeded from `isSnapshot` acks, re-queried `info`, and reconciliation (§6) confirms believed = venue within tolerance. Until then the diff is gated off (no new quotes); only `navier-risk`'s cancels/reduce-only flow. Reconciliation corrections arrive as ingress `MarketEvent`s and the engine adopts them the normal way.
+- **Cancel-on-disconnect behavior.** On disconnect the engine widens/halts via `risk` connectivity state ([./RISK.md](./RISK.md) §7.2, [./RUNTIME.md](./RUNTIME.md) §8); the OMS stops being fed fresh targets and its believed state goes stale (we may be filled on resting orders and not know it — losing the _user channels_ is as dangerous as losing market data, [./RISK.md](./RISK.md) §7.2). Worst-case exposure is bounded by the already-armed `scheduleCancel`, independent of process health.
+- **On resync.** The OMS does **not** resume managing orders until the reconnect/resync supervisor ([./RUNTIME.md](./RUNTIME.md) §8, [./venue/HYPERLIQUID.md](./venue/HYPERLIQUID.md) §9) has re-subscribed, re-seeded from `isSnapshot` acks, re-queried `info`, and reconciliation (§6) confirms believed = venue within tolerance. Until then the diff is gated off (no new quotes); only `risk`'s cancels/reduce-only flow. Reconciliation corrections arrive as ingress `MarketEvent`s and the engine adopts them the normal way.
 - **Emergency / kill.** On `Killing` ([./RISK.md](./RISK.md) §6, [./RUNTIME.md](./RUNTIME.md) §8) the OMS emits a **blanket cancel** `OrderPlan` (batched `cancel`/`cancelByCloid`) for all believed resting orders, marked `PlanPriority::Cancel` so it **jumps the egress send queue** ahead of any quoting traffic, and relies on the already-armed `scheduleCancel` as the backstop if the process dies mid-shutdown. Cancels are unlikely to be throttled even with quoting budget exhausted (elevated cancel cap, §5). The blanket-cancel plan bypasses the per-instrument coalescing/supersede rule (§5) — it must not be superseded by a later quoting plan.
 
 ## 8. Self-trade avoidance — the OMS is the last check

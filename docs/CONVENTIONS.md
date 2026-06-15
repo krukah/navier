@@ -12,15 +12,15 @@ All Rust shown below is a **SKETCH** — illustrative trait/type shape only, not
 
 ## 0. Workspace and crate layout
 
-- A single Cargo workspace, Rust **edition 2024**, one crate per the canon crate map, every crate named `navier-*` with `dir == crate name`. See [./ARCHITECTURE.md](./ARCHITECTURE.md) for the full DAG and responsibilities.
-- The dependency DAG is **acyclic, rooted at `navier-core`**. Direction is enforced three ways: (1) code review, (2) `cargo-deny` for license/advisory/duplicate-version bans, (3) an architecture test in CI that parses each crate's manifest and asserts no crate depends on a crate above it in the DAG. **TODO-VERIFY**: pick the mechanism for the layering test (`cargo-deny` does not check internal layering; candidates are a hand-rolled test over `cargo metadata`, or `cargo-modules` / a `cargo-arch`-style lint).
-- **`navier-app` is the only crate that may depend on `navier-hyperliquid`.** `navier-engine` and `navier-sim` program against `navier-venue` traits exclusively. A direct `navier-hyperliquid` dependency anywhere else is a CI failure.
-- `navier-strategy` has **no** dependency on `navier-venue`, `navier-oms`, or `navier-risk`. Strategies cannot reach the wire by construction (ADR-0002). Enforced by the layering test.
-- No crate re-exports another crate's types under a new name to dodge the DAG. The vocabulary is `navier-core`'s and only `navier-core`'s.
+- A single Cargo workspace, Rust **edition 2024**, one crate per the canon crate map, `dir == crate name`. See [./ARCHITECTURE.md](./ARCHITECTURE.md) for the full DAG and responsibilities.
+- The dependency DAG is **acyclic, rooted at `base`**. Direction is enforced three ways: (1) code review, (2) `cargo-deny` for license/advisory/duplicate-version bans, (3) an architecture test in CI that parses each crate's manifest and asserts no crate depends on a crate above it in the DAG. **TODO-VERIFY**: pick the mechanism for the layering test (`cargo-deny` does not check internal layering; candidates are a hand-rolled test over `cargo metadata`, or `cargo-modules` / a `cargo-arch`-style lint).
+- **`app` is the only crate that may depend on `hyperliquid`.** `engine` and `sim` program against `venue` traits exclusively. A direct `hyperliquid` dependency anywhere else is a CI failure.
+- `strategy` has **no** dependency on `venue`, `oms`, or `risk`. Strategies cannot reach the wire by construction (ADR-0002). Enforced by the layering test.
+- No crate re-exports another crate's types under a new name to dodge the DAG. The vocabulary is `base`'s and only `base`'s.
 
 ### Module layout within a crate
 
-- `lib.rs` (or `main.rs` in `navier-app`) is a table of contents: `mod` declarations, the crate's public re-exports, crate-level docs. No logic.
+- `lib.rs` (or `main.rs` in `app`) is a table of contents: `mod` declarations, the crate's public re-exports, crate-level docs. No logic.
 - One concept per module; file name is the concept (`book.rs`, `microprice.rs`, `ofi.rs`, `allocator.rs`). Avoid `utils.rs`/`helpers.rs`/`common.rs` — name the actual responsibility.
 - Public surface is deliberate: `pub` only what another crate needs; `pub(crate)` for cross-module internals; everything else private. The narrower the surface, the cheaper the refactor.
 - Hot-path code and control-plane code do not share a module. The async/sync boundary is a module boundary so it is impossible to accidentally `.await` next to spin-loop code.
@@ -34,7 +34,7 @@ No bare primitive crosses a public boundary if it carries a unit, an identity, o
 ### Money and sizes are fixed-point newtypes, never `f64` on the order path
 
 ```rust
-// SKETCH — navier-core. Shapes only; field/repr detail not binding.
+// SKETCH — base. Shapes only; field/repr detail not binding.
 pub struct Price(/* fixed-point, tick-aware */);
 pub struct Qty(/* fixed-point, lot-aware */);
 pub struct Notional(/* fixed-point */);
@@ -49,7 +49,7 @@ pub struct SignedQty(/* Qty + Side, or a signed fixed-point */); // inventory / 
 Rules:
 
 - **`Price`, `Qty`, `Notional` are fixed-point integer-backed newtypes.** Never `f64` for a price or a size that touches an intent, a target book, an `OrderPlan`, the OMS, the recorder, or the wire. Binary floating point cannot represent decimal ticks exactly; accumulating fills in `f64` drifts. Use an integer mantissa scaled per instrument. **TODO-VERIFY**: choose the backing representation — fixed scale `i64` mantissa vs a decimal crate (`rust_decimal`) vs a hand-rolled `i128` scaled type — benchmarked against the hot-loop alloc/branch budget. Whatever is chosen, arithmetic is checked or saturating, never silently wrapping.
-- **Float is permitted only inside signal/strategy math** (`navier-signal` feature computation, AS/GLFT reservation-price arithmetic). The moment a value leaves a strategy as part of a `QuoteIntent`, it is converted to a tick/lot-valid newtype. Conversion is the _only_ place rounding happens, and it is a fallible, explicit call — see below.
+- **Float is permitted only inside signal/strategy math** (`signal` feature computation, AS/GLFT reservation-price arithmetic). The moment a value leaves a strategy as part of a `QuoteIntent`, it is converted to a tick/lot-valid newtype. Conversion is the _only_ place rounding happens, and it is a fallible, explicit call — see below.
 - **`AssetId`, `Cloid`, `Oid` are distinct newtypes** and are not interchangeable, not `usize`, not raw `u*` at call sites. The OMS keys believed resting state by `Cloid`/`Oid`; mixing them is a class of bug we delete at compile time.
 - `Side` is an enum, never a `bool` or a sign-carrying integer at API boundaries. `SignedQty` carries direction for inventory and `target_inventory`.
 
@@ -70,19 +70,19 @@ impl Qty {
 ```
 
 - Rounding **mode is explicit** (`Rounding::TowardPassive` for maker quotes so we never round a bid up through the spread, etc.). No implicit nearest-even hidden in an arithmetic op.
-- The wire layer in `navier-hyperliquid` does **not** re-round; it serializes already-valid newtypes, applying only string formatting (trailing-zero stripping). Rounding twice in two places is how live and sim diverge.
-- Serialized form for the wire (string `px`/`sz` with trailing zeros stripped, lowercase hex addresses, msgpack field ordering) is owned solely by `navier-hyperliquid`; see §9 and [./HYPERLIQUID.md](./venue/HYPERLIQUID.md).
+- The wire layer in `hyperliquid` does **not** re-round; it serializes already-valid newtypes, applying only string formatting (trailing-zero stripping). Rounding twice in two places is how live and sim diverge.
+- Serialized form for the wire (string `px`/`sz` with trailing zeros stripped, lowercase hex addresses, msgpack field ordering) is owned solely by `hyperliquid`; see §9 and [./HYPERLIQUID.md](./venue/HYPERLIQUID.md).
 
 ---
 
 ## 2. Error handling
 
-- **Library crates (`navier-core` … `navier-sim`) return typed errors**, `thiserror`-style, one error enum per crate (or per subsystem within a crate). No `anyhow` in a library. No stringly-typed errors crossing a crate boundary.
-- **`anyhow` is permitted only in `navier-app`** (the composition root / binaries) for top-level startup, config loading, and CLI wiring where a human reads the context chain. It never appears in a library signature.
+- **Library crates (`base` … `sim`) return typed errors**, `thiserror`-style, one error enum per crate (or per subsystem within a crate). No `anyhow` in a library. No stringly-typed errors crossing a crate boundary.
+- **`anyhow` is permitted only in `app`** (the composition root / binaries) for top-level startup, config loading, and CLI wiring where a human reads the context chain. It never appears in a library signature.
 - **No `unwrap`, `expect`, `panic!`, `unreachable!`, indexing-that-can-panic, or `todo!` on the hot path or on any path that touches venue input.** This is a hard rule, lint-enforced (§7). The engine spin loop and every WS/REST parse path must be panic-free.
-  - Malformed, unknown, or out-of-range venue data is handled **defensively**: log + drop the event, or transition `navier-risk` to widen/halt, never `panic`. A single bad book frame must not kill the engine.
+  - Malformed, unknown, or out-of-range venue data is handled **defensively**: log + drop the event, or transition `risk` to widen/halt, never `panic`. A single bad book frame must not kill the engine.
   - The hot loop returns/propagates typed errors or applies a defined fallback (widen, skip tick, veto). It never aborts the process from inside the spin.
-- `expect` is tolerable **only** at process startup in `navier-app` for genuinely unrecoverable invariants (e.g., "core pinning requested but no isolated core available") where failing fast before quoting is correct — and even there, prefer a typed error with a clear message.
+- `expect` is tolerable **only** at process startup in `app` for genuinely unrecoverable invariants (e.g., "core pinning requested but no isolated core available") where failing fast before quoting is correct — and even there, prefer a typed error with a clear message.
 - Result types are not swallowed: `#[must_use]` on constructors/builders that can fail; `let _ =` on a `Result` is a reviewable event, never reflexive.
 - Panics that _do_ somehow occur are caught at task boundaries by the control-plane supervisor (§5), which restarts the task and arms/holds the `scheduleCancel` dead-man's switch (see [./RUNTIME.md](./RUNTIME.md)). A panic is a bug to fix, not a control-flow mechanism.
 
@@ -112,7 +112,7 @@ The engine spin loop — `book → signal → strategy → allocator → risk �
 - **Wall-clock (unix ms) is used only at the edges** — nonces, `expiresAfter`, `scheduleCancel` times, recorded timestamps — never inside a decision.
 
 ```rust
-// SKETCH — navier-core. Injectable so sim drives a virtual clock and tests mock it.
+// SKETCH — base. Injectable so sim drives a virtual clock and tests mock it.
 pub trait Clock {
     fn now_mono(&self) -> MonoInstant; // TSC-backed in prod; no syscall in-loop
 }
@@ -141,9 +141,9 @@ Determinism is a correctness property, not a nicety (ADR-0003, canon `crossCutti
 
 - No wall-clock, no `HashMap` iteration order, no thread-timing, no RNG-without-seeded-injectable-source inside a decision. Iterate ordered collections (`BTreeMap`) or sort explicitly where order matters for output.
 - All nondeterminism is injected behind a trait so sim/tests substitute it: `Clock` (virtual clock in sim), any randomness (seeded), any external feed (recorded in sim).
-- **Signal definitions are the parity contract.** A feature computed in `navier-signal` (Rust) must equal the feature computed in Python/Polars on the recorded data. Where a signal is Rust-only on the hot path, Python **reads its recorded output** rather than reimplementing it — never two implementations of one signal. See [./SIGNALS.md](./SIGNALS.md) and [./RESEARCH.md](./RESEARCH.md).
+- **Signal definitions are the parity contract.** A feature computed in `signal` (Rust) must equal the feature computed in Python/Polars on the recorded data. Where a signal is Rust-only on the hot path, Python **reads its recorded output** rather than reimplementing it — never two implementations of one signal. See [./SIGNALS.md](./SIGNALS.md) and [./RESEARCH.md](./RESEARCH.md).
 - Strategies are **pure functions** of `(FeatureSnapshot, InventoryView, Params)` wherever possible (ADR-0002), so research and sim reproduce live decisions. Hidden mutable state in a strategy that is not part of its declared params is a parity bug.
-- The recorded on-disk format (`navier-record`) carries **monotonic + wall + venue timestamps** on every event so sim/research reconstruct ordering deterministically. The format is versioned and self-describing; see [./RECORDING.md](./RESEARCH.md).
+- The recorded on-disk format (`record`) carries **monotonic + wall + venue timestamps** on every event so sim/research reconstruct ordering deterministically. The format is versioned and self-describing; see [./RECORDING.md](./RESEARCH.md).
 
 ---
 
@@ -151,12 +151,12 @@ Determinism is a correctness property, not a nicety (ADR-0003, canon `crossCutti
 
 Observability lives on the **control plane and a dedicated low-priority drain**, never in the spin loop.
 
-- **Structured logging** via `tracing` (spans + structured fields, never `format!`-ed prose). Library crates emit `tracing` events; `navier-app` installs the subscriber. JSON output in production for ingestion; pretty in dev.
+- **Structured logging** via `tracing` (spans + structured fields, never `format!`-ed prose). Library crates emit `tracing` events; `app` installs the subscriber. JSON output in production for ingestion; pretty in dev.
 - **The hot path does not log directly.** It records what it needs into reused buffers / counters; the recorder and a low-priority telemetry drain off the control plane emit it. No `tracing` macro, no allocation, no I/O inside the spin loop (§3). This is why recording "never perturbs the hot path."
 - **Metrics** via `metrics` (the `metrics-rs` facade) with a Prometheus/OTel exporter on the control plane. Hot-loop counters (per-iteration latency histogram from TSC deltas, ring depth/backpressure, intents/plans emitted, drops, reconnects) are written to lock-free counters in-loop and scraped/aggregated off-loop.
 - **Mandatory instrumented surfaces**: per-iteration hot-loop latency (p50/p99/p999), ingress/egress ring occupancy and any overflow/backpressure event, WS connect/disconnect/reconnect, `scheduleCancel` refreshes and fires, rate-limit budget consumed (IP weight, per-address), OMS reconcile deltas (believed vs venue), risk veto/clamp/scale counts, kill-switch state transitions. See [./RUNTIME.md](./RUNTIME.md) and [./RISK.md](./RISK.md).
 - Log levels: `error` = action required / invariant broken; `warn` = degraded but handled (reconnect, defensive widen, clamp); `info` = lifecycle (startup, subscribe, shutdown); `debug`/`trace` = dev only, compiled-out or filtered in prod. No `info`-spam per market event.
-- **Never log secrets**: agent-wallet private keys, signing material, API credentials. These are loaded by `navier-app` from the environment/secret store and never enter a log line or an error message. See §9.
+- **Never log secrets**: agent-wallet private keys, signing material, API credentials. These are loaded by `app` from the environment/secret store and never enter a log line or an error message. See §9.
 
 ---
 
@@ -167,7 +167,7 @@ Layered, with parity as the apex. Each layer is a CI gate.
 1. **Unit tests** — every signal and every strategy as a **pure function**. Given a fixed `FeatureSnapshot` / `InventoryView` / `Params`, assert exact intents/features. The Allocator is unit-tested as a first-class component: opposing intents net (consistent with HL STP "expire maker"), same-side levels dedupe/aggregate, conflicts resolve per the documented priority policy, output respects tick/lot and `$10` min-notional. Newtype rounding/min-notional constructors are unit-tested at boundaries (just-below/just-above a tick, sub-`$10` notional, max-sig-fig edge).
 2. **Property tests** — `proptest`/`quickcheck` for invariants that must hold over all inputs: newtype round-trip and rounding monotonicity; book reconstruction invariants (bids strictly below asks, no crossed book after applying any snapshot+diff sequence); OMS diff produces a plan that, applied to believed state, yields exactly the target book; Allocator composition is order-independent where the policy claims it is. **TODO-VERIFY**: settle on `proptest` vs `quickcheck` (lean `proptest` for shrinking + the `proptest-derive` ergonomics).
 3. **Golden / snapshot tests** — for serialization that is signature-critical: msgpack action bytes, EIP-712 signing payloads, JSON we emit, the recorded on-disk format. Use `insta` (or committed golden fixtures). A change to a golden file is a deliberate, reviewed event because the bytes are what the venue verifies. See [./HYPERLIQUID.md](./venue/HYPERLIQUID.md).
-4. **Replay / parity tests (apex, first-class CI artifact)** — `navier-sim` replays a recorded session through the **same** `navier-signal` / `navier-strategy` / `navier-risk` / `navier-oms` code paths used live, with a virtual `Clock`, and asserts that signals and intents match the live-recorded ones bit-for-bit (within a documented tolerance for float-derived features). This is the guarantee that a Python-researched signal behaves identically in live Rust (ADR-0003). It runs in CI on a committed reference session. See [./RESEARCH.md](./RESEARCH.md) and [./SIMULATION.md](./RESEARCH.md).
+4. **Replay / parity tests (apex, first-class CI artifact)** — `sim` replays a recorded session through the **same** `signal` / `strategy` / `risk` / `oms` code paths used live, with a virtual `Clock`, and asserts that signals and intents match the live-recorded ones bit-for-bit (within a documented tolerance for float-derived features). This is the guarantee that a Python-researched signal behaves identically in live Rust (ADR-0003). It runs in CI on a committed reference session. See [./RESEARCH.md](./RESEARCH.md) and [./SIMULATION.md](./RESEARCH.md).
 5. **Jitter / allocation regression** — §3: the allocation-count test (zero allocs in the hot cycle) and the latency-budget bench gate. Latency numbers are box-specific and recalibrated; the gate catches _regressions_, not absolute marketing figures.
 
 Conventions for tests themselves:
@@ -182,7 +182,7 @@ Conventions for tests themselves:
 
 - **`cargo fmt`** is mandatory; CI runs `cargo fmt --check`. A single committed `rustfmt.toml` governs the workspace. No hand-formatting that fmt would change.
 - **`cargo clippy` clean with `-D warnings`** in CI. Beyond default clippy:
-  - Workspace-level **`#![deny(unsafe_code)]`** by default; any crate that needs `unsafe` (likely `navier-engine` for pinning/atomics, `navier-hyperliquid` for SIMD parse) opts in locally with `#![allow(unsafe_code)]` at the crate root and **every `unsafe` block carries a `// SAFETY:` comment** justifying it. Unsafe is contained, reviewed, and minimal.
+  - Workspace-level **`#![deny(unsafe_code)]`** by default; any crate that needs `unsafe` (likely `engine` for pinning/atomics, `hyperliquid` for SIMD parse) opts in locally with `#![allow(unsafe_code)]` at the crate root and **every `unsafe` block carries a `// SAFETY:` comment** justifying it. Unsafe is contained, reviewed, and minimal.
   - **`disallowed-methods` / `disallowed-types`** via `clippy.toml` to ban hot-path footguns: `unwrap`, `expect` (outside tests), `panic!`, `f64`-typed money at API boundaries, `std::collections::HashMap` where iteration order leaks into output, allocation-prone calls in hot modules. **TODO-VERIFY**: finalize the exact `clippy.toml` list and which crates/modules it scopes to (workspace-wide vs hot-path-only).
   - Deny: `clippy::unwrap_used`, `clippy::expect_used` (production), `clippy::panic`, `clippy::float_arithmetic` scoped to order-path modules (allowed in signal math), `clippy::indexing_slicing` on hot-path modules.
 - CI pipeline gates, all required to merge: `fmt --check` → `clippy -D warnings` → `cargo test` (unit + property + golden) → parity replay → architecture/layering test → `cargo-deny` → allocation + jitter regression bench. **TODO-VERIFY**: which gates run on every PR vs nightly (the jitter bench needs the target box and may be nightly/manual rather than per-PR).
@@ -208,18 +208,18 @@ Conventions for tests themselves:
 
 - **The market universe and per-instrument params are config-driven and validated against the HL `meta` universe at startup** (ADR-0005). No hard-coded instruments. Config supplies the curated list (BTC, ETH, SOL + curated liquid alts); startup validation confirms `szDecimals`, tick/lot, `MAX_DECIMALS=6` price rounding, `$10` min-notional, and the margin table against live `meta`, and **refuses to start** on mismatch.
 - Per-instrument params (tick/lot/`szDecimals`, leverage, risk limits, strategy enablement, AS/GLFT `gamma`/`sigma`/`A`/`kappa`, carry weighting, prediction betas/horizons) are **keyed by `AssetId`**. See [./MARKET_MAKING.md](./strategy/MARKET_MAKING.md), [./CARRY.md](./strategy/FUNDING_CARRY.md), [./PREDICTION.md](./strategy/PREDICTION.md), [./RISK.md](./RISK.md).
-- Config is **typed and validated on load** (`serde` into typed structs, then a validation pass), not read ad hoc with `get("key")`. Format: TODO-VERIFY (lean TOML for human-edited config; structured env/secret store for credentials). Invalid config fails fast at startup in `navier-app` with a clear `anyhow` context chain — never a mid-session panic.
+- Config is **typed and validated on load** (`serde` into typed structs, then a validation pass), not read ad hoc with `get("key")`. Format: TODO-VERIFY (lean TOML for human-edited config; structured env/secret store for credentials). Invalid config fails fast at startup in `app` with a clear `anyhow` context chain — never a mid-session panic.
 - **Strategy params are an input, not a constant.** They are loaded from config (calibrated in research), injected into strategies, and **recorded** alongside a session so a replay reproduces the exact decisions. Hard-coding a calibrated parameter is forbidden — it breaks both config-driven operation and parity.
-- **Secrets** (agent-wallet keys, credentials) are loaded only by `navier-app` from the environment / a secret store, never committed, never logged (§5), never placed in a config file checked into git. The agent wallet (not the funded master key) signs all actions; see [./HYPERLIQUID.md](./venue/HYPERLIQUID.md).
-- Capital, rate-limit budget (IP weight 1200/min, per-address), and open-order caps are **shared across the universe** and allocated per instrument in config (ADR-0005); the Allocator and `navier-oms` respect these budgets.
+- **Secrets** (agent-wallet keys, credentials) are loaded only by `app` from the environment / a secret store, never committed, never logged (§5), never placed in a config file checked into git. The agent wallet (not the funded master key) signs all actions; see [./HYPERLIQUID.md](./venue/HYPERLIQUID.md).
+- Capital, rate-limit budget (IP weight 1200/min, per-address), and open-order caps are **shared across the universe** and allocated per instrument in config (ADR-0005); the Allocator and `oms` respect these budgets.
 
 ---
 
 ## 9. Wire correctness (cross-reference)
 
-Hyperliquid action correctness is signature-critical and is **encoded once in `navier-hyperliquid`**, never duplicated upstream (canon `crossCuttingPrinciples`: "correctness over cleverness on the wire"). The convention here is the boundary rule; the authoritative detail is [./HYPERLIQUID.md](./venue/HYPERLIQUID.md).
+Hyperliquid action correctness is signature-critical and is **encoded once in `hyperliquid`**, never duplicated upstream (canon `crossCuttingPrinciples`: "correctness over cleverness on the wire"). The convention here is the boundary rule; the authoritative detail is [./HYPERLIQUID.md](./venue/HYPERLIQUID.md).
 
-- msgpack field ordering, lowercase hex addresses, trailing-zero stripping on `px`/`sz` strings, strictly-increasing ms nonces (bump on collision, respect the 100-nonce window per agent), and the two EIP-712 schemes (L1 phantom-agent vs user-signed) live in `navier-hyperliquid` and are covered by golden tests (§6.3).
+- msgpack field ordering, lowercase hex addresses, trailing-zero stripping on `px`/`sz` strings, strictly-increasing ms nonces (bump on collision, respect the 100-nonce window per agent), and the two EIP-712 schemes (L1 phantom-agent vs user-signed) live in `hyperliquid` and are covered by golden tests (§6.3).
 - **Exact wire fields and EIP-712 types are verified against the live Python SDK before implementing each action** (`updateLeverage`, `createSubAccount`, `approveAgent`, order/cancel/`batchModify`/`cancelByCloid`, `scheduleCancel`). This is a hard precondition, tracked as TODO-VERIFY in [./HYPERLIQUID.md](./venue/HYPERLIQUID.md), not resolved here.
 - Quote with **Alo** (post-only maker); requote via **`batchModify`** to conserve IP weight (`1 + floor(n/40)`); rely on **STP "expire maker"**; arm **`scheduleCancel`** as a continuously-refreshed dead-man's switch paired with a WS ping (~50s; 60s server idle timeout).
 - JSON market-data parsing uses **`sonic-rs`** with borrowed/zero-copy (`#[serde(borrow)]` / `&str`) fields and partial/lazy parsing of large book frames — parse only the fields strategies need on the hot path. WS via **`tokio-tungstenite`** (switch to `fastwebsockets` only if framing CPU is profiled hot). **TODO-VERIFY**: `sonic-rs` vs `simd-json` on our actual message shapes and target arch (the "faster" claim is vendor-reported); confirm `rtrb` chunked-API method names before relying on zero-copy reads.
@@ -242,12 +242,12 @@ Applies to **every** Rust file in the repo. `cargo fmt` does not enforce most of
 - **Method chains over serial reassignment.** The cleanest fn is one chained statement.
 - **Iterators over explicit `for`/`while`/`loop`.** Use chained iterators + short closures; explicit loops only for side effects, mutation, or `async`.
 - **No needless type hints.** Let inference work; reach for turbofish when it fails, explicit hints only as last resort.
-- **Use the `navier-core` newtypes** (`Price`/`Qty`/`Notional`/`SignedQty`/`Side`) — never bare `f64`/integers for money, size, or direction on the order path (§1). Float lives only inside signal/strategy math.
+- **Use the `base` newtypes** (`Price`/`Qty`/`Notional`/`SignedQty`/`Side`) — never bare `f64`/integers for money, size, or direction on the order path (§1). Float lives only inside signal/strategy math.
 - **`where` clauses for trait bounds**, never inline `<T: Bound>`.
 - **No `pub` fields.** Expose data through shallow one-liner accessors returning `&T`/`&mut T` (or a `Copy` for small newtypes). Preserves encapsulation; makes refactoring internals painless.
 - **Re-export from the parent module.** A `pub` symbol's parent `lib.rs`/`mod` re-exports it (`mod foo; pub use foo::*;`) unless it collides.
 
-> Carryover: `navier-core` currently uses `pub` newtype/DTO fields from the Phase-0 pass; retrofit to accessors as those modules are touched.
+> Carryover: `base` currently uses `pub` newtype/DTO fields from the Phase-0 pass; retrofit to accessors as those modules are touched.
 
 ---
 

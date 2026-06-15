@@ -1,0 +1,15 @@
+[package]
+name = "record"
+description = "Market-data + own-order recorder and the versioned, self-describing on-disk format."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+base = { workspace = true }
+venue = { workspace = true }
+thiserror = { workspace = true }
+
+[lints]
+workspace = true

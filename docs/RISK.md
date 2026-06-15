@@ -1,13 +1,13 @@
 # Risk Framework
 
-`navier-risk` is the mandatory pre-trade gate between strategy composition and the OMS. Every order that reaches Hyperliquid passes through it; nothing bypasses it. This document specifies what it checks, how it clamps/scales/vetoes, how it behaves on degraded connectivity and stale data, how it reconciles local against venue state, and the limit categories it exposes as configuration. It is a sibling of [./MARKET_MAKING.md](./strategy/MARKET_MAKING.md), [./OMS.md](./OMS.md), [./SIGNALS.md](./SIGNALS.md), and [./FRAMEWORK.md](./strategy/FRAMEWORK.md); shared vocabulary lives in [../GLOSSARY.md](./GLOSSARY.md). The runtime in which the gate executes is specified in [./RUNTIME.md](./RUNTIME.md); the venue primitives it relies on (`scheduleCancel`, `batchModify`, `cancelByCloid`) are in [./HYPERLIQUID.md](./venue/HYPERLIQUID.md).
+`risk` is the mandatory pre-trade gate between strategy composition and the OMS. Every order that reaches Hyperliquid passes through it; nothing bypasses it. This document specifies what it checks, how it clamps/scales/vetoes, how it behaves on degraded connectivity and stale data, how it reconciles local against venue state, and the limit categories it exposes as configuration. It is a sibling of [./MARKET_MAKING.md](./strategy/MARKET_MAKING.md), [./OMS.md](./OMS.md), [./SIGNALS.md](./SIGNALS.md), and [./FRAMEWORK.md](./strategy/FRAMEWORK.md); shared vocabulary lives in [../GLOSSARY.md](./GLOSSARY.md). The runtime in which the gate executes is specified in [./RUNTIME.md](./RUNTIME.md); the venue primitives it relies on (`scheduleCancel`, `batchModify`, `cancelByCloid`) are in [./HYPERLIQUID.md](./venue/HYPERLIQUID.md).
 
 ## 1. Position in the pipeline
 
 Per [ADR-0002](./DECISIONS.md#adr-0002) strategies emit `QuoteIntent`s, never orders. The Allocator nets those intents and per-strategy `target_inventory` into a single per-instrument **target book** (see [./ALLOCATOR.md](./strategy/ALLOCATOR.md)). The risk gate runs on that composed target — once per instrument per engine tick — and then hands an approved target book to the OMS, which diffs it against believed resting state to produce an `OrderPlan` (see [./OMS.md](./OMS.md)).
 
 ```
-strategies → Allocator (compose) → navier-risk (gate) → OMS (diff) → egress ring → control plane (sign/send)
+strategies → Allocator (compose) → risk (gate) → OMS (diff) → egress ring → control plane (sign/send)
                                          ▲
                                   this document
 ```
@@ -15,10 +15,10 @@ strategies → Allocator (compose) → navier-risk (gate) → OMS (diff) → egr
 The gate sits inside the engine spin loop (step 7 of the hot path in [./RUNTIME.md](./RUNTIME.md)): after composition, before OMS diffing. Consequences:
 
 - **It is allocation-free and syscall-free in steady state.** Limits live in pre-sized, core-local structures. No `.await`, no lock, no heap hit. Volatility-driven recomputation reuses owned buffers.
-- **It is deterministic.** Same `(composed target, inventory view, FeatureSnapshot, limit config, risk state)` → same decision. This is the parity invariant ([ADR-0003](./DECISIONS.md#adr-0003)): the gate runs identically in live, [./SIM.md](./RESEARCH.md) replay, and research, because it reads the same `navier-core` types and the same `Clock`.
+- **It is deterministic.** Same `(composed target, inventory view, FeatureSnapshot, limit config, risk state)` → same decision. This is the parity invariant ([ADR-0003](./DECISIONS.md#adr-0003)): the gate runs identically in live, [./SIM.md](./RESEARCH.md) replay, and research, because it reads the same `base` types and the same `Clock`.
 - **It is the single chokepoint.** There is no "fast path" around risk. A strategy cannot reach the wire ([ADR-0002](./DECISIONS.md#adr-0002) consequence). The gate is the last place exposure is bounded inside our box before the venue-side `scheduleCancel` dead-man's switch becomes the only remaining backstop.
 
-The gate consumes signals (`navier-signal`) for volatility and toxicity, hence `navier-risk` depends on `navier-core` and `navier-signal` only — never on a strategy, never on `navier-hyperliquid`.
+The gate consumes signals (`signal`) for volatility and toxicity, hence `risk` depends on `base` and `signal` only — never on a strategy, never on `hyperliquid`.
 
 ### 1.1 Gate verdicts
 
@@ -59,7 +59,7 @@ pub enum RiskPosture { Normal, Defensive, Halt, Killing }
 
 ## 2. Pre-trade checks (per order/level)
 
-These run on every level of the composed target before any aggregate check. They are cheap, local, and catch malformed or pathological quotes regardless of which strategy produced them. All price/size math is on `navier-core` fixed-point newtypes; floating point appears only inside signal/volatility math and is converted to tick/lot-valid newtypes before comparison (per conventions).
+These run on every level of the composed target before any aggregate check. They are cheap, local, and catch malformed or pathological quotes regardless of which strategy produced them. All price/size math is on `base` fixed-point newtypes; floating point appears only inside signal/volatility math and is converted to tick/lot-valid newtypes before comparison (per conventions).
 
 ### 2.1 Price sanity vs mark
 
@@ -90,13 +90,13 @@ This is a structural guard against a miscalibrated strategy or a unit error in p
 
 ### 2.3 Minimum notional and rounding validity
 
-Every emitted level must satisfy HL's constraints (encoded in `navier-core` newtypes, enforced authoritatively in `navier-hyperliquid`, but re-checked here as defense-in-depth):
+Every emitted level must satisfy HL's constraints (encoded in `base` newtypes, enforced authoritatively in `hyperliquid`, but re-checked here as defense-in-depth):
 
 - `px * sz ≥ $10` (min notional). A level that cannot be rounded up to ≥ $10 within other caps is **vetoed**.
 - Price respects ≤ 5 significant figures **and** ≤ `MAX_DECIMALS − szDecimals` decimals (`MAX_DECIMALS = 6` for perps).
 - Size respects `szDecimals` lot.
 
-The gate does not re-derive rounding — that is `navier-core`/`navier-hyperliquid`'s job — but it asserts the invariant and vetoes any level that arrives un-rounded (a sign of an upstream bug). In debug builds this is a hard assert; in release it is a veto + telemetry counter, never a panic in-loop (per error conventions).
+The gate does not re-derive rounding — that is `base`/`hyperliquid`'s job — but it asserts the invariant and vetoes any level that arrives un-rounded (a sign of an upstream bug). In debug builds this is a hard assert; in release it is a veto + telemetry counter, never a panic in-loop (per error conventions).
 
 ### 2.4 Reduce-only enforcement
 
@@ -169,12 +169,12 @@ If `margin_buffer` falls below `margin_buffer_min`, posture escalates to `Defens
 
 ## 4. Toxicity, volatility, and predictive widening
 
-The gate is not only a static limiter; it widens/pulls defensively on signal. These hooks read `FeatureSnapshot` (`navier-signal`) and modulate clamps. They overlap with MM's own adverse-selection widening ([./MARKET_MAKING.md](./strategy/MARKET_MAKING.md)) but live in risk as a _floor_: even if a strategy fails to widen, the gate does.
+The gate is not only a static limiter; it widens/pulls defensively on signal. These hooks read `FeatureSnapshot` (`signal`) and modulate clamps. They overlap with MM's own adverse-selection widening ([./MARKET_MAKING.md](./strategy/MARKET_MAKING.md)) but live in risk as a _floor_: even if a strategy fails to widen, the gate does.
 
 ### 4.1 Volatility scaling
 
 ```
-sigma = realized vol estimate from navier-signal (per asset, short horizon)
+sigma = realized vol estimate from signal (per asset, short horizon)
 if sigma > sigma_hi[asset]: scale level sizes by f(sigma), widen min half-spread
 ```
 
@@ -205,7 +205,7 @@ A taking intent is **vetoed** unless `expected_edge_bps ≥ taker_min_edge_bps` 
 
 ## 5. Drawdown limits & posture state machine
 
-`navier-risk` owns a global posture state machine, polled each tick and advanced by drawdown, connectivity (Section 7), margin (3.3), and toxicity (4.2) events.
+`risk` owns a global posture state machine, polled each tick and advanced by drawdown, connectivity (Section 7), margin (3.3), and toxicity (4.2) events.
 
 ```
 Normal     → quote both sides, all strategies, full size
@@ -376,7 +376,7 @@ pub struct RiskLimits {
 - **`max_effective_leverage` vs per-asset margin tiers.** The exact full margin-tier table (lowerBound notionals → maxLeverage per asset) must be pulled live from the HL `meta` `marginTables`; structurally understood but specific tiers not enumerated. TODO-VERIFY against a live `meta` response. The relationship between our `max_effective_leverage` envelope and the per-asset tier-reduced maxLeverage at large position size needs to be made explicit per asset.
 - **Mark price exact formula for the price-sanity band.** Mark = median of (oracle + 150s EMA of (HL mid − oracle); median of HL best bid/ask/last; weighted median of CEX perp mids). We consume `markPx` from `activeAssetCtx`; the band logic does not recompute it. Confirm `markPx`/`oraclePx` field set and types from a live `metaAndAssetCtxs`/`activeAssetCtx` response. TODO-VERIFY.
 - **Funding spike thresholds.** The 4%/hour cap and hourly-on-oracle mechanics are confirmed; the `funding_cost_halt` trigger and how aggressively to force-shed carry-negative inventory near the boundary are open and interact with CARRY's economic tilt ([./MARKET_MAKING.md](./strategy/MARKET_MAKING.md)) — the netting of "risk forces out / carry wants in" must be specified in the Allocator contract.
-- **VPIN bucketing and horizon.** Volume-bucket size and the `vpin_hi`/`vpin_kill` thresholds are research artifacts; the volume-clock parameterization must match between live `navier-signal` and Python research for parity ([./SIGNALS.md](./SIGNALS.md), [ADR-0003](./DECISIONS.md#adr-0003)).
+- **VPIN bucketing and horizon.** Volume-bucket size and the `vpin_hi`/`vpin_kill` thresholds are research artifacts; the volume-clock parameterization must match between live `signal` and Python research for parity ([./SIGNALS.md](./SIGNALS.md), [ADR-0003](./DECISIONS.md#adr-0003)).
 - **Reconciliation cadence vs rate-limit cost.** How often the control plane re-queries `clearinghouseState`/`openOrders` for periodic (not just on-reconnect) reconciliation trades off staleness risk against info-query rate-limit weight. Open: cadence, and whether to lean on `webData2`/`webData3` push instead of polling (webData schema not fully enumerated — TODO-VERIFY).
 - **Open-order cap behavior at ≥ 1000 orders.** Exact rejection rules for reduce-only/trigger orders at the cap, and the precise `$10` min-notional rejection threshold, should be confirmed against the live rate-limits page. TODO-VERIFY. Affects whether the gate's "veto risk-increasing at cap, allow reduce-only" policy matches venue behavior exactly.
 - **Per-agent/sub-account budget partitioning.** If quoting is spread across multiple agent wallets/sub-accounts (to widen the 100-nonce window and multiply rate-limit/open-order budgets — [./HYPERLIQUID.md](./venue/HYPERLIQUID.md)), the gate's aggregate exposure limits must net across them while rate-limit/open-order budgets are per-address. The mapping of `AssetId` → agent/sub-account and how aggregate vs per-address limits compose is open.

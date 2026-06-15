@@ -13,13 +13,13 @@ Three flows, one set of types:
 
 ```mermaid
 flowchart TB
-    types["navier-core domain types<br/>Price / Qty / AssetId / Cloid / timestamps / Clock"]
+    types["base domain types<br/>Price / Qty / AssetId / Cloid / timestamps / Clock"]
 
     subgraph LIVE["LIVE (Rust)"]
-        live["navier-engine + real venue feeds<br/>navier-record writes the format"]
+        live["engine + real venue feeds<br/>record writes the format"]
     end
     subgraph SIM["SIM (Rust)"]
-        sim["navier-sim replays recorded/synthetic data<br/>through the SAME signal/strategy/risk/oms paths"]
+        sim["sim replays recorded/synthetic data<br/>through the SAME signal/strategy/risk/oms paths"]
     end
     subgraph RES["RESEARCH (Python / Polars)"]
         res["reads recorded format · computes features on Polars<br/>validates against recorded Rust signal output"]
@@ -35,9 +35,9 @@ The recorder is the hinge. Everything downstream — sim fidelity, research vali
 
 ---
 
-## 1. The recorder (navier-record)
+## 1. The recorder (record)
 
-`navier-record` owns the market-data + own-order-event recorder and the versioned, self-describing on-disk format. It depends only on `navier-core` and `navier-venue` (it records normalized, venue-agnostic events in core vocabulary, not raw Hyperliquid wire frames). Two hard constraints from the canon shape every decision here:
+`record` owns the market-data + own-order-event recorder and the versioned, self-describing on-disk format. It depends only on `base` and `venue` (it records normalized, venue-agnostic events in core vocabulary, not raw Hyperliquid wire frames). Two hard constraints from the canon shape every decision here:
 
 1. **Recording must not perturb the hot path.** Events are drained to disk off the control plane / a dedicated low-priority thread — never inside the engine spin loop. The engine's only recording cost is a non-blocking push of an already-normalized event onto a ring it was going to push anyway (the ingress fan-out), or a tee at the control-plane normalization stage. The recorder is a _consumer_, never a producer of back-pressure into the engine.
 2. **The format is the research contract.** Versioned, self-describing, forward/backward compatible, readable by Python/Polars. If the format drifts silently, every backtest and parity claim built on older data is quietly invalidated.
@@ -48,7 +48,7 @@ The recorder captures everything needed to deterministically reconstruct the boo
 
 | Category                | Events                                                                                                      | Why captured                                                                                                                                                                                                                             |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Book**                | L2 snapshot (`isSnapshot`) + L2 diffs                                                                       | Reconstruct the full book deterministically in `navier-book`; microprice, imbalance, OFI all derive from this. The opening snapshot is mandatory or the diff stream is uninterpretable.                                                  |
+| **Book**                | L2 snapshot (`isSnapshot`) + L2 diffs                                                                       | Reconstruct the full book deterministically in `book`; microprice, imbalance, OFI all derive from this. The opening snapshot is mandatory or the diff stream is uninterpretable.                                                  |
 | **BBO**                 | best bid/offer updates                                                                                      | Cheap top-of-book stream; lets sim/research reconstruct spread/mid without replaying full L2 when a coarse view suffices.                                                                                                                |
 | **Trades**              | public prints (px, sz, side/aggressor, time)                                                                | Signed trade-flow / CVD, VPIN volume buckets, realized-spread / adverse-selection labeling.                                                                                                                                              |
 | **Funding / asset-ctx** | `activeAssetCtx`: funding rate, oracle px, mark px, open interest, premium                                  | CARRY reservation pricing and funding accrual in sim. Funding is **hourly on the oracle price** (not 8h, not mark) — capture oracle _and_ mark separately, never conflate (see [../GLOSSARY.md](./GLOSSARY.md), "Mark vs oracle price"). |
@@ -87,7 +87,7 @@ The transcode (journal → Parquet) is a deterministic, replayable, idempotent o
 > **SKETCH** — recorder surface and frame shape (illustrative, not binding):
 >
 > ```rust
-> // navier-record
+> // record
 > pub trait Recorder {
 >     /// Non-blocking; called off the control plane, never in the spin loop.
 >     fn record(&self, ev: &RecordedEvent<'_>);
@@ -164,18 +164,18 @@ The research layer reads `lake/` Parquet with Polars (lazy, out-of-core), and ex
 Polars idioms that matter here:
 
 - `pl.scan_parquet("lake/market_data/stream=trades/asset=SOL/**/*.parquet")` with predicate/projection pushdown so a day-scale scan touches only the needed columns and row groups.
-- Reconstruct the book by scanning `stream=l2` ordered by the **monotonic** timestamp, folding diffs onto the opening snapshot. The fold logic must match `navier-book`'s reconstruction exactly (same tie-breaking, same handling of zero-size level deletes) — this is itself a parity surface.
+- Reconstruct the book by scanning `stream=l2` ordered by the **monotonic** timestamp, folding diffs onto the opening snapshot. The fold logic must match `book`'s reconstruction exactly (same tie-breaking, same handling of zero-size level deletes) — this is itself a parity surface.
 - Compute returns and signal-vs-future-return relationships on the wall/monotonic grid; for asynchronous cross-venue ticks use **Hayashi–Yoshida** covariance estimation (async-tick-correct) rather than naive resampling, per the signal model.
 
-The research layer **does not** place orders, talk to the venue, or run the live engine. Its output is two things: calibrated parameter sets (committed as versioned config, consumed by `navier-strategy`/`navier-risk`) and validated signal definitions (promoted to Rust per §5).
+The research layer **does not** place orders, talk to the venue, or run the live engine. Its output is two things: calibrated parameter sets (committed as versioned config, consumed by `strategy`/`risk`) and validated signal definitions (promoted to Rust per §5).
 
 ---
 
-## 3. The simulator (navier-sim)
+## 3. The simulator (sim)
 
-`navier-sim` is an event-driven backtester that replays recorded (or synthetic) data **through the same `navier-signal` / `navier-strategy` / `navier-risk` / `navier-oms` code paths used live**. It is not a parallel re-implementation; per ADR-0003 it reuses the real crates. It achieves this by:
+`sim` is an event-driven backtester that replays recorded (or synthetic) data **through the same `signal` / `strategy` / `risk` / `oms` code paths used live**. It is not a parallel re-implementation; per ADR-0003 it reuses the real crates. It achieves this by:
 
-1. Providing an **in-memory `navier-venue` implementation** backed by recorded/synthetic data. The engine and strategies program against `navier-venue` traits (per the crate map, `navier-engine` does _not_ depend on `navier-hyperliquid`), so swapping the live Hyperliquid venue for the sim venue is a composition-root choice in `navier-app`, not a code change in the engine.
+1. Providing an **in-memory `venue` implementation** backed by recorded/synthetic data. The engine and strategies program against `venue` traits (per the crate map, `engine` does _not_ depend on `hyperliquid`), so swapping the live Hyperliquid venue for the sim venue is a composition-root choice in `app`, not a code change in the engine.
 2. Driving an injected **virtual `Clock`** from the recorded monotonic stream, so the engine's notion of "now" advances exactly as it did live — same tick boundaries, same ordering, same `expiresAfter`/funding-accrual timing.
 3. Feeding recorded `MarketEvent`s into the engine through the same ingress path (the SPSC ring abstraction, or a direct in-process equivalent in sim mode) so the book→signal→strategy→allocator→risk→oms→plan pipeline runs identically.
 
@@ -184,7 +184,7 @@ The difference between live and sim is confined to two boundaries: **where event
 > **SKETCH** — sim venue and clock injection (illustrative):
 >
 > ```rust
-> // navier-sim
+> // sim
 > pub struct SimVenue<R: EventSource, F: FillModel> {
 >     source: R,           // recorded Parquet/journal or synthetic generator
 >     fills: F,             // queue/latency/adverse-selection fill model (§3.1)
@@ -234,31 +234,31 @@ Parity is the first-class guarantee (ADR-0003, crosscutting principle "live/sim/
 
 ### 4.1 Type parity (compile-time, free)
 
-The same `navier-core` types flow through live, sim, and the recorder. `Price`/`Qty`/`Notional` are fixed-point, venue-tick-aware newtypes; floating point is permitted _only_ inside signal math and is converted to tick/lot-valid newtypes before any intent leaves a strategy (canon convention). Because sim and live share these types and the same `navier-signal`/`navier-strategy` crates, there is no opportunity for a "the Python model used floats, the live system used something else" class of drift on the order path. This layer is free — it is a consequence of the crate DAG, not a test.
+The same `base` types flow through live, sim, and the recorder. `Price`/`Qty`/`Notional` are fixed-point, venue-tick-aware newtypes; floating point is permitted _only_ inside signal math and is converted to tick/lot-valid newtypes before any intent leaves a strategy (canon convention). Because sim and live share these types and the same `signal`/`strategy` crates, there is no opportunity for a "the Python model used floats, the live system used something else" class of drift on the order path. This layer is free — it is a consequence of the crate DAG, not a test.
 
 ### 4.2 Replay parity (Rust live vs. Rust sim)
 
-The strongest _behavioral_ check, and the canonical CI artifact: **replay a recorded session through `navier-sim` and assert the produced signals/intents match what the engine produced live.**
+The strongest _behavioral_ check, and the canonical CI artifact: **replay a recorded session through `sim` and assert the produced signals/intents match what the engine produced live.**
 
 Because the recorder captures our own `OrderPlan`s and the exact `MarketEvent` stream with monotonic timestamps, sim can be driven to the same tick boundaries the engine saw live, with the **same code**, and must therefore emit the **same `QuoteIntent`s and `OrderPlan`s**. Procedure:
 
 1. Record a live (or paper) session: full `MarketEvent` stream + our emitted `OrderPlan`s, all three clocks.
-2. Replay the `MarketEvent` stream through `navier-sim` with the virtual clock pinned to the recorded monotonic stamps and the _same_ strategy params/config.
+2. Replay the `MarketEvent` stream through `sim` with the virtual clock pinned to the recorded monotonic stamps and the _same_ strategy params/config.
 3. Assert: the sequence of `FeatureSnapshot`-derived signals, `QuoteIntent`s, allocator target books, risk decisions, and `OrderPlan`s matches the recorded live sequence.
-4. Equality is **exact** for everything expressed in `navier-core` integer/fixed-point types (prices, sizes, sides, intents, plans). For intermediate floating-point signal values, assert within a tight documented tolerance (`|Δ| ≤ ε_sig`) since reduction order can differ between batched-live and replayed-sim accumulation. Any exact-type mismatch is a **parity bug** and fails CI; any float drift beyond `ε_sig` is investigated before it is accepted.
+4. Equality is **exact** for everything expressed in `base` integer/fixed-point types (prices, sizes, sides, intents, plans). For intermediate floating-point signal values, assert within a tight documented tolerance (`|Δ| ≤ ε_sig`) since reduction order can differ between batched-live and replayed-sim accumulation. Any exact-type mismatch is a **parity bug** and fails CI; any float drift beyond `ε_sig` is investigated before it is accepted.
 
-This harness lives in `navier-sim` (per the crate map: "Parity test harness (replay → assert signals/intents match live) lives here"). It is the regression gate that catches the day someone changes a signal and forgets the live/replay paths diverge.
+This harness lives in `sim` (per the crate map: "Parity test harness (replay → assert signals/intents match live) lives here"). It is the regression gate that catches the day someone changes a signal and forgets the live/replay paths diverge.
 
 ### 4.3 Research parity (Rust signal vs. Python signal)
 
-The softest layer, and the one the polyglot split exists to manage. A feature computed in a Polars notebook must equal the feature `navier-signal` computes live. Two regimes:
+The softest layer, and the one the polyglot split exists to manage. A feature computed in a Polars notebook must equal the feature `signal` computes live. Two regimes:
 
 - **Signal is defined in both Rust and Python (parity-checkable).** Compute it in Python/Polars on `lake/market_data`, compute it in Rust on the same session (or read the recorded Rust output, §1.3 `lake/signals/`), and assert agreement within `ε_sig`. This validates that the Python research model and the Rust live model are the same function. The canon is explicit: "Signal definitions must be expressible identically in Rust and validated against Python."
 - **Signal is Rust-only on the hot path.** Some signals are too hot-path-coupled to reimplement faithfully in Python (stateful OFI accumulators over the exact event ordering, microprice with the exact in-place book). For these, the canon's rule is: **Python reads the recorded Rust output rather than reimplementing it.** That is why the transcode step materializes `lake/signals/sig=*/` — Python consumes the authoritative Rust-computed series and never forks the definition. This sidesteps reduction-order drift entirely for hot-path-only signals and makes them research-usable without a parity hazard.
 
 ```
 ε_sig: documented per-signal float tolerance for parity asserts.
-       Exact (Δ = 0) required for all navier-core fixed-point quantities
+       Exact (Δ = 0) required for all base fixed-point quantities
        (Price/Qty/Notional/Side/intents/plans). Tolerance applies only
        to intermediate f64 signal values where accumulation order differs.
        TODO-VERIFY: set per-signal ε_sig empirically during signal bring-up.
@@ -272,7 +272,7 @@ A signal earns its way onto the hot path. The lifecycle:
 
 1. **Discover in Python.** Express the candidate in Polars on `lake/` data. Measure predictive content (e.g. OFI→Δmid regression `ΔP ≈ β·OFI`, lead-lag cross-correlation, CVD vs. forward return) with walk-forward validation.
 2. **Specify.** Write the definition down precisely enough to implement identically in Rust: inputs (which streams, which book levels), state (accumulator windows, decay, volume-clock buckets), output type, and the exact reduction. This spec is the parity contract for the signal and belongs in [./SIGNALS.md](./SIGNALS.md).
-3. **Implement in `navier-signal`.** Allocation-free, runs in the engine spin loop, writes into the `FeatureSnapshot`. The implementation must match the Python spec — same windows, same tie-breaks, same handling of gaps/resyncs.
+3. **Implement in `signal`.** Allocation-free, runs in the engine spin loop, writes into the `FeatureSnapshot`. The implementation must match the Python spec — same windows, same tie-breaks, same handling of gaps/resyncs.
 4. **Record the Rust output.** Add the signal to `lake/signals/` via the transcode so it becomes the authoritative series Python consumes thereafter (resolving the Rust-only case of §4.3).
 5. **Validate parity (§4.3).** Assert Rust-computed = Python-computed within `ε_sig` on a held-out session. Only after this passes is the signal trusted live.
 6. **Calibrate and gate.** Fit consuming-strategy params (gamma/kappa/beta/...) in research, commit as versioned config, and let the replay-parity harness (§4.2) guard against future drift.
@@ -295,9 +295,9 @@ All three compose at the intent level in the Allocator (ADR-0002/0006); sim runs
 
 - **TODO-VERIFY: journal codec.** rkyv (zero-copy archived) vs. bincode/postcard for journal payloads. Leaning explicit per-type `schema_version` byte regardless of codec so the format is self-describing independently of the serialization library. Benchmark decode throughput on the transcode path and mmap-read on the research path on the target box before locking in.
 - **TODO-VERIFY: base maker fee sign and full fee schedule** (flagged in the canon's open items) — the sim fee model and any maker-rebate-dependent edge estimate depend on it. Confirm against the live HL fee schedule / Python SDK.
-- **Per-signal `ε_sig` tolerances** (§4.3) are deferred to signal bring-up; set empirically per signal, document in [./SIGNALS.md](./SIGNALS.md). Exact equality remains mandatory for all `navier-core` fixed-point quantities.
+- **Per-signal `ε_sig` tolerances** (§4.3) are deferred to signal bring-up; set empirically per signal, document in [./SIGNALS.md](./SIGNALS.md). Exact equality remains mandatory for all `base` fixed-point quantities.
 - **Latency-distribution model fidelity** (§3.1): start with empirical per-instrument distributions sampled from recorded `own/orders` ack RTT and feed delay; whether a parametric model (e.g. shifted-lognormal) or a richer time-of-day/volatility-conditioned model is worth it is deferred until we have enough recorded sessions to fit one.
 - **Queue-position upgrade beyond the conservative FIFO-back model** depends on the deferred L4 / self-run-node feed (see [./HYPERLIQUID.md](./venue/HYPERLIQUID.md)). Until that feed exists, sim fill rates are an explicit lower bound; revisit if/when queue-aware data is available.
 - **Data-lake retention and compaction cadence**: how long `journal/` is kept cold vs. how aggressively `lake/` is compacted/repartitioned (and whether hourly partitioning is needed for low-rate streams like `asset_ctx`) — operational decision deferred to the deployment doc / [./ROADMAP.md](./ROADMAP.md).
-- **Synthetic scenario library scope** (§3.2): the exact catalog of stress scenarios (vol spike profiles, toxic-flow bursts, reconnect storms) and whether they live in `navier-sim` or a separate fixtures crate — deferred to risk/runtime bring-up ([./RISK.md](./RISK.md), [./RUNTIME.md](./RUNTIME.md)).
+- **Synthetic scenario library scope** (§3.2): the exact catalog of stress scenarios (vol spike profiles, toxic-flow bursts, reconnect storms) and whether they live in `sim` or a separate fixtures crate — deferred to risk/runtime bring-up ([./RISK.md](./RISK.md), [./RUNTIME.md](./RUNTIME.md)).
 - **Format version migration policy**: how `format_vN` → `format_vN+1` transitions are handled for already-recorded journals (re-transcode vs. multi-version readers). Self-describing `_schemas/` is the foundation; the migration procedure itself is deferred.

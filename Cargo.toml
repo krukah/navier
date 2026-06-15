@@ -1,19 +1,19 @@
 [workspace]
 resolver = "3"
 members = [
-    "crates/navier-core",
-    "crates/navier-book",
-    "crates/navier-venue",
-    "crates/navier-signal",
-    "crates/navier-record",
-    "crates/navier-strategy",
-    "crates/navier-risk",
-    "crates/navier-oms",
-    "crates/navier-engine",
-    "crates/navier-hyperliquid",
-    "crates/navier-sim",
-    "crates/navier-app",
-    "tools/navier-dep-check",
+    "crates/base",
+    "crates/book",
+    "crates/venue",
+    "crates/signal",
+    "crates/record",
+    "crates/strategy",
+    "crates/risk",
+    "crates/oms",
+    "crates/engine",
+    "crates/hyperliquid",
+    "crates/sim",
+    "crates/app",
+    "tools/dep-check",
 ]
 
 [workspace.package]
@@ -25,17 +25,17 @@ publish = false
 # Internal crates are referenced via the workspace dependency table so the DAG is
 # declared in exactly one place (root) and inherited by `<dep>.workspace = true`.
 [workspace.dependencies]
-navier-core = { path = "crates/navier-core" }
-navier-book = { path = "crates/navier-book" }
-navier-venue = { path = "crates/navier-venue" }
-navier-signal = { path = "crates/navier-signal" }
-navier-record = { path = "crates/navier-record" }
-navier-strategy = { path = "crates/navier-strategy" }
-navier-risk = { path = "crates/navier-risk" }
-navier-oms = { path = "crates/navier-oms" }
-navier-engine = { path = "crates/navier-engine" }
-navier-hyperliquid = { path = "crates/navier-hyperliquid" }
-navier-sim = { path = "crates/navier-sim" }
+base = { path = "crates/base" }
+book = { path = "crates/book" }
+venue = { path = "crates/venue" }
+signal = { path = "crates/signal" }
+record = { path = "crates/record" }
+strategy = { path = "crates/strategy" }
+risk = { path = "crates/risk" }
+oms = { path = "crates/oms" }
+engine = { path = "crates/engine" }
+hyperliquid = { path = "crates/hyperliquid" }
+sim = { path = "crates/sim" }
 # Third-party.
 thiserror = "2"
 anyhow = "1"

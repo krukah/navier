@@ -1,7 +1,8 @@
 //! A single aggregated price level — shared book vocabulary used by `book`
 //! (reconstruction) and `venue` (normalized events).
 
-use crate::money::{Price, Qty};
+use crate::price::Price;
+use crate::qty::Qty;
 
 /// One aggregated `(price, size)` rung of an L2 book.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]

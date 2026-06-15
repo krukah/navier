@@ -1,6 +1,6 @@
 //! `base` — the shared domain vocabulary.
 //!
-//! Root of the crate DAG (see `docs/ARCHITECTURE.md`): zero I/O, no `navier-*`
+//! Root of the crate DAG (see `docs/ARCHITECTURE.md`): zero I/O, no internal
 //! dependencies, and the single source of the types every other crate speaks. The
 //! same types flow through live, sim, and research, which is the structural basis for
 //! the parity invariant (ADR-0003).
@@ -16,20 +16,45 @@
 //!   tests mock it (CONVENTIONS §3).
 //! - [`CoreError`] — the crate's typed error.
 //!
-//! This is a table of contents only; logic lives in the modules (CONVENTIONS §0).
+//! One type per module (CONVENTIONS §10); this file is the table of contents that
+//! re-exports them as the flat crate vocabulary.
 
+mod asset_id;
+mod clock;
+mod cloid;
 mod error;
-mod ids;
 mod instrument;
 mod level;
-mod money;
+mod manual_clock;
+mod mono_instant;
+mod notional;
+mod oid;
+mod price;
+mod qty;
+mod rounding;
+mod scale;
 mod side;
-mod time;
+mod signed_qty;
+mod strategy_id;
+mod wall_clock;
+mod wall_ms;
 
+pub use asset_id::AssetId;
+pub use clock::Clock;
+pub use cloid::Cloid;
 pub use error::CoreError;
-pub use ids::{AssetId, Cloid, Oid, StrategyId};
 pub use instrument::{Instrument, MAX_DECIMALS, MAX_SIG_FIGS};
 pub use level::Level;
-pub use money::{MIN_NOTIONAL_USD, Notional, Price, Qty, Rounding, SCALE_DECIMALS};
-pub use side::{Side, SignedQty};
-pub use time::{Clock, ManualClock, MonoInstant, WallClock, WallMs};
+pub use manual_clock::ManualClock;
+pub use mono_instant::MonoInstant;
+pub use notional::{MIN_NOTIONAL_USD, Notional};
+pub use oid::Oid;
+pub use price::Price;
+pub use qty::Qty;
+pub use rounding::Rounding;
+pub use scale::SCALE_DECIMALS;
+pub use side::Side;
+pub use signed_qty::SignedQty;
+pub use strategy_id::StrategyId;
+pub use wall_clock::WallClock;
+pub use wall_ms::WallMs;

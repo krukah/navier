@@ -11,18 +11,40 @@
 //! [`SegmentHeader`]. The explicit `tag`/`version` bytes keep the format self-describing
 //! independent of the payload codec.
 //!
-//! Depends only on `base` and `venue`. See `docs/RESEARCH.md`.
+//! One type per module (CONVENTIONS §10); this file re-exports them as the flat crate
+//! vocabulary. Depends only on `base` and `venue`. See `docs/RESEARCH.md`.
 
+mod asset_ctx_record;
+mod bbo_record;
 mod codec;
-mod events;
+mod control_event;
+mod control_record;
 mod frame;
+mod framing;
+mod journal_reader;
+mod journal_writer;
+mod l2_snapshot_record;
+mod order_status;
+mod own_fill_record;
+mod own_order_record;
+mod record_error;
+mod segment_header;
 mod stamps;
+mod trade_record;
 
-pub use events::{
-    AssetCtxRecord, BboRecord, ControlEvent, ControlRecord, L2SnapshotRecord, OrderStatus,
-    OwnFillRecord, OwnOrderRecord, TradeRecord,
-};
-pub use frame::{
-    FORMAT_VERSION, Frame, JournalReader, JournalWriter, RecordError, SegmentHeader, kind,
-};
+pub use asset_ctx_record::AssetCtxRecord;
+pub use bbo_record::BboRecord;
+pub use control_event::ControlEvent;
+pub use control_record::ControlRecord;
+pub use frame::Frame;
+pub use framing::{FORMAT_VERSION, kind};
+pub use journal_reader::JournalReader;
+pub use journal_writer::JournalWriter;
+pub use l2_snapshot_record::L2SnapshotRecord;
+pub use order_status::OrderStatus;
+pub use own_fill_record::OwnFillRecord;
+pub use own_order_record::OwnOrderRecord;
+pub use record_error::RecordError;
+pub use segment_header::SegmentHeader;
 pub use stamps::Stamps;
+pub use trade_record::TradeRecord;

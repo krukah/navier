@@ -1,0 +1,42 @@
+//! Append-only journal writer.
+
+use std::io::Write;
+
+use crate::record_error::RecordError;
+use crate::segment_header::SegmentHeader;
+
+/// Append-only journal writer. Writes the [`SegmentHeader`] on construction, then frames
+/// via [`JournalWriter::append`].
+pub struct JournalWriter<W> {
+    inner: W,
+}
+
+impl<W> JournalWriter<W>
+where
+    W: Write,
+{
+    /// Open a segment, writing `header` immediately.
+    pub fn create(mut inner: W, header: SegmentHeader) -> Result<Self, RecordError> {
+        header.write_to(&mut inner)?;
+        Ok(Self { inner })
+    }
+
+    /// Append one framed record: `[u32 len][u8 tag][u8 version][payload]`.
+    pub fn append(&mut self, tag: u8, version: u8, payload: &[u8]) -> Result<(), RecordError> {
+        self.inner
+            .write_all(&(payload.len() as u32).to_le_bytes())?;
+        self.inner.write_all(&[tag, version])?;
+        self.inner.write_all(payload)?;
+        Ok(())
+    }
+
+    /// Flush buffered bytes to the underlying writer.
+    pub fn flush(&mut self) -> Result<(), RecordError> {
+        Ok(self.inner.flush()?)
+    }
+
+    /// Recover the underlying writer.
+    pub fn into_inner(self) -> W {
+        self.inner
+    }
+}

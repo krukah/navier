@@ -3,17 +3,12 @@
 
 use serde::Serialize;
 
+use crate::subscription::Subscription;
+
 #[derive(Serialize)]
 struct Subscribe<'a> {
     method: &'a str,
     subscription: Subscription<'a>,
-}
-
-#[derive(Serialize)]
-struct Subscription<'a> {
-    #[serde(rename = "type")]
-    kind: &'a str,
-    coin: &'a str,
 }
 
 fn subscribe(kind: &str, coin: &str) -> String {

@@ -20,10 +20,23 @@
 //! The **only** crate `app` may depend on for a concrete venue. See
 //! `docs/venue/HYPERLIQUID.md`.
 
+mod envelope;
+mod inbound;
 mod normalize;
-mod parse;
+mod parse_error;
 mod subscribe;
+mod subscription;
+mod ws_bbo;
+mod ws_book;
+mod ws_level;
+mod ws_trade;
 
+pub use envelope::parse_message;
+pub use inbound::Inbound;
 pub use normalize::{NormalizeError, normalize_bbo, normalize_book, normalize_trades};
-pub use parse::{Inbound, ParseError, WsBbo, WsBook, WsLevel, WsTrade, parse_message};
+pub use parse_error::ParseError;
 pub use subscribe::{subscribe_bbo, subscribe_l2book, subscribe_trades};
+pub use ws_bbo::WsBbo;
+pub use ws_book::WsBook;
+pub use ws_level::WsLevel;
+pub use ws_trade::WsTrade;

@@ -5,7 +5,10 @@
 use base::{AssetId, CoreError, Level, MonoInstant, Price, Qty, Side, WallMs};
 use venue::{MarketEvent, Trade};
 
-use crate::parse::{WsBbo, WsBook, WsLevel, WsTrade};
+use crate::ws_bbo::WsBbo;
+use crate::ws_book::WsBook;
+use crate::ws_level::WsLevel;
+use crate::ws_trade::WsTrade;
 
 /// Errors normalizing a parsed frame into core types.
 #[derive(thiserror::Error, Debug)]
@@ -93,7 +96,8 @@ pub fn normalize_trades(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::parse::{Inbound, parse_message};
+    use crate::envelope::parse_message;
+    use crate::inbound::Inbound;
     use book::Book;
 
     #[test]

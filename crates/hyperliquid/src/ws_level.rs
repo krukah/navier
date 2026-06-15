@@ -1,0 +1,16 @@
+//! One aggregated L2 level as sent on the wire (HYPERLIQUID §2): `px`/`sz` are decimal
+//! strings, normalized to `base` newtypes in [`crate::normalize`].
+
+use serde::Deserialize;
+
+/// One aggregated L2 level as sent on the wire (`px`/`sz` are decimal strings; `n` is the
+/// number of orders aggregated at the level).
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+pub struct WsLevel {
+    /// Price, decimal string.
+    pub px: String,
+    /// Size, decimal string.
+    pub sz: String,
+    /// Number of orders aggregated at this level.
+    pub n: u32,
+}

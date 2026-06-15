@@ -24,4 +24,9 @@ pub enum CoreError {
         /// The enforced minimum, in quote currency (USD).
         min: f64,
     },
+
+    /// A venue decimal string could not be parsed exactly into a fixed-point mantissa
+    /// (malformed, too many fractional digits, or out of range).
+    #[error("malformed decimal string: {0:?}")]
+    MalformedDecimal(String),
 }

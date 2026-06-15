@@ -10,6 +10,9 @@ publish.workspace = true
 navier-core = { workspace = true }
 navier-venue = { workspace = true }
 navier-book = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
 
 [lints]
 workspace = true

@@ -1,9 +1,24 @@
 //! `navier-record` — the recorder and on-disk format.
 //!
-//! Captures L2 snapshots+diffs, BBO, trades, funding/asset-ctx, and our order/fill
-//! events with monotonic + wall + venue timestamps, in a versioned, self-describing
-//! format readable by Python/Polars. The format is the research contract (ADR-0003).
-//! Recording drains *off* the hot path so it never perturbs the engine (CONVENTIONS §5).
+//! Captures normalized, venue-agnostic events with three clocks each ([`Stamps`]) into a
+//! versioned, self-describing journal (RESEARCH §1). This crate owns the **tier-1
+//! journal**: a length-prefixed framed binary log, append-only, crash-tolerant — the
+//! durable capture format the recorder drain writes off the hot path (CONVENTIONS §5).
+//! The tier-2 Parquet *lake* (the research-facing columnar transcode) is a later offline
+//! step (RESEARCH §1.3).
 //!
-//! Phase-0 skeleton (ROADMAP Phase 1 lands the implementation). Depends on
-//! `navier-core` and `navier-venue`. See `docs/RESEARCH.md`.
+//! Frame layout per record: `[u32 len][u8 tag][u8 schema_version][payload]`, behind a
+//! [`SegmentHeader`]. The explicit `tag`/`version` bytes keep the format self-describing
+//! independent of the payload codec.
+//!
+//! Depends only on `navier-core` and `navier-venue`. See `docs/RESEARCH.md`.
+
+mod frame;
+mod stamps;
+mod trade;
+
+pub use frame::{
+    FORMAT_VERSION, Frame, JournalReader, JournalWriter, RecordError, SegmentHeader, kind,
+};
+pub use stamps::Stamps;
+pub use trade::TradeRecord;

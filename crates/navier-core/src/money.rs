@@ -57,6 +57,37 @@ fn round_to_decimals(x: f64, decimals: i32, mode: Rounding) -> f64 {
     mode.apply(x * factor) / factor
 }
 
+/// Parse a non-negative decimal string into a mantissa scaled by `10^decimals`,
+/// exactly (no float round-trip). Rejects malformed input, more than `decimals`
+/// fractional digits, or overflow. Venue `px`/`sz` strings arrive already venue-valid,
+/// so this normalizes without re-rounding (CONVENTIONS §1).
+fn parse_scaled(s: &str, decimals: u32) -> Result<i64, CoreError> {
+    let malformed = || CoreError::MalformedDecimal(s.to_string());
+    let (int, frac) = s.split_once('.').unwrap_or((s, ""));
+    if frac.len() as u32 > decimals
+        || (!frac.is_empty() && !frac.bytes().all(|b| b.is_ascii_digit()))
+    {
+        return Err(malformed());
+    }
+    let int: i64 = if int.is_empty() {
+        0
+    } else {
+        int.parse().map_err(|_| malformed())?
+    };
+    let frac_val: i64 = if frac.is_empty() {
+        0
+    } else {
+        frac.parse().map_err(|_| malformed())?
+    };
+    let scale = 10i64.checked_pow(decimals).ok_or_else(malformed)?;
+    let frac_scale = 10i64
+        .checked_pow(decimals - frac.len() as u32)
+        .ok_or_else(malformed)?;
+    int.checked_mul(scale)
+        .and_then(|i| i.checked_add(frac_val * frac_scale))
+        .ok_or_else(malformed)
+}
+
 /// Round `x` to at most `sig_figs` significant figures under `mode`.
 fn round_to_sig_figs(x: f64, sig_figs: u32, mode: Rounding) -> f64 {
     if x == 0.0 {
@@ -102,6 +133,16 @@ impl Price {
         Ok(Price(mantissa))
     }
 
+    /// Normalize a venue decimal string (`px`) into a price, exactly. The venue already
+    /// sends venue-valid prices, so this parses without re-rounding (CONVENTIONS §1).
+    /// Rejects non-positive or malformed input.
+    pub fn from_decimal_str(s: &str) -> Result<Self, CoreError> {
+        match parse_scaled(s, SCALE_DECIMALS)? {
+            m if m > 0 => Ok(Price(m)),
+            m => Err(CoreError::InvalidPrice(m as f64 / SCALE as f64)),
+        }
+    }
+
     /// Construct directly from a mantissa scaled by `10^SCALE_DECIMALS`. For
     /// deserialization / venue normalization where the value is already venue-valid.
     pub const fn from_mantissa(mantissa: i64) -> Self {
@@ -137,6 +178,15 @@ impl Qty {
             return Err(CoreError::InvalidQty(raw));
         }
         Ok(Qty(mantissa))
+    }
+
+    /// Normalize a venue decimal string (`sz`) into a size, exactly. Allows zero (an L2
+    /// diff sets size `0` to remove a level); rejects negative or malformed input.
+    pub fn from_decimal_str(s: &str) -> Result<Self, CoreError> {
+        match parse_scaled(s, SCALE_DECIMALS)? {
+            m if m >= 0 => Ok(Qty(m)),
+            _ => Err(CoreError::InvalidQty(0.0)),
+        }
     }
 
     /// Construct directly from a mantissa scaled by `10^SCALE_DECIMALS`.
@@ -290,5 +340,34 @@ mod tests {
     fn mantissa_round_trips() {
         let p = Price::from_mantissa(123_456_789);
         assert_eq!(p.mantissa(), 123_456_789);
+    }
+
+    #[test]
+    fn decimal_strings_parse_exactly() {
+        assert_eq!(
+            Price::from_decimal_str("104250.0").unwrap().as_f64(),
+            104_250.0
+        );
+        assert_eq!(
+            Price::from_decimal_str("0.04321").unwrap().as_f64(),
+            0.043_21
+        );
+        assert_eq!(
+            Price::from_decimal_str("142").unwrap(),
+            Price::from_mantissa(142 * 100_000_000)
+        );
+        // Size zero is a valid level removal.
+        assert_eq!(Qty::from_decimal_str("0").unwrap().mantissa(), 0);
+        assert_eq!(Qty::from_decimal_str("1.25").unwrap().as_f64(), 1.25);
+    }
+
+    #[test]
+    fn decimal_strings_reject_garbage() {
+        assert!(Price::from_decimal_str("").is_err());
+        assert!(Price::from_decimal_str("abc").is_err());
+        assert!(Price::from_decimal_str("1.2.3").is_err());
+        assert!(Price::from_decimal_str("0").is_err()); // non-positive price
+        // More fractional digits than the mantissa scale can hold exactly.
+        assert!(Price::from_decimal_str("1.123456789").is_err());
     }
 }

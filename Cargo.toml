@@ -40,6 +40,8 @@ navier-sim = { path = "crates/navier-sim" }
 thiserror = "2"
 anyhow = "1"
 toml = "0.8"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 
 # Workspace-wide lints, inherited by every crate via `[lints] workspace = true`.
 # Rationale lives in docs/CONVENTIONS.md §2, §3, §7.

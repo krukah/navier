@@ -1,21 +1,8 @@
-//! Normalized inbound events — the venue-agnostic vocabulary crossing the ingress ring.
-//!
-//! SKETCH (ADR-0004): shapes are illustrative, not field-level binding.
+//! The normalized inbound event crossing the ingress ring. SKETCH (ADR-0004).
 
 use base::{AssetId, Cloid, Level, MonoInstant, Oid, Price, Qty, Side, WallMs};
 
-/// A public trade print.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Trade {
-    /// Instrument the trade occurred on.
-    pub asset: AssetId,
-    /// Aggressor side (the side that crossed the spread).
-    pub aggressor: Side,
-    /// Executed price.
-    pub price: Price,
-    /// Executed size.
-    pub qty: Qty,
-}
+use crate::trade::Trade;
 
 /// A normalized, `base`-typed event crossing the ingress ring: market data, or
 /// our own order/fill activity looped back from the control plane (see ARCHITECTURE
@@ -91,12 +78,4 @@ pub enum MarketEvent {
         /// Engine monotonic receive time.
         t_mono: MonoInstant,
     },
-}
-
-/// Authoritative account state used for reconciliation on (re)connect — the
-/// `clearinghouseState` / `openOrders` analog (SKETCH).
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct AccountSnapshot {
-    /// Resting orders the venue believes are live, by client order id.
-    pub resting: Vec<(Cloid, AssetId)>,
 }

@@ -13,5 +13,6 @@
 //! Depends only on `base`. See `docs/ARCHITECTURE.md`, `docs/SIGNALS.md`.
 
 mod book;
+mod ladder;
 
 pub use book::Book;

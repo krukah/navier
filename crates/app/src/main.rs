@@ -7,39 +7,19 @@
 //! reconstructed BTC top-of-book to the terminal. Subsequent phases add `record`/`replay`
 //! and the pinned engine thread; this is the composition those hang off.
 
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 use anyhow::Result;
-use base::{AssetId, Clock, MonoInstant, WallClock, WallMs};
+use base::AssetId;
 use engine::{Engine, ingress};
 
+mod mono_clock;
+mod system_wall;
+
+use mono_clock::MonoClock;
+use system_wall::SystemWall;
+
 const HL_WS: &str = "wss://api.hyperliquid.xyz/ws";
-
-/// Monotonic edge clock for stamping ingress events (Phase-1; the pinned engine's TSC
-/// clock replaces it later — RUNTIME §3).
-#[derive(Clone, Copy)]
-struct MonoClock {
-    start: Instant,
-}
-
-impl Clock for MonoClock {
-    fn now_mono(&self) -> MonoInstant {
-        MonoInstant(self.start.elapsed().as_nanos() as u64)
-    }
-}
-
-/// Wall-clock edge source (Unix ms), used only at the edge per CONVENTIONS §3.
-#[derive(Clone, Copy)]
-struct SystemWall;
-
-impl WallClock for SystemWall {
-    fn now_unix_ms(&self) -> WallMs {
-        let ms = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map(|d| d.as_millis() as u64);
-        WallMs(ms.unwrap_or(0))
-    }
-}
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -56,15 +36,12 @@ async fn main() -> Result<()> {
 }
 
 /// Run the full pipeline against the live HL feed and print our reconstructed BTC top-of-
-/// book whenever it changes. The WS reader (control plane) pushes onto the ingress ring;
-/// this task drains it through the engine and renders.
+/// book whenever its touch price moves. The WS reader (control plane) pushes onto the
+/// ingress ring; this task drains it through the engine and renders.
 async fn tape(secs: Option<u64>) -> Result<()> {
     let (mut tx, mut rx) = ingress(8192);
     let btc = AssetId::new(0);
     let deadline = secs.map(|s| Instant::now() + Duration::from_secs(s));
-    let clock = MonoClock {
-        start: Instant::now(),
-    };
     // WS reader on the control plane: its sink pushes normalized events onto the ring.
     tokio::spawn(async move {
         let resolve = |coin: &str| (coin == "BTC").then(|| AssetId::new(0));
@@ -72,7 +49,7 @@ async fn tape(secs: Option<u64>) -> Result<()> {
             HL_WS.to_string(),
             vec!["BTC".to_string()],
             resolve,
-            clock,
+            MonoClock::new(),
             SystemWall,
             move |event| {
                 let _ = tx.push(event);
@@ -89,7 +66,7 @@ async fn tape(secs: Option<u64>) -> Result<()> {
             .book(btc)
             .and_then(|b| b.best_bid().zip(b.best_ask()))
         {
-            // Dedupe on exact mantissas; render from f64.
+            // Dedupe on exact touch mantissas; render from f64.
             let key = (bid.price().mantissa(), ask.price().mantissa());
             if Some(key) != last {
                 last = Some(key);

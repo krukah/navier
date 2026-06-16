@@ -2,8 +2,9 @@
 
 use base::{AssetId, Level};
 
-use crate::codec::{Reader, Writer};
+use crate::reader::Reader;
 use crate::stamps::Stamps;
+use crate::writer::Writer;
 
 /// A recorded best-bid/offer update ([`kind::BBO`](crate::kind::BBO)); either side may be
 /// absent.

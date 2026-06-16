@@ -2,8 +2,9 @@
 
 use base::{AssetId, Price, Qty, Side};
 
-use crate::codec::{Reader, Writer};
+use crate::reader::Reader;
 use crate::stamps::Stamps;
+use crate::writer::Writer;
 
 /// A recorded public trade ([`kind::TRADE`](crate::kind::TRADE)).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -246,6 +246,8 @@ Applies to **every** Rust file in the repo. `cargo fmt` does not enforce most of
 - **No `pub` fields.** Expose data through shallow one-liner accessors returning `&T`/`&mut T` (or a `Copy` for small newtypes). Preserves encapsulation; makes refactoring internals painless.
 - **Re-export from the parent module.** A `pub` symbol's parent `lib.rs`/`mod` re-exports it (`mod foo; pub use foo::*;`) unless it collides.
 - **One file, one type.** Each `struct`/`enum`/`trait`/`union` lives in its own module named the snake_case of the type (`OrderPlan` → `order_plan.rs`), carrying its impls, trait impls, and unit tests. Private helper types get their own file too. Non-type items (free fns, consts) sit with the type they serve, or — when shared — in a purpose-named helper file holding no type (e.g. `scale.rs`); keep those `pub(crate)`. `lib.rs`/`mod.rs` is a table of contents: one `mod` + one re-export per file.
+- **Types are all you need.** Encode invariants and state in the type system — newtypes, enums, making illegal states unrepresentable — so the compiler enforces correctness and runtime guards shrink to the boundaries. The signature tells the whole story; reach for a new type before a comment or a defensive check. A value that has been validated should have a type that says so.
+- **Code as prose.** A function reads top-to-bottom like a sentence: chained iterators and methods, expressions over statement-soup, names that carry the meaning. If a line needs a comment to explain *what* it does, rename or restructure until it explains itself; reserve comments for *why*.
 
 > Carryover: `base` currently uses `pub` newtype/DTO fields from the Phase-0 pass; retrofit to accessors as those modules are touched.
 

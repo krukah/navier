@@ -10,7 +10,11 @@
 //! rate-limit governor, telemetry, shutdown) land in later phases. See `docs/RUNTIME.md`.
 
 mod engine;
+mod ingress_rx;
+mod ingress_tx;
 mod ring;
 
 pub use engine::Engine;
-pub use ring::{IngressRx, IngressTx, ingress};
+pub use ingress_rx::IngressRx;
+pub use ingress_tx::IngressTx;
+pub use ring::ingress;

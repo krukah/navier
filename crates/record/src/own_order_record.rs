@@ -2,9 +2,10 @@
 
 use base::{AssetId, Cloid, Oid, Price, Qty, Side};
 
-use crate::codec::{Reader, Writer};
 use crate::order_status::OrderStatus;
+use crate::reader::Reader;
 use crate::stamps::Stamps;
+use crate::writer::Writer;
 
 /// A recorded update to one of our own orders ([`kind::OWN_ORDER`](crate::kind::OWN_ORDER)),
 /// from `orderUpdates` or our own emission.

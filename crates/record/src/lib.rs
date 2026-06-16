@@ -16,7 +16,6 @@
 
 mod asset_ctx_record;
 mod bbo_record;
-mod codec;
 mod control_event;
 mod control_record;
 mod frame;
@@ -27,10 +26,12 @@ mod l2_snapshot_record;
 mod order_status;
 mod own_fill_record;
 mod own_order_record;
+mod reader;
 mod record_error;
 mod segment_header;
 mod stamps;
 mod trade_record;
+mod writer;
 
 pub use asset_ctx_record::AssetCtxRecord;
 pub use bbo_record::BboRecord;

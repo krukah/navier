@@ -2,8 +2,9 @@
 
 use base::{AssetId, Price};
 
-use crate::codec::{Reader, Writer};
+use crate::reader::Reader;
 use crate::stamps::Stamps;
+use crate::writer::Writer;
 
 /// A recorded funding / asset-context update ([`kind::ASSET_CTX`](crate::kind::ASSET_CTX)).
 /// Keeps mark, oracle, and funding distinct — never conflated (CLAUDE.md §5.5). `funding`

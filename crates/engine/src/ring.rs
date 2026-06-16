@@ -1,55 +1,28 @@
-//! The ingress SPSC ring: the async↔sync boundary between the control plane (producer)
-//! and the engine consumer (RUNTIME §1). A thin wrapper over `rtrb` so the primitive
-//! stays swappable (disruptor/hand-rolled) without touching callers (CONVENTIONS open
-//! questions); nothing outside this module names `rtrb`.
+//! The ingress SPSC ring constructor: the async↔sync boundary between the control plane
+//! (producer) and the engine consumer (RUNTIME §1). A thin `rtrb`-backed wrapper so the
+//! primitive stays swappable (disruptor/hand-rolled) without touching callers.
 //!
 //! Phase-1 note: `MarketEvent::L2Snapshot` carries `Vec`s, so moving one through the ring
 //! is not yet alloc-free. The POD/pre-owned-payload optimization (RUNTIME) is deferred;
 //! correctness of the boundary comes first.
 
-use rtrb::{Consumer, Producer, RingBuffer};
-use venue::MarketEvent;
+use rtrb::RingBuffer;
+
+use crate::ingress_rx::IngressRx;
+use crate::ingress_tx::IngressTx;
 
 /// Create an ingress ring with room for `capacity` events, returning the producer
 /// (control-plane side) and consumer (engine side). Allocated once at startup.
 pub fn ingress(capacity: usize) -> (IngressTx, IngressRx) {
     let (producer, consumer) = RingBuffer::new(capacity);
-    (IngressTx(producer), IngressRx(consumer))
-}
-
-/// Producer half — held by the control plane (e.g. the WS reader's sink). Single producer.
-pub struct IngressTx(Producer<MarketEvent>);
-
-impl IngressTx {
-    /// Push one event. On a full ring the event is handed back so the caller applies its
-    /// own backpressure policy (drop-oldest / coalesce / resnapshot — an open question,
-    /// RUNTIME). Non-blocking.
-    pub fn push(&mut self, event: MarketEvent) -> Result<(), MarketEvent> {
-        self.0
-            .push(event)
-            .map_err(|rtrb::PushError::Full(event)| event)
-    }
-
-    /// Whether the ring currently has no free slots.
-    pub fn is_full(&self) -> bool {
-        self.0.is_full()
-    }
-}
-
-/// Consumer half — drained by the engine. Single consumer.
-pub struct IngressRx(Consumer<MarketEvent>);
-
-impl IngressRx {
-    /// Pop the next event, or `None` if the ring is empty. Non-blocking.
-    pub fn pop(&mut self) -> Option<MarketEvent> {
-        self.0.pop().ok()
-    }
+    (IngressTx::new(producer), IngressRx::new(consumer))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use base::{AssetId, MonoInstant, WallMs};
+    use venue::MarketEvent;
 
     fn snapshot(asset: u32) -> MarketEvent {
         MarketEvent::L2Snapshot {

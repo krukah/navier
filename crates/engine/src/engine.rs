@@ -14,7 +14,7 @@ use base::AssetId;
 use book::Book;
 use venue::MarketEvent;
 
-use crate::ring::IngressRx;
+use crate::ingress_rx::IngressRx;
 
 /// Drains [`MarketEvent`]s and maintains a reconstructed [`Book`] per instrument.
 /// `BTreeMap` (not `HashMap`) so any iteration is deterministic (CONVENTIONS §4).

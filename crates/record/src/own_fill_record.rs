@@ -2,8 +2,9 @@
 
 use base::{AssetId, Cloid, Price, Qty, Side};
 
-use crate::codec::{Reader, Writer};
+use crate::reader::Reader;
 use crate::stamps::Stamps;
+use crate::writer::Writer;
 
 /// A recorded fill of one of our orders ([`kind::OWN_FILL`](crate::kind::OWN_FILL)), from
 /// `userFills`. `fee` is a signed mantissa scaled by `10^SCALE_DECIMALS` (sign convention

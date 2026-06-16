@@ -1,8 +1,9 @@
 //! A recorded control-plane transition ([`kind::CONTROL`](crate::kind::CONTROL)).
 
-use crate::codec::{Reader, Writer};
 use crate::control_event::ControlEvent;
+use crate::reader::Reader;
 use crate::stamps::Stamps;
+use crate::writer::Writer;
 
 /// A recorded control-plane transition ([`kind::CONTROL`](crate::kind::CONTROL)).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

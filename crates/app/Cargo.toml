@@ -25,6 +25,7 @@ engine = { workspace = true }
 sim = { workspace = true }
 hyperliquid = { workspace = true }
 anyhow = { workspace = true }
+tokio = { workspace = true }
 
 [lints]
 workspace = true

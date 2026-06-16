@@ -23,6 +23,7 @@ dependencies = [
  "signal",
  "sim",
  "strategy",
+ "tokio",
  "venue",
 ]
 

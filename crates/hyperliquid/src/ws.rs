@@ -111,8 +111,8 @@ where
 ///
 /// Integration-level glue — exercised against a live/testnet endpoint, not unit tests.
 pub async fn run<R, C, W, S>(
-    endpoint: &str,
-    coins: &[String],
+    endpoint: String,
+    coins: Vec<String>,
     resolve: R,
     clock: C,
     wall: W,
@@ -124,7 +124,7 @@ pub async fn run<R, C, W, S>(
     S: FnMut(MarketEvent),
 {
     loop {
-        if let Err(e) = session(endpoint, coins, &resolve, &clock, &wall, &mut sink).await {
+        if let Err(e) = session(&endpoint, &coins, &resolve, &clock, &wall, &mut sink).await {
             // No tracing dep yet; surface on stderr until telemetry lands (CONVENTIONS §5).
             eprintln!("ws session ended: {e}; reconnecting in {RECONNECT_BACKOFF:?}");
         }
@@ -132,8 +132,10 @@ pub async fn run<R, C, W, S>(
     }
 }
 
-/// One connection: subscribe, then pump reads while pinging on a timer until either side
-/// ends.
+/// One connection: subscribe, then read frames while pinging on a timer until the stream
+/// ends or errors. Uses one unsplit `WebSocketStream` driven by `select!` — polling it for
+/// reads also flushes the protocol pongs tokio-tungstenite queues, which a split read half
+/// cannot do (the cause of a silent post-first-frame stall).
 async fn session<R, C, W, S>(
     endpoint: &str,
     coins: &[String],
@@ -148,35 +150,36 @@ where
     W: WallClock,
     S: FnMut(MarketEvent),
 {
-    let (stream, _) = tokio_tungstenite::connect_async(endpoint)
+    let (mut ws, _) = tokio_tungstenite::connect_async(endpoint)
         .await
         .map_err(|e| WsError::Transport(e.to_string()))?;
-    let (mut write, read) = stream.split();
     for coin in coins {
         for sub in [
             subscribe_l2book(coin),
             subscribe_bbo(coin),
             subscribe_trades(coin),
         ] {
-            write
-                .send(Message::Text(sub))
+            ws.send(Message::Text(sub))
                 .await
                 .map_err(|e| WsError::Transport(e.to_string()))?;
         }
     }
-    let ping = async move {
-        let mut tick = interval(PING_PERIOD);
-        loop {
-            tick.tick().await;
-            write
-                .send(Message::Text(PING.to_string()))
-                .await
-                .map_err(|e| WsError::Transport(e.to_string()))?;
+    let mut ping = interval(PING_PERIOD);
+    loop {
+        tokio::select! {
+            message = ws.next() => match message {
+                // One bad frame is skipped, not fatal (CONVENTIONS §2).
+                Some(Ok(Message::Text(text))) => {
+                    let _ = handle_message(&text, resolve, clock.now_mono(), wall.now_unix_ms(), sink);
+                }
+                Some(Ok(_)) => {}
+                Some(Err(e)) => return Err(WsError::Transport(e.to_string())),
+                None => return Ok(()),
+            },
+            _ = ping.tick() => {
+                ws.send(Message::Text(PING.to_string())).await.map_err(|e| WsError::Transport(e.to_string()))?;
+            }
         }
-    };
-    tokio::select! {
-        pumped = pump(read, resolve, clock, wall, sink) => pumped,
-        pinged = ping => pinged,
     }
 }
 

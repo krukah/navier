@@ -8,11 +8,12 @@
 //! (CONVENTIONS §9, CLAUDE.md §5.4); verified against the live Python SDK before each
 //! action is implemented.
 //!
-//! Phase-1 status: the **read path** — subscription messages, market-data frame parsing,
-//! and normalization into venue-agnostic `MarketEvent`s — is here and golden-tested. The
-//! live tokio WS reader task (connection, ping/reconnect,
-//! pushing onto the ingress ring) lands with the engine/ring integration. The write path
-//! (signing, nonces, action send) is Phase 3.
+//! Phase-1 status: the **read path** is here — subscription messages, market-data frame
+//! parsing, normalization into venue-agnostic `MarketEvent`s, and the live tokio WS reader
+//! ([`run`]: connect, subscribe, ~50s ping, reconnect, push to a sink). The handler and
+//! read loop are golden-tested; the connect/reconnect shell is integration-verified. The
+//! sink pushes onto the ingress ring in the engine slice. Write path (signing, nonces,
+//! action send) is Phase 3.
 //!
 //! Parsing uses `serde_json` for now; the hot-path target is `sonic-rs` with borrowed/
 //! zero-copy fields (CONVENTIONS §9, TODO-VERIFY) — the serde structs port directly.
@@ -26,6 +27,7 @@ mod normalize;
 mod parse_error;
 mod subscribe;
 mod subscription;
+mod ws;
 mod ws_bbo;
 mod ws_book;
 mod ws_level;
@@ -36,6 +38,7 @@ pub use inbound::Inbound;
 pub use normalize::{NormalizeError, normalize_bbo, normalize_book, normalize_trades};
 pub use parse_error::ParseError;
 pub use subscribe::{subscribe_bbo, subscribe_l2book, subscribe_trades};
+pub use ws::{WsError, handle_message, pump, run};
 pub use ws_bbo::WsBbo;
 pub use ws_book::WsBook;
 pub use ws_level::WsLevel;

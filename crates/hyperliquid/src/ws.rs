@@ -248,4 +248,36 @@ mod tests {
         assert_eq!(out.len(), 1);
         assert!(matches!(out[0], MarketEvent::Bbo { .. }));
     }
+
+    // Hits the live Hyperliquid WS (read-only public data). Excluded from the normal
+    // suite; run explicitly: `cargo test -p hyperliquid -- --ignored --nocapture`.
+    #[tokio::test]
+    #[ignore = "live network: connects to wss://api.hyperliquid.xyz"]
+    async fn smoke_live_btc_feed() {
+        let (stream, _) = tokio_tungstenite::connect_async("wss://api.hyperliquid.xyz/ws")
+            .await
+            .expect("connect to Hyperliquid");
+        let (mut write, read) = stream.split();
+        for sub in [
+            subscribe_l2book("BTC"),
+            subscribe_bbo("BTC"),
+            subscribe_trades("BTC"),
+        ] {
+            write.send(Message::Text(sub)).await.expect("subscribe");
+        }
+        let mut count = 0usize;
+        let _ = tokio::time::timeout(
+            std::time::Duration::from_secs(10),
+            pump(
+                read,
+                &resolver,
+                &ManualClock::new(0),
+                &FixedWall(0),
+                &mut |_| count += 1,
+            ),
+        )
+        .await;
+        println!("smoke: received {count} normalized BTC events in 10s");
+        assert!(count > 0, "expected >0 events from the live BTC feed");
+    }
 }

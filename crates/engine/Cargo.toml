@@ -15,6 +15,7 @@ signal = { workspace = true }
 strategy = { workspace = true }
 risk = { workspace = true }
 oms = { workspace = true }
+rtrb = { workspace = true }
 
 [lints]
 workspace = true

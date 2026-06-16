@@ -45,6 +45,7 @@ serde_json = "1"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "time", "sync"] }
 tokio-tungstenite = { version = "0.23", features = ["native-tls"] }
 futures-util = "0.3"
+rtrb = "0.3"
 
 # Workspace-wide lints, inherited by every crate via `[lints] workspace = true`.
 # Rationale lives in docs/CONVENTIONS.md §2, §3, §7.

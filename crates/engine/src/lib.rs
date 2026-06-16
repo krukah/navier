@@ -1,11 +1,16 @@
 //! `engine` — the hybrid runtime.
 //!
-//! Spawns and pins the busy-spin engine thread(s), owns the spin-loop wiring
-//! (`book → signal → strategy → allocator → risk → oms → plan`), constructs the
-//! ingress/egress SPSC rings, wires the tokio control plane (venue tasks, liveness/
-//! scheduleCancel, reconnect/resync supervisor, rate-limit governor, telemetry), and
-//! owns the engine `Clock`, backpressure, and graceful/emergency shutdown.
+//! Owns the SPSC ring boundary and the engine-side consumer. Programs against `venue`
+//! traits — never `hyperliquid` (ADR-0001).
 //!
-//! Programs against `venue` traits — does **not** depend on `hyperliquid`
-//! (ADR-0001). Phase-0 skeleton (ROADMAP Phase 3 lands the implementation). See
-//! `docs/RUNTIME.md`.
+//! Phase-1 scope: the [`ingress`] ring (control plane → engine) and an [`Engine`]
+//! consumer that drains it and drives per-instrument book reconstruction. The pinned
+//! busy-spin thread, the downstream `signal → … → oms` stages, the egress ring, and the
+//! tokio control-plane wiring (venue tasks, liveness/scheduleCancel, reconnect/resync,
+//! rate-limit governor, telemetry, shutdown) land in later phases. See `docs/RUNTIME.md`.
+
+mod engine;
+mod ring;
+
+pub use engine::Engine;
+pub use ring::{IngressRx, IngressTx, ingress};

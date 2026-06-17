@@ -104,8 +104,7 @@ mod tests {
             trade: Trade {
                 asset: AssetId::new(0),
                 aggressor: Side::Bid,
-                price: lvl(100.0, 0.0).price(),
-                qty: lvl(0.0, 1.0).qty(),
+                level: lvl(100.0, 1.0),
             },
             t_mono: MonoInstant(1),
         });

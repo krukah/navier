@@ -84,8 +84,10 @@ pub fn normalize_trades(
                 trade: Trade {
                     asset,
                     aggressor: side(&t.side)?,
-                    price: Price::from_decimal_str(&t.px)?,
-                    qty: Qty::from_decimal_str(&t.sz)?,
+                    level: Level::new(
+                        Price::from_decimal_str(&t.px)?,
+                        Qty::from_decimal_str(&t.sz)?,
+                    ),
                 },
                 t_mono,
             })

@@ -1,6 +1,6 @@
 //! A recorded fill of one of our orders ([`kind::OWN_FILL`](crate::kind::OWN_FILL)).
 
-use base::{AssetId, Cloid, Price, Qty, Side};
+use base::{AssetId, Cloid, Level, Side};
 
 use crate::reader::Reader;
 use crate::stamps::Stamps;
@@ -15,8 +15,7 @@ pub struct OwnFillRecord {
     asset: AssetId,
     cloid: Cloid,
     side: Side,
-    price: Price,
-    qty: Qty,
+    level: Level,
     fee: i64,
     maker: bool,
 }
@@ -26,14 +25,12 @@ impl OwnFillRecord {
     pub const SCHEMA_VERSION: u8 = 1;
 
     /// An own-fill record.
-    #[allow(clippy::too_many_arguments)]
     pub fn new(
         stamps: Stamps,
         asset: AssetId,
         cloid: Cloid,
         side: Side,
-        price: Price,
-        qty: Qty,
+        level: Level,
         fee: i64,
         maker: bool,
     ) -> Self {
@@ -42,8 +39,7 @@ impl OwnFillRecord {
             asset,
             cloid,
             side,
-            price,
-            qty,
+            level,
             fee,
             maker,
         }
@@ -69,14 +65,9 @@ impl OwnFillRecord {
         self.side
     }
 
-    /// The fill price.
-    pub fn price(&self) -> Price {
-        self.price
-    }
-
-    /// The fill size.
-    pub fn qty(&self) -> Qty {
-        self.qty
+    /// The fill price and size.
+    pub fn level(&self) -> Level {
+        self.level
     }
 
     /// The fee paid (signed mantissa; sign convention TODO-VERIFY).
@@ -97,8 +88,7 @@ impl OwnFillRecord {
             .asset(self.asset)
             .cloid(self.cloid)
             .side(self.side)
-            .price(self.price)
-            .qty(self.qty)
+            .level(self.level)
             .i64(self.fee)
             .bool(self.maker);
         buf
@@ -112,8 +102,7 @@ impl OwnFillRecord {
             asset: r.asset()?,
             cloid: r.cloid()?,
             side: r.side()?,
-            price: r.price()?,
-            qty: r.qty()?,
+            level: r.level()?,
             fee: r.i64()?,
             maker: r.bool()?,
         })
@@ -123,7 +112,7 @@ impl OwnFillRecord {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use base::{Level, MonoInstant, WallMs};
+    use base::{MonoInstant, Price, Qty, WallMs};
 
     fn stamps() -> Stamps {
         Stamps::new(
@@ -144,8 +133,7 @@ mod tests {
             AssetId::new(0),
             Cloid::new(7),
             Side::Ask,
-            lvl(100, 0).price(),
-            lvl(0, 2).qty(),
+            lvl(100, 2),
             -5,
             true,
         );

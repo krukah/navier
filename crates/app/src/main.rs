@@ -45,16 +45,11 @@ async fn tape(secs: Option<u64>) -> Result<()> {
     // WS reader on the control plane: its sink pushes normalized events onto the ring.
     tokio::spawn(async move {
         let resolve = |coin: &str| (coin == "BTC").then(|| AssetId::new(0));
-        hyperliquid::run(
-            HL_WS.to_string(),
-            vec!["BTC".to_string()],
-            resolve,
-            MonoClock::new(),
-            SystemWall,
-            move |event| {
-                let _ = tx.push(event);
-            },
-        )
+        let coins = vec!["BTC".to_string()];
+        hyperliquid::Reader::new(resolve, MonoClock::new(), SystemWall, move |event| {
+            let _ = tx.push(event);
+        })
+        .run(HL_WS, &coins)
         .await;
     });
     println!("connecting to {HL_WS} … Ctrl-C to stop");

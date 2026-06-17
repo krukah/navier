@@ -1,6 +1,6 @@
 //! A recorded update to one of our own orders ([`kind::OWN_ORDER`](crate::kind::OWN_ORDER)).
 
-use base::{AssetId, Cloid, Oid, Price, Qty, Side};
+use base::{AssetId, Cloid, Level, Oid, Side};
 
 use crate::order_status::OrderStatus;
 use crate::reader::Reader;
@@ -17,8 +17,7 @@ pub struct OwnOrderRecord {
     oid: Option<Oid>,
     status: OrderStatus,
     side: Side,
-    price: Price,
-    qty: Qty,
+    level: Level,
 }
 
 impl OwnOrderRecord {
@@ -26,7 +25,6 @@ impl OwnOrderRecord {
     pub const SCHEMA_VERSION: u8 = 1;
 
     /// An own-order record.
-    #[allow(clippy::too_many_arguments)]
     pub fn new(
         stamps: Stamps,
         asset: AssetId,
@@ -34,8 +32,7 @@ impl OwnOrderRecord {
         oid: Option<Oid>,
         status: OrderStatus,
         side: Side,
-        price: Price,
-        qty: Qty,
+        level: Level,
     ) -> Self {
         Self {
             stamps,
@@ -44,8 +41,7 @@ impl OwnOrderRecord {
             oid,
             status,
             side,
-            price,
-            qty,
+            level,
         }
     }
 
@@ -79,14 +75,9 @@ impl OwnOrderRecord {
         self.side
     }
 
-    /// The order price.
-    pub fn price(&self) -> Price {
-        self.price
-    }
-
-    /// The order size.
-    pub fn qty(&self) -> Qty {
-        self.qty
+    /// The order price and size.
+    pub fn level(&self) -> Level {
+        self.level
     }
 
     /// Encode to the payload body.
@@ -99,8 +90,7 @@ impl OwnOrderRecord {
             .opt_oid(self.oid)
             .u8(self.status.code())
             .side(self.side)
-            .price(self.price)
-            .qty(self.qty);
+            .level(self.level);
         buf
     }
 
@@ -114,8 +104,7 @@ impl OwnOrderRecord {
             oid: r.opt_oid()?,
             status: OrderStatus::from_code(r.u8()?)?,
             side: r.side()?,
-            price: r.price()?,
-            qty: r.qty()?,
+            level: r.level()?,
         })
     }
 }
@@ -123,7 +112,7 @@ impl OwnOrderRecord {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use base::{Level, MonoInstant, WallMs};
+    use base::{MonoInstant, Price, Qty, WallMs};
 
     fn stamps() -> Stamps {
         Stamps::new(
@@ -146,8 +135,7 @@ mod tests {
             Some(Oid::new(99)),
             OrderStatus::Resting,
             Side::Bid,
-            lvl(100, 0).price(),
-            lvl(0, 3).qty(),
+            lvl(100, 3),
         );
         assert_eq!(OwnOrderRecord::decode(&r.encode()), Some(r));
     }

@@ -1,6 +1,6 @@
 //! A recorded public trade ([`kind::TRADE`](crate::kind::TRADE)).
 
-use base::{AssetId, Price, Qty, Side};
+use base::{AssetId, Level, Side};
 
 use crate::reader::Reader;
 use crate::stamps::Stamps;
@@ -12,8 +12,7 @@ pub struct TradeRecord {
     stamps: Stamps,
     asset: AssetId,
     side: Side,
-    price: Price,
-    qty: Qty,
+    level: Level,
 }
 
 impl TradeRecord {
@@ -21,13 +20,12 @@ impl TradeRecord {
     pub const SCHEMA_VERSION: u8 = 1;
 
     /// A trade record.
-    pub fn new(stamps: Stamps, asset: AssetId, side: Side, price: Price, qty: Qty) -> Self {
+    pub fn new(stamps: Stamps, asset: AssetId, side: Side, level: Level) -> Self {
         Self {
             stamps,
             asset,
             side,
-            price,
-            qty,
+            level,
         }
     }
 
@@ -46,14 +44,9 @@ impl TradeRecord {
         self.side
     }
 
-    /// The execution price.
-    pub fn price(&self) -> Price {
-        self.price
-    }
-
-    /// The execution size.
-    pub fn qty(&self) -> Qty {
-        self.qty
+    /// The execution price and size.
+    pub fn level(&self) -> Level {
+        self.level
     }
 
     /// Encode to the payload body.
@@ -63,8 +56,7 @@ impl TradeRecord {
             .stamps(self.stamps)
             .asset(self.asset)
             .side(self.side)
-            .price(self.price)
-            .qty(self.qty);
+            .level(self.level);
         buf
     }
 
@@ -75,8 +67,7 @@ impl TradeRecord {
             stamps: r.stamps()?,
             asset: r.asset()?,
             side: r.side()?,
-            price: r.price()?,
-            qty: r.qty()?,
+            level: r.level()?,
         })
     }
 }
@@ -85,7 +76,7 @@ impl TradeRecord {
 mod tests {
     use super::*;
     use crate::{L2SnapshotRecord, OwnOrderRecord};
-    use base::{Level, MonoInstant, WallMs};
+    use base::{MonoInstant, Price, Qty, WallMs};
 
     fn stamps() -> Stamps {
         Stamps::new(
@@ -101,13 +92,7 @@ mod tests {
 
     #[test]
     fn trade_round_trips() {
-        let r = TradeRecord::new(
-            stamps(),
-            AssetId::new(2),
-            Side::Ask,
-            lvl(1, 1).price(),
-            lvl(1, 9).qty(),
-        );
+        let r = TradeRecord::new(stamps(), AssetId::new(2), Side::Ask, lvl(101, 9));
         assert_eq!(TradeRecord::decode(&r.encode()), Some(r));
     }
 

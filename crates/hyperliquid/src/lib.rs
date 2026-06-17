@@ -9,8 +9,8 @@
 //! action is implemented.
 //!
 //! Phase-1 status: the **read path** is here — subscription messages, market-data frame
-//! parsing, normalization into venue-agnostic `MarketEvent`s, and the live tokio WS reader
-//! ([`run`]: connect, subscribe, ~50s ping, reconnect, push to a sink). The handler and
+//! parsing, normalization into venue-agnostic `MarketEvent`s, and the live tokio WS
+//! [`Reader`] (connect, subscribe, ~50s ping, reconnect, push to a sink). The handler and
 //! read loop are golden-tested; the connect/reconnect shell is integration-verified. The
 //! sink pushes onto the ingress ring in the engine slice. Write path (signing, nonces,
 //! action send) is Phase 3.
@@ -25,11 +25,12 @@ mod envelope;
 mod inbound;
 mod normalize;
 mod parse_error;
+mod reader;
 mod subscribe;
 mod subscription;
-mod ws;
 mod ws_bbo;
 mod ws_book;
+mod ws_error;
 mod ws_level;
 mod ws_trade;
 
@@ -37,9 +38,10 @@ pub use envelope::parse_message;
 pub use inbound::Inbound;
 pub use normalize::{NormalizeError, normalize_bbo, normalize_book, normalize_trades};
 pub use parse_error::ParseError;
+pub use reader::{Reader, handle_message};
 pub use subscribe::{subscribe_bbo, subscribe_l2book, subscribe_trades};
-pub use ws::{WsError, handle_message, pump, run};
 pub use ws_bbo::WsBbo;
 pub use ws_book::WsBook;
+pub use ws_error::WsError;
 pub use ws_level::WsLevel;
 pub use ws_trade::WsTrade;

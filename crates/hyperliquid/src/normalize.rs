@@ -2,7 +2,7 @@
 //! vocabulary. The caller resolves `coin → AssetId` from the universe and stamps the
 //! engine receive time; normalization stays pure.
 
-use base::{AssetId, CoreError, Level, MonoInstant, Price, Qty, Side, WallMs};
+use base::{AssetId, CoreError, Exec, Level, MonoInstant, Price, Qty, Side, WallMs};
 use venue::{MarketEvent, Trade};
 
 use crate::ws_bbo::WsBbo;
@@ -84,7 +84,7 @@ pub fn normalize_trades(
                 trade: Trade {
                     asset,
                     aggressor: side(&t.side)?,
-                    level: Level::new(
+                    exec: Exec::new(
                         Price::from_decimal_str(&t.px)?,
                         Qty::from_decimal_str(&t.sz)?,
                     ),

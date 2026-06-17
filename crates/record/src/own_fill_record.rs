@@ -1,6 +1,6 @@
 //! A recorded fill of one of our orders ([`kind::OWN_FILL`](crate::kind::OWN_FILL)).
 
-use base::{AssetId, Cloid, Level, Side};
+use base::{AssetId, Cloid, Exec, Side};
 
 use crate::reader::Reader;
 use crate::stamps::Stamps;
@@ -15,7 +15,7 @@ pub struct OwnFillRecord {
     asset: AssetId,
     cloid: Cloid,
     side: Side,
-    level: Level,
+    exec: Exec,
     fee: i64,
     maker: bool,
 }
@@ -30,7 +30,7 @@ impl OwnFillRecord {
         asset: AssetId,
         cloid: Cloid,
         side: Side,
-        level: Level,
+        exec: Exec,
         fee: i64,
         maker: bool,
     ) -> Self {
@@ -39,7 +39,7 @@ impl OwnFillRecord {
             asset,
             cloid,
             side,
-            level,
+            exec,
             fee,
             maker,
         }
@@ -66,8 +66,8 @@ impl OwnFillRecord {
     }
 
     /// The fill price and size.
-    pub fn level(&self) -> Level {
-        self.level
+    pub fn exec(&self) -> Exec {
+        self.exec
     }
 
     /// The fee paid (signed mantissa; sign convention TODO-VERIFY).
@@ -88,7 +88,7 @@ impl OwnFillRecord {
             .asset(self.asset)
             .cloid(self.cloid)
             .side(self.side)
-            .level(self.level)
+            .exec(self.exec)
             .i64(self.fee)
             .bool(self.maker);
         buf
@@ -102,7 +102,7 @@ impl OwnFillRecord {
             asset: r.asset()?,
             cloid: r.cloid()?,
             side: r.side()?,
-            level: r.level()?,
+            exec: r.exec()?,
             fee: r.i64()?,
             maker: r.bool()?,
         })
@@ -122,8 +122,8 @@ mod tests {
         )
     }
 
-    fn lvl(px: i64, sz: i64) -> Level {
-        Level::new(Price::from_mantissa(px), Qty::from_mantissa(sz))
+    fn lvl(px: i64, sz: i64) -> Exec {
+        Exec::new(Price::from_mantissa(px), Qty::from_mantissa(sz))
     }
 
     #[test]

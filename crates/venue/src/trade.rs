@@ -1,6 +1,6 @@
 //! A public trade print, normalized to `base` vocabulary. SKETCH (ADR-0004).
 
-use base::{AssetId, Level, Side};
+use base::{AssetId, Exec, Side};
 
 /// A public trade print.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -10,5 +10,5 @@ pub struct Trade {
     /// Aggressor side (the side that crossed the spread).
     pub aggressor: Side,
     /// Executed price and size.
-    pub level: Level,
+    pub exec: Exec,
 }

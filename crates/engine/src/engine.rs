@@ -71,11 +71,18 @@ impl Engine {
 mod tests {
     use super::*;
     use crate::ring::ingress;
-    use base::{Level, MonoInstant, Price, Qty, Side, WallMs};
+    use base::{Exec, Level, MonoInstant, Price, Qty, Side, WallMs};
     use venue::Trade;
 
     fn lvl(px: f64, sz: f64) -> Level {
         Level::new(
+            Price::from_mantissa((px * 1e8) as i64),
+            Qty::from_mantissa((sz * 1e8) as i64),
+        )
+    }
+
+    fn exc(px: f64, sz: f64) -> Exec {
+        Exec::new(
             Price::from_mantissa((px * 1e8) as i64),
             Qty::from_mantissa((sz * 1e8) as i64),
         )
@@ -104,7 +111,7 @@ mod tests {
             trade: Trade {
                 asset: AssetId::new(0),
                 aggressor: Side::Bid,
-                level: lvl(100.0, 1.0),
+                exec: exc(100.0, 1.0),
             },
             t_mono: MonoInstant(1),
         });

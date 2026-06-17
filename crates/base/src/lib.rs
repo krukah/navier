@@ -9,7 +9,7 @@
 //! - [`Price`], [`Qty`], [`Notional`] — fixed-point, venue-aware money/size newtypes.
 //!   Never `f64` on the order path (CONVENTIONS §1).
 //! - [`Side`], [`SignedQty`] — direction and signed inventory.
-//! - [`Level`] — one aggregated `(price, size)` rung, shared by book and venue.
+//! - [`Level`] — one aggregated book rung; [`Exec`] — a trade/fill/order `(price, size)`.
 //! - [`AssetId`], [`Instrument`], [`Cloid`], [`Oid`], [`StrategyId`] — identities and
 //!   per-instrument venue metadata.
 //! - [`Clock`] / [`WallClock`] — injectable time, so sim drives a virtual clock and
@@ -23,6 +23,7 @@ mod asset_id;
 mod clock;
 mod cloid;
 mod error;
+mod exec;
 mod instrument;
 mod level;
 mod manual_clock;
@@ -45,6 +46,7 @@ pub use asset_id::AssetId;
 pub use clock::Clock;
 pub use cloid::Cloid;
 pub use error::CoreError;
+pub use exec::Exec;
 pub use instrument::{Instrument, MAX_DECIMALS, MAX_SIG_FIGS};
 pub use level::Level;
 pub use manual_clock::ManualClock;

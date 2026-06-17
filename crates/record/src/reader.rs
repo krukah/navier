@@ -2,7 +2,7 @@
 //! only cursor returning `Option`, so a short/garbled body decodes to `None` rather than
 //! panicking. The matching encoder is [`Writer`](crate::writer::Writer).
 
-use base::{AssetId, Cloid, Level, MonoInstant, Oid, Price, Qty, Side, WallMs};
+use base::{AssetId, Cloid, Exec, Level, MonoInstant, Oid, Price, Qty, Side, WallMs};
 
 use crate::stamps::Stamps;
 
@@ -78,6 +78,10 @@ impl<'a> Reader<'a> {
 
     pub(crate) fn level(&mut self) -> Option<Level> {
         Some(Level::new(self.price()?, self.qty()?))
+    }
+
+    pub(crate) fn exec(&mut self) -> Option<Exec> {
+        Some(Exec::new(self.price()?, self.qty()?))
     }
 
     pub(crate) fn opt_level(&mut self) -> Option<Option<Level>> {

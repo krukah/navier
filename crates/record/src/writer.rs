@@ -1,7 +1,7 @@
 //! Little-endian encode helper for journal payloads. Internal (`pub(crate)`); chains so a
 //! payload's `encode` reads as one statement. The matching decoder is [`Reader`](crate::reader::Reader).
 
-use base::{AssetId, Cloid, Level, Oid, Price, Qty, Side, WallMs};
+use base::{AssetId, Cloid, Exec, Level, Oid, Price, Qty, Side, WallMs};
 
 use crate::stamps::Stamps;
 
@@ -68,6 +68,10 @@ impl<'a> Writer<'a> {
 
     pub(crate) fn level(&mut self, l: Level) -> &mut Self {
         self.price(l.price()).qty(l.qty())
+    }
+
+    pub(crate) fn exec(&mut self, e: Exec) -> &mut Self {
+        self.price(e.price()).qty(e.qty())
     }
 
     pub(crate) fn opt_level(&mut self, l: Option<Level>) -> &mut Self {

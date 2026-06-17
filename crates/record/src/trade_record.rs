@@ -1,6 +1,6 @@
 //! A recorded public trade ([`kind::TRADE`](crate::kind::TRADE)).
 
-use base::{AssetId, Level, Side};
+use base::{AssetId, Exec, Side};
 
 use crate::reader::Reader;
 use crate::stamps::Stamps;
@@ -12,7 +12,7 @@ pub struct TradeRecord {
     stamps: Stamps,
     asset: AssetId,
     side: Side,
-    level: Level,
+    exec: Exec,
 }
 
 impl TradeRecord {
@@ -20,12 +20,12 @@ impl TradeRecord {
     pub const SCHEMA_VERSION: u8 = 1;
 
     /// A trade record.
-    pub fn new(stamps: Stamps, asset: AssetId, side: Side, level: Level) -> Self {
+    pub fn new(stamps: Stamps, asset: AssetId, side: Side, exec: Exec) -> Self {
         Self {
             stamps,
             asset,
             side,
-            level,
+            exec,
         }
     }
 
@@ -44,9 +44,9 @@ impl TradeRecord {
         self.side
     }
 
-    /// The execution price and size.
-    pub fn level(&self) -> Level {
-        self.level
+    /// The executed price and size.
+    pub fn exec(&self) -> Exec {
+        self.exec
     }
 
     /// Encode to the payload body.
@@ -56,7 +56,7 @@ impl TradeRecord {
             .stamps(self.stamps)
             .asset(self.asset)
             .side(self.side)
-            .level(self.level);
+            .exec(self.exec);
         buf
     }
 
@@ -67,7 +67,7 @@ impl TradeRecord {
             stamps: r.stamps()?,
             asset: r.asset()?,
             side: r.side()?,
-            level: r.level()?,
+            exec: r.exec()?,
         })
     }
 }
@@ -86,13 +86,10 @@ mod tests {
         )
     }
 
-    fn lvl(px: i64, sz: i64) -> Level {
-        Level::new(Price::from_mantissa(px), Qty::from_mantissa(sz))
-    }
-
     #[test]
     fn trade_round_trips() {
-        let r = TradeRecord::new(stamps(), AssetId::new(2), Side::Ask, lvl(101, 9));
+        let exec = Exec::new(Price::from_mantissa(101), Qty::from_mantissa(9));
+        let r = TradeRecord::new(stamps(), AssetId::new(2), Side::Ask, exec);
         assert_eq!(TradeRecord::decode(&r.encode()), Some(r));
     }
 

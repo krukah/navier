@@ -1,6 +1,6 @@
 //! A recorded update to one of our own orders ([`kind::OWN_ORDER`](crate::kind::OWN_ORDER)).
 
-use base::{AssetId, Cloid, Level, Oid, Side};
+use base::{AssetId, Cloid, Exec, Oid, Side};
 
 use crate::order_status::OrderStatus;
 use crate::reader::Reader;
@@ -17,7 +17,7 @@ pub struct OwnOrderRecord {
     oid: Option<Oid>,
     status: OrderStatus,
     side: Side,
-    level: Level,
+    exec: Exec,
 }
 
 impl OwnOrderRecord {
@@ -32,7 +32,7 @@ impl OwnOrderRecord {
         oid: Option<Oid>,
         status: OrderStatus,
         side: Side,
-        level: Level,
+        exec: Exec,
     ) -> Self {
         Self {
             stamps,
@@ -41,7 +41,7 @@ impl OwnOrderRecord {
             oid,
             status,
             side,
-            level,
+            exec,
         }
     }
 
@@ -76,8 +76,8 @@ impl OwnOrderRecord {
     }
 
     /// The order price and size.
-    pub fn level(&self) -> Level {
-        self.level
+    pub fn exec(&self) -> Exec {
+        self.exec
     }
 
     /// Encode to the payload body.
@@ -90,7 +90,7 @@ impl OwnOrderRecord {
             .opt_oid(self.oid)
             .u8(self.status.code())
             .side(self.side)
-            .level(self.level);
+            .exec(self.exec);
         buf
     }
 
@@ -104,7 +104,7 @@ impl OwnOrderRecord {
             oid: r.opt_oid()?,
             status: OrderStatus::from_code(r.u8()?)?,
             side: r.side()?,
-            level: r.level()?,
+            exec: r.exec()?,
         })
     }
 }
@@ -122,8 +122,8 @@ mod tests {
         )
     }
 
-    fn lvl(px: i64, sz: i64) -> Level {
-        Level::new(Price::from_mantissa(px), Qty::from_mantissa(sz))
+    fn lvl(px: i64, sz: i64) -> Exec {
+        Exec::new(Price::from_mantissa(px), Qty::from_mantissa(sz))
     }
 
     #[test]

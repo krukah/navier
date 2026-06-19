@@ -39,6 +39,7 @@ mod scale;
 mod side;
 mod signed_qty;
 mod strategy_id;
+mod universe;
 mod wall_clock;
 mod wall_ms;
 
@@ -62,5 +63,6 @@ pub use scale::SCALE_DECIMALS;
 pub use side::Side;
 pub use signed_qty::SignedQty;
 pub use strategy_id::StrategyId;
+pub use universe::Universe;
 pub use wall_clock::WallClock;
 pub use wall_ms::WallMs;

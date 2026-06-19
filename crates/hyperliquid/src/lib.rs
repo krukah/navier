@@ -23,6 +23,8 @@
 
 mod envelope;
 mod inbound;
+mod meta;
+mod meta_error;
 mod normalize;
 mod parse_error;
 mod reader;
@@ -36,6 +38,8 @@ mod ws_trade;
 
 pub use envelope::parse_message;
 pub use inbound::Inbound;
+pub use meta::{fetch_universe, parse_universe};
+pub use meta_error::MetaError;
 pub use normalize::{NormalizeError, normalize_bbo, normalize_book, normalize_trades};
 pub use parse_error::ParseError;
 pub use reader::{Reader, handle_message};

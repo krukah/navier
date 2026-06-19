@@ -27,7 +27,7 @@ strategy implementation can start on a sim-backed platform.
 - [x] Forced-disconnect resync test: drop the stream mid-session, assert the book recovers cleanly from the next snapshot (Gate 1 #2). — HYPERLIQUID.md §9
 
 ### Phase 2 — sim & parity
-- [ ] `signal`: `FeatureSnapshot` + closed-form features (microprice anchor, best-level imbalance) over `book`. — SIGNALS.md §1–2
+- [x] `signal`: `FeatureSnapshot` + closed-form features (microprice anchor, best-level imbalance) over `book`. — SIGNALS.md §1–2
 - [ ] `signal`: multi-level OFI, signed CVD/trade-flow, VPIN toxicity, funding/carry context. — SIGNALS.md §3–8
 - [ ] `sim`: in-memory `venue` (`MarketDataSource` replaying a journal) + virtual `Clock`. — RESEARCH.md §2
 - [ ] `sim`: fill model (maker fill when book trades through a resting level), fees (maker/taker), funding accrual on oracle px, latency. — RESEARCH.md §2

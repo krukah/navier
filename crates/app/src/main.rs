@@ -13,15 +13,23 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use anyhow::{Result, anyhow, bail};
-use base::{AssetId, Clock, Price, Universe, WallClock};
-use engine::{Engine, ingress};
+use base::{
+    AssetId, Clock, Exec, MonoInstant, Notional, Price, Qty, StrategyId, Universe, WallClock,
+};
+use engine::{Engine, Pipeline, ingress};
 use lz4_flex::frame::FrameDecoder;
+use oms::Oms;
 use record::{
     AssetCtxRecord, BboRecord, JournalReader, L2SnapshotRecord, Recorder, SegmentHeader,
     TradeRecord, kind,
 };
-use sim::{FeatureRow, JournalSource, Replay, SnapshotFold};
-use venue::MarketEvent;
+use risk::Limits;
+use sim::{
+    FeatureRow, FeeModel, Fees, FillKind, JournalSource, Latency, Ledger, Replay, SimVenue,
+    SnapshotFold,
+};
+use strategy::{Budget, MicropriceMaker, MmParams};
+use venue::{MarketDataSource, MarketEvent};
 
 mod calibration;
 mod mono_clock;
@@ -64,13 +72,17 @@ async fn main() -> Result<()> {
             Some(path) => show_config(path).await,
             None => usage(),
         },
+        Some("backtest") => match args.next() {
+            Some(path) => backtest(path, args.collect()).await,
+            None => usage(),
+        },
         _ => usage(),
     }
 }
 
 fn usage() -> Result<()> {
     eprintln!(
-        "navier {} — usage:\n  navier tape [secs]            live tape via read→ring→engine\n  navier record <file> [secs]  record the live feed to a journal\n  navier replay <file>         read a journal back and verify every frame\n  navier signals <file> <csv>  replay a journal → signal-output CSV (calibration input)\n  navier archive-signals <dir> <csv>  replay the l2Book archive → signal-output CSV\n  navier config <toml>         load a calibration TOML → resolved SubstrateConfig (against live meta)",
+        "navier {} — usage:\n  navier tape [secs]            live tape via read→ring→engine\n  navier record <file> [secs]  record the live feed to a journal\n  navier replay <file>         read a journal back and verify every frame\n  navier signals <file> <csv>  replay a journal → signal-output CSV (calibration input)\n  navier archive-signals <dir> <csv>  replay the l2Book archive → signal-output CSV\n  navier config <toml>         load a calibration TOML → resolved SubstrateConfig (against live meta)\n  navier backtest <journal> [--fills maker|immediate] [--out csv]  replay a journal through the full pipeline → P&L",
         env!("CARGO_PKG_VERSION")
     );
     Ok(())
@@ -145,6 +157,143 @@ async fn show_config(path: String) -> Result<()> {
     Ok(())
 }
 
+/// The monotonic ordering key carried by every market event.
+fn event_mono(event: &MarketEvent) -> MonoInstant {
+    match event {
+        MarketEvent::L2Snapshot { t_mono, .. }
+        | MarketEvent::Bbo { t_mono, .. }
+        | MarketEvent::Trade { t_mono, .. }
+        | MarketEvent::FundingCtx { t_mono, .. }
+        | MarketEvent::OwnOrderUpdate { t_mono, .. }
+        | MarketEvent::OwnFill { t_mono, .. } => *t_mono,
+    }
+}
+
+/// Drive the closed backtest loop over `source`, folding fills/funding/marks into `ledger`, and
+/// return the event count. The per-event sequence keeps causality: previous-step fills feed the
+/// pipeline first, then this event's reaction is placed (live strictly after `now`), then this
+/// event is matched — so an order can never fill the trade it reacted to.
+fn run_backtest<S>(
+    pipeline: &mut Pipeline<MicropriceMaker>,
+    venue: &mut SimVenue<Latency>,
+    ledger: &mut Ledger,
+    fees: &Fees,
+    source: &mut S,
+) -> u64
+where
+    S: MarketDataSource,
+{
+    let mut pending: Vec<MarketEvent> = Vec::new();
+    let mut events = 0u64;
+    while let Some(event) = source.poll() {
+        let t = event_mono(&event);
+        if !pending.is_empty() {
+            let plans = pipeline.on_events(&pending, t);
+            venue.apply_plan(&plans, t);
+            pending.clear();
+        }
+        let plans = pipeline.on_events(std::slice::from_ref(&event), t);
+        venue.apply_plan(&plans, t);
+        let fills = venue.on_event(&event, t);
+        for f in &fills {
+            if let MarketEvent::OwnFill {
+                asset,
+                side,
+                price,
+                qty,
+                ..
+            } = f
+            {
+                let fee = fees.maker_fee(Exec::new(*price, *qty));
+                ledger.on_fill(*asset, *side, *price, *qty, fee);
+            }
+        }
+        if let MarketEvent::FundingCtx {
+            asset,
+            oracle,
+            mark,
+            funding,
+            t_mono,
+        } = &event
+        {
+            ledger.accrue_funding(*asset, *oracle, *funding, *t_mono);
+            ledger.mark(*asset, *mark);
+        }
+        ledger.sample_equity(t);
+        pending = fills;
+        events += 1;
+    }
+    events
+}
+
+/// Replay a recorded journal through the **full** engine `Pipeline` against the `sim` venue and
+/// report P&L (RESEARCH §2–3). The Pipeline is the same one live runs, so a strategy proven here
+/// behaves identically live (parity). v1 uses the reference `MicropriceMaker` (a placeholder) to
+/// prove the loop; the calibrated MM replaces it. Needs a recorded **WS journal** — the l2Book
+/// archive has no trade tape, so it cannot drive fills.
+///
+/// The per-event sequence keeps causality: fills from the previous step feed the pipeline first,
+/// then this event's reaction is placed (live at `now + action_latency`, strictly after `now`),
+/// then this event is matched — so an order can never fill the trade it reacted to.
+async fn backtest(path: String, flags: Vec<String>) -> Result<()> {
+    let mut fill = FillKind::Maker;
+    let mut out: Option<String> = None;
+    let mut rest = flags.into_iter();
+    while let Some(flag) = rest.next() {
+        match flag.as_str() {
+            "--fills" => {
+                fill = match rest.next().as_deref() {
+                    Some("immediate") => FillKind::Immediate,
+                    Some("maker") | None => FillKind::Maker,
+                    Some(other) => bail!("unknown --fills {other:?} (maker|immediate)"),
+                }
+            }
+            "--out" => out = rest.next(),
+            other => bail!("unknown backtest flag {other:?}"),
+        }
+    }
+
+    let universe = configured_universe().await?;
+    let config = Calibration::load("config/calibration.toml")?.to_substrate_config(&universe);
+    let assets: Vec<AssetId> = universe.instruments().iter().map(|i| i.asset()).collect();
+
+    // Placeholder ladder + risk/budget/oms — proves the loop, not a calibrated strategy.
+    let px = |v: f64| Price::from_mantissa((v * 1e8) as i64);
+    let qty = |v: f64| Qty::from_mantissa((v * 1e8) as i64);
+    let usd = |v: f64| Notional::of(px(v), qty(1.0));
+    let params = MmParams::new(px(0.5), px(0.5), 3, qty(0.01));
+    let maker = MicropriceMaker::new(StrategyId::new(1), assets, params);
+    let budget = Budget::new(8, usd(1_000_000.0));
+    let limits = Limits::new(500, qty(100.0), usd(1_000_000.0), qty(100.0));
+    let oms = Oms::new(px(0.01), qty(0.001));
+    let mut pipeline = Pipeline::with_config(vec![maker], budget, limits, oms, config);
+
+    // Placeholder fees (maker SIGN is TODO-VERIFY vs HL) + a 5ms-each-way action/feed latency.
+    let maker_rate = 0.0001;
+    let fees = Fees::new(maker_rate, 0.000_35);
+    let mut venue = SimVenue::new(fill, Latency::new(5_000_000, 5_000_000));
+    let mut ledger = Ledger::new();
+
+    let mut source = JournalSource::open(BufReader::new(std::fs::File::open(&path)?))?;
+    let events = run_backtest(&mut pipeline, &mut venue, &mut ledger, &fees, &mut source);
+
+    println!(
+        "backtest {path} — {events} events, fills {fill:?}, universe {:?}",
+        universe.coins()
+    );
+    println!("{}", ledger.report(venue.placed(), maker_rate));
+    if let Some(out) = out {
+        let mut w = BufWriter::new(std::fs::File::create(&out)?);
+        writeln!(w, "t_mono,equity")?;
+        for (t, e) in ledger.equity_curve() {
+            writeln!(w, "{},{e}", t.0)?;
+        }
+        w.flush()?;
+        println!("equity curve → {out}");
+    }
+    Ok(())
+}
+
 /// Read a journal back, decoding every frame to confirm it round-trips, and print a
 /// per-kind tally. The read half of the record→read loop (and the seed of sim replay).
 fn replay(path: String) -> Result<()> {
@@ -197,8 +346,8 @@ fn pxcell(p: Option<Price>) -> String {
     p.map(|v| v.as_f64().to_string()).unwrap_or_default()
 }
 
-/// The signal-output CSV header (SIGNALS §9.3). Shared by every producer so `calibrate.py`
-/// reads one schema regardless of source.
+/// The signal-output CSV header (SIGNALS §9.3). Shared by every producer so `navier-research
+/// calibrate` reads one schema regardless of source.
 fn signal_header<W: Write>(w: &mut W) -> std::io::Result<()> {
     writeln!(
         w,
@@ -234,8 +383,8 @@ fn signal_row<W: Write>(w: &mut W, r: &FeatureRow) -> std::io::Result<()> {
 /// Replay a recorded journal through the shared signal `Substrate` and write the per-event
 /// feature trajectory to `out` as CSV — the **recorded Rust signal output** (SIGNALS §9.3).
 /// Computing the stateful accumulators once, in Rust, and having research read this is the
-/// parity contract: Python never reimplements OFI/CVD/VPIN/σ. `research/calibrate.py` regresses
-/// Δmid on OFI over this file for the price-impact slope `β`/R² (§4.4).
+/// parity contract: research never reimplements OFI/CVD/VPIN/σ. `navier-research calibrate`
+/// regresses Δmid on OFI over this file for the price-impact slope `β`/R² (§4.4).
 fn signals(path: String, out: String) -> Result<()> {
     let mut source = JournalSource::open(BufReader::new(std::fs::File::open(&path)?))?;
     let rows = Replay::new().run(&mut source);
@@ -398,5 +547,82 @@ async fn tape(secs: Option<u64>) -> Result<()> {
             return Ok(());
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use base::{Level, Side, WallMs};
+    use record::{JournalWriter, Stamps};
+    use signal::SubstrateConfig;
+
+    fn p(v: f64) -> Price {
+        Price::from_mantissa((v * 1e8) as i64)
+    }
+
+    fn q(v: f64) -> Qty {
+        Qty::from_mantissa((v * 1e8) as i64)
+    }
+
+    fn lvl(price: f64, size: f64) -> Level {
+        Level::new(p(price), q(size))
+    }
+
+    fn stamps(mono: u64) -> Stamps {
+        Stamps::new(MonoInstant(mono), WallMs(mono), None)
+    }
+
+    const BTC: AssetId = AssetId::new(0);
+
+    /// A synthetic session: snapshot (microprice 100.3) → asset-ctx (unlocks quoting, mark 100.25)
+    /// → a sell crossing the maker's quoted bid (100.2, inside the spread ⇒ no queue ahead).
+    fn journal() -> Vec<u8> {
+        let mut buf = Vec::new();
+        let mut w =
+            JournalWriter::create(&mut buf, SegmentHeader::new(MonoInstant(0), WallMs(0))).unwrap();
+        let snap =
+            L2SnapshotRecord::new(stamps(1), BTC, vec![lvl(100.0, 3.0)], vec![lvl(100.5, 2.0)]);
+        w.append(kind::L2_SNAPSHOT, 1, &snap.encode()).unwrap();
+        let ctx = AssetCtxRecord::new(stamps(2), BTC, p(100.25), p(100.25), 0);
+        w.append(kind::ASSET_CTX, 1, &ctx.encode()).unwrap();
+        let trade = TradeRecord::new(stamps(3), BTC, Side::Ask, Exec::new(p(100.2), q(1.0)));
+        w.append(kind::TRADE, 1, &trade.encode()).unwrap();
+        w.flush().unwrap();
+        buf
+    }
+
+    #[test]
+    fn the_full_loop_quotes_then_fills_against_a_crossing_trade() {
+        let buf = journal();
+        let mut source = JournalSource::open(buf.as_slice()).unwrap();
+        let usd = Notional::of(p(1_000_000.0), q(1.0));
+        let maker = MicropriceMaker::new(
+            StrategyId::new(1),
+            vec![BTC],
+            MmParams::new(p(0.1), p(0.1), 1, q(1.0)),
+        );
+        let mut pipeline = Pipeline::with_config(
+            vec![maker],
+            Budget::new(8, usd),
+            Limits::new(500, q(100.0), usd, q(100.0)),
+            Oms::new(p(0.01), q(0.001)),
+            SubstrateConfig::default(),
+        );
+        // Zero latency: an order placed at t=2 is live for the t=3 trade (strict > gate still holds).
+        let mut venue = SimVenue::new(FillKind::Maker, Latency::zero());
+        let mut ledger = Ledger::new();
+        let fees = Fees::new(0.0001, 0.000_35);
+
+        let events = run_backtest(&mut pipeline, &mut venue, &mut ledger, &fees, &mut source);
+
+        assert_eq!(events, 3);
+        let report = ledger.report(venue.placed(), 0.0001);
+        assert!(report.placed > 0, "the maker should have quoted");
+        assert_eq!(
+            report.fills, 1,
+            "the sell crosses our resting bid exactly once"
+        );
+        assert_eq!(report.per_asset[0].position, 1.0, "a filled bid ⇒ long 1");
     }
 }

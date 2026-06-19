@@ -16,5 +16,8 @@ risk = { workspace = true }
 oms = { workspace = true }
 record = { workspace = true }
 
+[dev-dependencies]
+serde_json = { workspace = true }
+
 [lints]
 workspace = true

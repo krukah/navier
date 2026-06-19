@@ -1168,6 +1168,7 @@ dependencies = [
  "oms",
  "record",
  "risk",
+ "serde_json",
  "signal",
  "strategy",
  "venue",

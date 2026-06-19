@@ -16,5 +16,15 @@ Parity is byte-level: the decoded frame counts match `navier replay`, and `micro
 reproduces the closed-form anchor `navier-book` exposes (SIGNALS §2.2). Format spec:
 [`docs/RESEARCH.md`](../docs/RESEARCH.md) §1.
 
-TODO: tier-2 Parquet *lake* + Polars analysis; an automated parity test on a committed
-reference session (Gate 1 #3).
+[`test_parity.py`](./test_parity.py) — the Gate 1 #3 parity check. Decodes the committed
+[`fixtures/reference.journal`](./fixtures/) and asserts its counts + microprice equal
+`fixtures/reference.expected.json` — the same object the Rust gate
+(`crates/sim/tests/reference_journal.rs`) checks. Both read one set of bytes, so the Rust
+live path and this reader provably agree. CI runs it; regenerate the fixture from Rust with
+`REGEN_FIXTURE=1 cargo test -p sim --test reference_journal`.
+
+```sh
+python3 research/test_parity.py
+```
+
+TODO: tier-2 Parquet *lake* + Polars analysis.

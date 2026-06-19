@@ -37,3 +37,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: EmbarkStudios/cargo-deny-action@v2
+
+  parity:
+    name: cross-language journal parity (Python ↔ Rust)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      # The stdlib reader decodes the committed fixture and asserts the same values the
+      # Rust gate checks (RESEARCH §4.3). Pure stdlib — no install step.
+      - name: Journal parity
+        run: python3 research/test_parity.py

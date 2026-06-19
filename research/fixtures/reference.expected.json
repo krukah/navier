@@ -1,0 +1,22 @@
+{
+  "asset_ctx": {
+    "funding_per_hr": 0.0000125,
+    "mark": 100.3,
+    "oracle": 100.25
+  },
+  "counts": {
+    "asset_ctx": 1,
+    "bbo": 1,
+    "l2_snapshot": 1,
+    "trade": 1
+  },
+  "first_snapshot": {
+    "best_ask_px": 100.5,
+    "best_ask_qty": 2.0,
+    "best_bid_px": 100.0,
+    "best_bid_qty": 3.0,
+    "imbalance": 0.6,
+    "microprice": 100.3
+  },
+  "frames": 4
+}

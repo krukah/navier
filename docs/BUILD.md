@@ -36,7 +36,7 @@ strategy implementation can start on a sim-backed platform.
 
 ### Phase 3 — engine infra (sim-only; no signing/live)
 - [x] `strategy`: `Strategy` trait, `QuoteIntent`, `IntentBuf`. — FRAMEWORK.md §1–3
-- [ ] `strategy`: `Allocator` — compose intents into one target book/instrument (net opposing, merge same-side, size under budget). — ALLOCATOR.md
+- [x] `strategy`: `Allocator` — compose intents into one target book/instrument (net opposing, merge same-side, size under budget). — ALLOCATOR.md
 - [ ] `risk`: pre-trade gates on the composed target (position/notional/leverage caps; clamp/scale/veto). — RISK.md
 - [ ] `oms`: diff the risk-approved target book into a minimal `OrderPlan` (place/cancel/batchModify) keyed by `Cloid`. — OMS.md
 - [ ] `engine`: wire the full spin loop `book → signal → strategy → allocator → risk → oms → plan`, exercised through `sim`. — RUNTIME.md, ARCHITECTURE.md

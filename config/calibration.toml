@@ -1,0 +1,35 @@
+# Signal calibration — v1 (dev/paper).
+#
+# Fit by `research/calibrate.py` from a 45s mainnet session captured 2026-06-19
+# (BTC/ETH/SOL, ~1.9k events). These are dev/paper priors, NOT production-tuned — refit on a
+# longer, multi-session sample (and walk-forward validate) before any real sizing. This file
+# is the calibration artifact; the substrate config loader that consumes it lands with the
+# backtest/live runner (the live `Pipeline` binary does not exist yet).
+
+# VPIN volume-bucket size, per instrument, in notional USDC (ELO convention: avg daily
+# volume / 50). Per-asset because turnover spans ~50× across the universe — the flat $50k dev
+# default was badly wrong for the majors (BTC trades ~$2.7B/day → a $50k bucket gives ~54k
+# buckets/day, not 50). `n = 50` buckets and `σ_ΔP` window `= n` stay global (SIGNALS §10).
+[vpin_bucket_usd]
+BTC = 53_799_873   # ~$2.69B/day
+ETH = 5_172_233    # ~$259M/day
+SOL = 984_494      # ~$49M/day
+
+# Global signal priors (unchanged from SIGNALS §10 — not yet data-refit).
+[multi_level]
+levels = 5         # L for I^(L) / OFI^(L)
+rho = 0.5          # exponential depth-weight decay
+
+[sigma_halflife_secs]
+quote = 10
+risk = 60
+carry = 1800
+
+[windows]
+vpin_buckets = 50          # n
+ofi_window_secs = 10
+
+# Observed (this session), for sanity — not config:
+#   realized vol/sample ≈ 1–3e-5 (return space); mean spread BTC ~1.1, ETH ~0.10, SOL ~0.0016.
+# Deferred (need recorded Rust signal outputs, SIGNALS §9.3): OFI impact slope β/R² (§4.4),
+# microprice g(I,S) (§2.3).

@@ -153,7 +153,7 @@ Conventions:
 
 ---
 
-## 1.5 Historical archive ingestion (third data tier) — SPEC, pending review
+## 1.5 Historical archive ingestion (third data tier) — SPEC, inspection done, pending build go-ahead
 
 Self-recording the live WS (§1) gives fidelity and is the **only** valid input to the parity gate (§4.2) — it tests our own capture→replay path against itself. It does **not** give *scale*: a calibration like the OFI impact slope `β` (SIGNALS §4.4) wants thousands of intervals, and dribbling out live captures is the slow way there. Public historical archives are the scale play. This tier ingests them for **calibration only**; parity stays self-recorded.
 
@@ -169,13 +169,13 @@ Self-recording the live WS (§1) gives fidelity and is the **only** valid input 
 
 The signal that motivated this (`β`) is the one most resolution-sensitive — the cheap archives may be too coarse for it. Hence inspect-first.
 
-**Sources — verified schemas** (byte-level cadence inspection still pending AWS creds; see blockers):
+**Sources — verified schemas + cadence** (confirmed by pulling `…/20260601/12/l2Book/BTC.lz4`, requester-pays, personal AWS profile):
 
-- **HL official archive** — `s3://hyperliquid-archive/market_data/{YYYYMMDD}/{hour}/l2Book/{coin}.lz4`. Requester-pays; LZ4-compressed newline-delimited JSON; **L2 book snapshots only** (no trades). Per-line schema (confirmed from a community parser):
+- **HL official archive** — `s3://hyperliquid-archive/market_data/{YYYYMMDD}/{hour}/l2Book/{coin}.lz4`. Requester-pays; LZ4-compressed newline-delimited JSON; **L2 book snapshots only** (no trades). Per-line schema (confirmed against a real file):
   ```
-  { "time": <wall string>, "raw": { "data": { "time": <ms int>, "levels": [ [bids…], [asks…] ] } } }
+  { "time": <wall string>, "ver_num": <int>, "raw": { "data": { "coin": <str>, "time": <ms int>, "levels": [ [bids…], [asks…] ] } } }
   ```
-  each level `{ "px": <decimal str>, "sz": <decimal str>, "n": <order count> }`; `levels[0]`=bids, `levels[1]`=asks. **In-file cadence is the make-or-break unknown** — it captures the `l2Book` channel, which HL pushes ~sub-second on change, so it *may* support OFI; confirm by decompressing one file (TODO-VERIFY). Updated ~monthly, gaps possible. Trades live separately in `s3://hl-mainnet-node-data/node_fills_by_block` (node data).
+  each level `{ "px": <decimal str>, "sz": <decimal str>, "n": <order count> }`; `levels[0]`=bids (≤20, high→low), `levels[1]`=asks (≤20, low→high); `coin` is in-record (no filename-as-symbol hack needed). **Cadence: ~0.5s, RESOLVED** — one BTC hour held 6 664 snapshots, inter-snapshot Δt median 539 ms (387–704 ms band). That is the **same `l2Book` channel and resolution our live recorder folds OFI from**, so it is **OFI-capable** and a β fit on archive data is directly comparable to live, not a degraded proxy. Coverage 2023-04-15 → present, updated ~monthly (latest lags ~2–3 weeks), gaps possible. Size ≈ 1.8 MB/coin/hour compressed → ~1.3 GB/coin/month → **~$0.12/coin/month** egress. Trades live separately in `s3://hl-mainnet-node-data/node_fills_by_block` (node data) — not needed for OFI/microprice (book-only); needed for CVD/VPIN.
 - **Reservoir (Hydromancer)** — `s3://hydromancer-reservoir/by_dex/{dex}/…`, requester-pays, **Parquet**:
   - orderbook `…/orderbook/1m/{asset_class}/date=YYYY-MM-DD/{coin}.parquet` — cols `block_time_ms:i64`, `block_number:u64`, `bids`/`asks: list<struct<px:str, sz:str, n:u32>>` (≤20 levels). **1-minute cadence** → good for VPIN/σ context, **too coarse for OFI**.
   - fills `…/fills/perp/all/date=YYYY-MM-DD/` — cols `coin`, `price`, `size`, `side` (buy/sell), `direction`, `timestamp(ms)`, `is_liquidation`, `twap_id`, `builder`. Updated daily. **This is the CVD/VPIN source.**
@@ -189,11 +189,15 @@ The signal that motivated this (`β`) is the one most resolution-sensitive — t
 
 **Open placement decision (for review):** LZ4-NDJSON (HL official) is cheap to read in Rust (`lz4_flex` + `serde_json` in a research-only bin — *not* the hot path); Parquet (Reservoir) stays Python-side per the §1.3 "read side is Python" rule. Two viable shapes: (a) a Rust archive source for the HL official `.lz4` + a small Python parquet→NDJSON pre-step for Reservoir, both feeding the Rust `Replay`; or (b) a Python `archive_to_journal` that emits our tier-1 journal — rejected, it forks the journal encoder (parity hazard). Leaning (a). Confirm before building.
 
-**Blockers / TODO-VERIFY (why this is spec-only):**
+**Resolved by inspection:**
 
-- **AWS creds + cost.** Every candidate source is **requester-pays** — needs the operator's *personal* AWS creds (the only local profile is an expired `cftc-demo` work SSO; not to be used for personal data egress). Cost is small (~$0.09/GB; days of one coin ≈ cents-to-dollars).
-- **HL official in-file cadence** — decompress one `.lz4`, measure inter-snapshot Δt. Sub-second ⇒ OFI-capable and it becomes the primary; coarse ⇒ OFI stays self-recorded, archive serves only VPIN/σ/CVD/funding.
-- **Field encodings** — string px/sz → newtype rounding; `block_time_ms` vs event `time`; bid/ask ordering; coin→`AssetId` mapping (Reservoir encodes coin in the filename, no column).
+- **AWS creds + cost** — any AWS profile reaches the requester-pays bucket; egress is ~$0.12/coin/month (negligible).
+- **HL official cadence** — ~0.5s sub-second, OFI-capable (above). The official archive is therefore the **primary** source for OFI `β` / microprice / σ over 3 years of history; Reservoir fills supply CVD/VPIN; `fundingHistory` REST supplies carry.
+
+**Remaining for the build pass (TODO-VERIFY):**
+
+- **Field encodings** — string px/sz → `Price`/`Qty` newtype rounding at the seam; HL `raw.data.time` (event ms) is the `t_mono`/`t_wall` source for the archive (no engine mono clock exists historically — acceptable for calibration, not for parity); Reservoir `block_time_ms` and coin-in-filename mapping → `AssetId`.
+- **Build go-ahead + placement** — leaning (a): a Rust `.lz4`-NDJSON archive source feeding `sim::Replay`, Reservoir parquet via a Python pre-step. Confirm before building.
 
 ---
 

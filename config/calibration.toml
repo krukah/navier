@@ -1,19 +1,19 @@
-# Signal calibration — v1 (dev/paper).
+# Signal calibration — v2 (dev/paper).
 #
-# Fit by `research/calibrate.py` from a 45s mainnet session captured 2026-06-19
-# (BTC/ETH/SOL, ~1.9k events). These are dev/paper priors, NOT production-tuned — refit on a
-# longer, multi-session sample (and walk-forward validate) before any real sizing. This file
-# is the calibration artifact; the substrate config loader that consumes it lands with the
-# backtest/live runner (the live `Pipeline` binary does not exist yet).
+# Fit by `research/calibrate.py` from a 600s mainnet session captured 2026-06-19
+# (BTC/ETH/SOL, ~23.9k events, read-only public feed). Supersedes the 45s v1 sample, which
+# underestimated the alt buckets by ~3-4× — a short window catches an unrepresentative slice of
+# turnover. Still dev/paper, not production-tuned: refit across sessions/times-of-day and
+# walk-forward validate before real sizing. This file is the calibration artifact; the loader
+# that feeds it into SubstrateConfig (via `with_vpin_bucket`) lands with the backtest/live runner.
 
 # VPIN volume-bucket size, per instrument, in notional USDC (ELO convention: avg daily
-# volume / 50). Per-asset because turnover spans ~50× across the universe — the flat $50k dev
-# default was badly wrong for the majors (BTC trades ~$2.7B/day → a $50k bucket gives ~54k
-# buckets/day, not 50). `n = 50` buckets and `σ_ΔP` window `= n` stay global (SIGNALS §10).
+# volume / 50). Per-asset because turnover spans ~24× across the universe (`SubstrateConfig`
+# resolves these via `with_vpin_bucket`; `n = 50` and the `σ_ΔP` window stay global).
 [vpin_bucket_usd]
-BTC = 53_799_873   # ~$2.69B/day
-ETH = 5_172_233    # ~$259M/day
-SOL = 984_494      # ~$49M/day
+BTC = 88_227_467   # ~$4.41B/day  (v1 45s: 53.8M)
+ETH = 15_409_085   # ~$770M/day   (v1 45s: 5.2M)
+SOL = 3_753_950    # ~$188M/day   (v1 45s: 984k)
 
 # Global signal priors (unchanged from SIGNALS §10 — not yet data-refit).
 [multi_level]
@@ -29,7 +29,7 @@ carry = 1800
 vpin_buckets = 50          # n
 ofi_window_secs = 10
 
-# Observed (this session), for sanity — not config:
-#   realized vol/sample ≈ 1–3e-5 (return space); mean spread BTC ~1.1, ETH ~0.10, SOL ~0.0016.
+# Observed (this 600s session), for sanity — not config:
+#   realized vol/sample ≈ 1.6–2.8e-5 (return space); mean spread BTC ~1.11, ETH ~0.10, SOL ~0.002.
 # Deferred (need recorded Rust signal outputs, SIGNALS §9.3): OFI impact slope β/R² (§4.4),
 # microprice g(I,S) (§2.3).

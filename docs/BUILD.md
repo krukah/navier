@@ -38,7 +38,7 @@ strategy implementation can start on a sim-backed platform.
 - [x] `strategy`: `Strategy` trait, `QuoteIntent`, `IntentBuf`. — FRAMEWORK.md §1–3
 - [x] `strategy`: `Allocator` — compose intents into one target book/instrument (net opposing, merge same-side, size under budget). — ALLOCATOR.md
 - [x] `risk`: pre-trade gates on the composed target (per-level sanity + per-instrument inventory cap; clamp/scale/veto). Aggregate gross/net/leverage scaling (§3.2–3.3, needs equity/marks) + posture/kill state machine (§5–6) are follow-ups. — RISK.md
-- [ ] `oms`: diff the risk-approved target book into a minimal `OrderPlan` (place/cancel/batchModify) keyed by `Cloid`. — OMS.md
+- [x] `oms`: diff the risk-approved target book into a minimal `OrderPlan` (place/cancel/batchModify) keyed by `Cloid`. (OrderState machine, rate-budget shedding, reconciliation §2/§5/§6 are follow-ups.) — OMS.md
 - [ ] `engine`: wire the full spin loop `book → signal → strategy → allocator → risk → oms → plan`, exercised through `sim`. — RUNTIME.md, ARCHITECTURE.md
 - [ ] Throwaway reference MM (microprice-centered quoter) to prove the loop emits `OrderPlan`s in sim end-to-end. Not calibrated — a placeholder for real strategy work. — MARKET_MAKING.md
 

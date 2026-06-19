@@ -6,5 +6,16 @@
 //! from `orderUpdates`/`userFills` and on reconnect. Diffing runs in the hot loop;
 //! reconciliation runs on the control plane and loops corrections back through ingress.
 //!
-//! Phase-0 skeleton (ROADMAP Phase 3 lands the implementation). Depends on
-//! `base` and `venue`. See `docs/OMS.md`.
+//! Phase-3: the diff core. [`Oms::diff`] turns a risk-approved `base::TargetBook` into the
+//! minimal [`OrderPlan`](venue::OrderPlan) — cancel vanished levels, place new rungs,
+//! `batchModify` levels drifted outside the no-churn tolerance band, leave in-band levels
+//! untouched (OMS §4). Believed resting orders ([`RestingOrder`]) are keyed by `Cloid` and
+//! updated optimistically; the `OrderState` machine, rate-budget shedding, and reconciliation
+//! (OMS §2, §5, §6) land next. One type per module (CONVENTIONS §10), re-exported here.
+//! Depends on `base` and `venue`. See `docs/OMS.md`.
+
+mod oms;
+mod resting_order;
+
+pub use oms::Oms;
+pub use resting_order::RestingOrder;

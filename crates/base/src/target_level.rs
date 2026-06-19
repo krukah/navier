@@ -1,5 +1,6 @@
 //! One maker level of a composed target book.
 
+use crate::exec::Exec;
 use crate::notional::Notional;
 use crate::price::Price;
 use crate::qty::Qty;
@@ -35,6 +36,11 @@ impl TargetLevel {
     /// The level size.
     pub fn qty(self) -> Qty {
         self.qty
+    }
+
+    /// The level's price and size as an [`Exec`].
+    pub fn exec(self) -> Exec {
+        Exec::new(self.price, self.qty)
     }
 
     /// Whether the level may only reduce the position.

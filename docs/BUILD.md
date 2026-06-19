@@ -56,7 +56,7 @@ Draw clean, idiomatic trait seams where a concrete type is really a *policy/deci
 - [x] `risk`: a composable `RiskCheck` trait — decompose `RiskGate::admit` into `PriceBand` / `FatFinger` / `ReduceOnly` / `InventoryCap` / `MinNotional` impls the gate folds over, so new checks (drawdown, leverage) compose without touching the gate. — RISK.md §2–3
 - [x] `sim`: `FillModel` trait (the RESEARCH §3 sketch) — `MakerFill`'s FIFO-back queue becomes one impl; `ImmediateFill` (optimistic upper bound) is a drop-in; L4-aware models likewise. — RESEARCH.md §3
 - [x] `sim`: `FeeModel` + `LatencyModel` traits — `Fees` (flat) and `Latency` (constant) are the default impls; tiered fees / sampled-distribution latency (§3.1) drop in behind the interfaces. — RESEARCH.md §3.1
-- [ ] `strategy`: make `Allocator` a trait (the ALLOCATOR sketch) with the current fold as default, and extract the deferred priority/weighting policy into a `ConflictPolicy` seam (§4.2 open decision lives behind the interface). — ALLOCATOR.md §4.2
+- [x] `strategy`: `Allocator` is now a trait (the ALLOCATOR sketch); `Portfolio` is the default fold impl, and the §4.2 priority/weighting policy lives behind a `ConflictPolicy` seam (default `SumMerge`). — ALLOCATOR.md §4.2
 - [ ] `signal`: a `Reseed` (and, if it stays clean, windowed-`Accumulator`) trait shared by `Cvd`/`Ofi` — only if it reduces to essence without contorting the heterogeneous update signatures (SIGNALS §9.4); skip + document if forced. — SIGNALS.md §9.4
 - [ ] Sweep for any remaining seam: a `Cdf` (BVC) and σ-estimator trait land with their Phase-4 signals; confirm `Clock`/`venue`/`Strategy`/`MarketDataSource`/`ExecutionSink` already cover their seams (they do) and note types deliberately left concrete.
 

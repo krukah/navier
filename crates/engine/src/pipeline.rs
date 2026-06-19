@@ -6,7 +6,7 @@ use base::*;
 use oms::Oms;
 use risk::{Limits, RiskGate};
 use signal::{FeatureSnapshot, Features, Substrate, SubstrateConfig};
-use strategy::{Allocator, Budget, IntentBuf, Inventory, InventoryView, Strategy};
+use strategy::{Allocator, Budget, IntentBuf, Inventory, InventoryView, Portfolio, Strategy};
 use venue::{MarketEvent, OrderPlan};
 
 /// The full decision pipeline (RUNTIME §3): folds a batch of [`MarketEvent`]s through the
@@ -23,6 +23,7 @@ pub struct Pipeline<S> {
     substrate: Substrate,
     inventories: BTreeMap<AssetId, Inventory>,
     strategies: Vec<S>,
+    allocator: Portfolio,
     risk: RiskGate,
     oms: Oms,
     budget: Budget,
@@ -41,6 +42,7 @@ where
             substrate: Substrate::new(SubstrateConfig::default()),
             inventories: BTreeMap::new(),
             strategies,
+            allocator: Portfolio::default(),
             risk: RiskGate::default(),
             oms,
             budget,
@@ -74,7 +76,7 @@ where
         for strategy in self.strategies.iter_mut() {
             strategy.on_features(&snapshot, &view, &mut self.intents);
         }
-        let targets = Allocator.compose(&self.intents, &self.budget);
+        let targets = self.allocator.compose(&self.intents, &self.budget);
         self.plans(targets, &features)
     }
 

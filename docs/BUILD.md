@@ -40,7 +40,7 @@ strategy implementation can start on a sim-backed platform.
 - [x] `risk`: pre-trade gates on the composed target (per-level sanity + per-instrument inventory cap; clamp/scale/veto). Aggregate gross/net/leverage scaling (§3.2–3.3, needs equity/marks) + posture/kill state machine (§5–6) are follow-ups. — RISK.md
 - [x] `oms`: diff the risk-approved target book into a minimal `OrderPlan` (place/cancel/batchModify) keyed by `Cloid`. (OrderState machine, rate-budget shedding, reconciliation §2/§5/§6 are follow-ups.) — OMS.md
 - [x] `engine`: wire the full spin loop `book → signal → strategy → allocator → risk → oms → plan`, exercised through `sim`. — RUNTIME.md, ARCHITECTURE.md
-- [ ] Throwaway reference MM (microprice-centered quoter) to prove the loop emits `OrderPlan`s in sim end-to-end. Not calibrated — a placeholder for real strategy work. — MARKET_MAKING.md
+- [x] Throwaway reference MM (microprice-centered quoter) to prove the loop emits `OrderPlan`s in sim end-to-end. Not calibrated — a placeholder for real strategy work. — MARKET_MAKING.md
 
 ### Blocked — needs a human decision (the loop skips these; do not guess)
 These are gated on open canon decisions, not on effort. The loop leaves them for a human and proceeds to the next buildable task.

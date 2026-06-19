@@ -1,0 +1,46 @@
+# Build backlog (autonomous loop)
+
+Durable state for a self-paced `/loop`. The loop builds the **infra foundation** — up to,
+but not across, the write-path / live / strategy-research boundary — so research and
+strategy implementation can start on a sim-backed platform.
+
+## Loop protocol (per iteration)
+
+1. Read this file; pick the **first unchecked** task.
+2. Read the cited spec doc first; build to it, in the owning crate (respect the DAG).
+3. Keep every gate green: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps`, and the dep-direction test.
+4. Commit locally (no push/PR), check the task off here in the same commit.
+5. Conventions are binding: CLAUDE.md + `docs/CONVENTIONS.md` (one type per file, no `f64` on the order path, terse docs, code-as-prose).
+
+## Hard stop line — halt and summarize, do not guess
+
+- The HL **write path** (msgpack/EIP-712 signing, nonces, action send) — signature-critical, TODO-VERIFY vs the live SDK, and it sends orders.
+- Any **testnet/live order**.
+- **Strategy calibration / research** (γ/σ/A/κ, betas, fill-model assumptions beyond a documented Phase-default).
+- Any **consequential open decision** in the canon (e.g. fixed-point backing benchmark, allocator conflict policy). Make a documented provisional choice for *minor* opens only; halt for the rest.
+- Read-only live smokes (record/probe a few seconds) are fine; nothing that signs or sends.
+
+## Backlog
+
+### Close Phase 1 — capture correctness
+- [ ] Commit a small reference journal fixture; a test reconstructs its book + microprice and asserts invariants, and `research/navier_journal.py` reproduces the same values (parity gate, Gate 1 #3). — RESEARCH.md §1, SIGNALS.md §2
+- [ ] Forced-disconnect resync test: drop the stream mid-session, assert the book recovers cleanly from the next snapshot (Gate 1 #2). — HYPERLIQUID.md §9
+
+### Phase 2 — sim & parity
+- [ ] `signal`: `FeatureSnapshot` + closed-form features (microprice anchor, best-level imbalance) over `book`. — SIGNALS.md §1–2
+- [ ] `signal`: multi-level OFI, signed CVD/trade-flow, VPIN toxicity, funding/carry context. — SIGNALS.md §3–8
+- [ ] `sim`: in-memory `venue` (`MarketDataSource` replaying a journal) + virtual `Clock`. — RESEARCH.md §2
+- [ ] `sim`: fill model (maker fill when book trades through a resting level), fees (maker/taker), funding accrual on oracle px, latency. — RESEARCH.md §2
+- [ ] Replay-parity harness: replay a recorded session through the same `signal` paths, assert `FeatureSnapshot` equality (exact fixed-point / tolerance for floats); wire as a gate. — RESEARCH.md §4, CONVENTIONS.md §6
+- [ ] Journal → Parquet transcode (offline tool) + `research/` Polars load helpers. — RESEARCH.md §1.3–1.4
+
+### Phase 3 — engine infra (sim-only; no signing/live)
+- [ ] `strategy`: `Strategy` trait, `QuoteIntent`, `IntentBuf`. — FRAMEWORK.md §1–3
+- [ ] `strategy`: `Allocator` — compose intents into one target book/instrument (net opposing, merge same-side, size under budget). — ALLOCATOR.md
+- [ ] `risk`: pre-trade gates on the composed target (position/notional/leverage caps; clamp/scale/veto). — RISK.md
+- [ ] `oms`: diff the risk-approved target book into a minimal `OrderPlan` (place/cancel/batchModify) keyed by `Cloid`. — OMS.md
+- [ ] `engine`: wire the full spin loop `book → signal → strategy → allocator → risk → oms → plan`, exercised through `sim`. — RUNTIME.md, ARCHITECTURE.md
+- [ ] Throwaway reference MM (microprice-centered quoter) to prove the loop emits `OrderPlan`s in sim end-to-end. Not calibrated — a placeholder for real strategy work. — MARKET_MAKING.md
+
+### Stop
+- [ ] **HALT.** Summarize what's built; the platform is ready for research + strategy. Write path, testnet/live, and calibration await human go-ahead.

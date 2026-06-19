@@ -2,10 +2,10 @@
 //! reconstruction.
 //!
 //! Phase-1 scope. The full spin loop is `book → signal → strategy → allocator → risk →
-//! oms → plan` (RUNTIME §1); only the `book` stage exists, so the engine applies L2
-//! snapshots to a book per `AssetId` and counts everything it sees. BBO/trade events flow
-//! through but feed nothing yet — they become signal inputs in Phase 2. The pinned busy-
-//! spin thread, the downstream stages, and the egress ring land later; this is the
+//! oms → plan` (RUNTIME §1); only the `book` stage exists, so the engine reseeds a book
+//! per `AssetId` from L2 snapshots and refreshes its touch from BBO. Trades and funding
+//! flow through (counted) until the signal stage consumes them in Phase 2. The pinned
+//! busy-spin thread, the downstream stages, and the egress ring land later; this is the
 //! consumer those stages will hang off.
 
 use std::collections::BTreeMap;
@@ -40,17 +40,24 @@ impl Engine {
         self.applied
     }
 
-    /// Apply one event. Only L2 snapshots mutate a book today; everything else is counted
-    /// and will be wired to later stages.
+    /// Apply one event: L2 snapshots reseed a book, BBO refreshes its touch between
+    /// snapshots. Trades and funding flow through (counted) and feed later stages.
     pub fn apply(&mut self, event: MarketEvent) {
-        if let MarketEvent::L2Snapshot {
-            asset, bids, asks, ..
-        } = event
-        {
-            self.books
-                .entry(asset)
-                .or_default()
-                .apply_snapshot(&bids, &asks);
+        match event {
+            MarketEvent::L2Snapshot {
+                asset, bids, asks, ..
+            } => {
+                self.books
+                    .entry(asset)
+                    .or_default()
+                    .apply_snapshot(&bids, &asks);
+            }
+            MarketEvent::Bbo {
+                asset, bid, ask, ..
+            } => {
+                self.books.entry(asset).or_default().apply_bbo(bid, ask);
+            }
+            _ => {}
         }
         self.applied += 1;
     }
@@ -139,6 +146,31 @@ mod tests {
                 .price()
                 .as_f64(),
             200.0
+        );
+    }
+
+    #[test]
+    fn bbo_refreshes_the_touch_between_snapshots() {
+        let (mut tx, mut rx) = ingress(8);
+        let mut engine = Engine::new();
+        tx.push(snapshot(0, 100.0, 101.0)).unwrap();
+        tx.push(MarketEvent::Bbo {
+            asset: AssetId::new(0),
+            bid: Some(lvl(100.5, 2.0)),
+            ask: Some(lvl(101.0, 1.0)),
+            t_mono: MonoInstant(1),
+        })
+        .unwrap();
+        engine.drain(&mut rx);
+        assert_eq!(
+            engine
+                .book(AssetId::new(0))
+                .unwrap()
+                .best_bid()
+                .unwrap()
+                .price()
+                .as_f64(),
+            100.5
         );
     }
 

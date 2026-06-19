@@ -60,6 +60,22 @@ impl Ladder {
         }
     }
 
+    /// Refresh the touch from a BBO update: drop levels more aggressive than `touch` (they
+    /// were consumed), then set it. `None` empties the side.
+    pub(crate) fn refresh_touch(&mut self, touch: Option<Level>) {
+        match touch {
+            None => self.levels.clear(),
+            Some(level) => {
+                let side = self.side;
+                self.levels.retain(|l| match side {
+                    Side::Bid => l.price() <= level.price(),
+                    Side::Ask => l.price() >= level.price(),
+                });
+                self.set(level);
+            }
+        }
+    }
+
     fn remove(&mut self, price: Price) {
         if let Some(i) = self.levels.iter().position(|l| l.price() == price) {
             self.levels.remove(i);

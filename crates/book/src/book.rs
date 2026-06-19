@@ -34,6 +34,15 @@ impl Book {
         self.asks.replace(asks);
     }
 
+    /// Refresh top-of-book from a BBO update — the fast touch stream between L2 snapshots.
+    /// Drops levels more aggressive than the new best (they were consumed) and sets the
+    /// best; a `None` side empties it. The next snapshot re-seeds authoritatively, so a
+    /// BBO that disagrees with stale depth is corrected within a tick (HYPERLIQUID §2.2).
+    pub fn apply_bbo(&mut self, bid: Option<Level>, ask: Option<Level>) {
+        self.bids.refresh_touch(bid);
+        self.asks.refresh_touch(ask);
+    }
+
     /// Apply one incremental level update to the given side (zero size removes it).
     pub fn set(&mut self, side: Side, level: Level) {
         match side {
@@ -170,6 +179,27 @@ mod tests {
         let book = seeded();
         assert_eq!(book.mid(), Some(100.5));
         assert_eq!(book.spread(), Some(1.0));
+    }
+
+    #[test]
+    fn bbo_tightens_the_touch_and_keeps_depth() {
+        let mut book = seeded();
+        // A new best bid inside the spread, new best ask one level in.
+        book.apply_bbo(Some(lvl(100.5, 2.0)), Some(lvl(101.0, 9.0)));
+        assert_eq!(book.best_bid(), Some(lvl(100.5, 2.0)));
+        assert_eq!(book.best_ask().unwrap().qty().as_f64(), 9.0); // 101 qty refreshed
+        // Depth behind the touch survives.
+        assert!(book.bids().iter().any(|l| l.price() == px(99.0)));
+    }
+
+    #[test]
+    fn bbo_drops_levels_consumed_above_the_new_best() {
+        let mut book = seeded();
+        // Best bid fell to 99: the 100 level was consumed.
+        book.apply_bbo(Some(lvl(99.0, 3.0)), None);
+        assert_eq!(book.best_bid(), Some(lvl(99.0, 3.0)));
+        assert!(book.bids().iter().all(|l| l.price() != px(100.0)));
+        assert!(book.asks().is_empty()); // None empties the side
     }
 
     #[test]

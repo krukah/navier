@@ -208,14 +208,18 @@ async fn tape(secs: Option<u64>) -> Result<()> {
             let key = (bid.price().mantissa(), ask.price().mantissa());
             if last.get(&inst.asset()) != Some(&key) {
                 last.insert(inst.asset(), key);
+                // Per-instrument price precision so a sub-cent spread doesn't read as locked.
+                let prec = inst.max_price_decimals() as usize;
+                let coin = inst.coin();
                 let (b, a) = (bid.price().as_f64(), ask.price().as_f64());
-                println!(
-                    "{:<5} bid {b:>11.2} x{:<8.4}  ask {a:>11.2} x{:<8.4}  mid {:>11.2}  | {} evts",
-                    inst.coin(),
+                let (bq, aq, spread, n) = (
                     bid.qty().as_f64(),
                     ask.qty().as_f64(),
-                    (b + a) / 2.0,
+                    a - b,
                     engine.applied(),
+                );
+                println!(
+                    "{coin:<5} bid {b:>12.prec$} x{bq:<9.4}  ask {a:>12.prec$} x{aq:<9.4}  spread {spread:>8.prec$}  | {n} evts"
                 );
             }
         }

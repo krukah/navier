@@ -18,22 +18,20 @@ use crate::sigma::Sigma;
 use crate::standard_normal::StandardNormal;
 use crate::vpin::Vpin;
 
-/// The injected signal parameters (SIGNALS §10 dev/paper priors). `Copy` so the substrate can
-/// seed each new instrument's accumulators from it without lifetime friction.
-#[derive(Clone, Copy, Debug)]
+/// The injected signal parameters (SIGNALS §10 dev/paper priors), with **per-instrument**
+/// overrides where calibration varies a parameter across the universe. Today that is the VPIN
+/// volume bucket — turnover spans ~50× from majors to alts, so a flat bucket is wrong (per-
+/// `AssetId` params, ADR-0005); `vpin_bucket(asset)` resolves the calibrated override or the
+/// default. Global priors are accessor-read; fields are private (CONVENTIONS §10).
+#[derive(Clone, Debug)]
 pub struct SubstrateConfig {
-    /// Depth `L` for the multi-level features.
-    pub levels: u8,
-    /// Exponential weight decay `ρ` for the multi-level features.
-    pub rho: f64,
-    /// VPIN volume-bucket size (notional).
-    pub vpin_bucket: Notional,
-    /// VPIN rolling window in buckets (`n`).
-    pub vpin_window: u8,
-    /// σ EWMA half-lives (nanoseconds) for `Quote` / `Risk` / `Carry`.
-    pub halflives: [u64; 3],
-    /// Trailing window (nanoseconds) for the multi-level OFI read.
-    pub ofi_window: u64,
+    levels: u8,
+    rho: f64,
+    default_vpin_bucket: Notional,
+    vpin_buckets: BTreeMap<AssetId, Notional>,
+    vpin_window: u8,
+    halflives: [u64; 3],
+    ofi_window: u64,
 }
 
 impl Default for SubstrateConfig {
@@ -42,11 +40,53 @@ impl Default for SubstrateConfig {
         Self {
             levels: 5,
             rho: 0.5,
-            vpin_bucket: Notional::from_mantissa(50_000 * 10i128.pow(SCALE_DECIMALS)),
+            default_vpin_bucket: Notional::from_mantissa(50_000 * 10i128.pow(SCALE_DECIMALS)),
+            vpin_buckets: BTreeMap::new(),
             vpin_window: 50,
             halflives: [10 * S, 60 * S, 1800 * S],
             ofi_window: 10 * S,
         }
+    }
+}
+
+impl SubstrateConfig {
+    /// Set the calibrated VPIN bucket (notional) for one instrument (ELO daily/50, per-asset).
+    pub fn with_vpin_bucket(mut self, asset: AssetId, bucket: Notional) -> Self {
+        self.vpin_buckets.insert(asset, bucket);
+        self
+    }
+
+    /// Depth `L` for the multi-level features.
+    pub fn levels(&self) -> u8 {
+        self.levels
+    }
+
+    /// Exponential depth-weight decay `ρ`.
+    pub fn rho(&self) -> f64 {
+        self.rho
+    }
+
+    /// The VPIN bucket (notional) for `asset` — the calibrated override, else the default.
+    pub fn vpin_bucket(&self, asset: AssetId) -> Notional {
+        self.vpin_buckets
+            .get(&asset)
+            .copied()
+            .unwrap_or(self.default_vpin_bucket)
+    }
+
+    /// VPIN rolling window in buckets (`n`).
+    pub fn vpin_window(&self) -> u8 {
+        self.vpin_window
+    }
+
+    /// σ EWMA half-lives (nanoseconds) for `Quote` / `Risk` / `Carry`.
+    pub fn halflives(&self) -> [u64; 3] {
+        self.halflives
+    }
+
+    /// Trailing window (nanoseconds) for the multi-level OFI read.
+    pub fn ofi_window(&self) -> u64 {
+        self.ofi_window
     }
 }
 
@@ -61,13 +101,19 @@ struct AssetSignals {
 }
 
 impl AssetSignals {
-    fn new(config: SubstrateConfig) -> Self {
-        let [q, r, c] = config.halflives;
+    fn new(
+        levels: u8,
+        rho: f64,
+        vpin_bucket: Notional,
+        vpin_window: u8,
+        halflives: [u64; 3],
+    ) -> Self {
+        let [q, r, c] = halflives;
         Self {
             book: Book::new(),
             cvd: Cvd::new(),
-            ofi: MultiOfi::new(config.levels, ExpDecay::new(config.rho)),
-            vpin: Vpin::new(config.vpin_bucket, config.vpin_window, StandardNormal),
+            ofi: MultiOfi::new(levels, ExpDecay::new(rho)),
+            vpin: Vpin::new(vpin_bucket, vpin_window, StandardNormal),
             sigma: Sigma::ewma(q, r, c),
             funding: None,
         }
@@ -158,8 +204,8 @@ impl Substrate {
             .unwrap_or(0);
         let mut fair = vec![Fair::from_book(&Book::new()); len];
         let mut features = vec![Features::default(); len];
-        let depth = DepthImbalance::new(self.config.levels, ExpDecay::new(self.config.rho));
-        let window = self.config.ofi_window;
+        let depth = DepthImbalance::new(self.config.levels(), ExpDecay::new(self.config.rho()));
+        let window = self.config.ofi_window();
         for (asset, s) in self.assets.iter_mut() {
             let i = asset.index() as usize;
             fair[i] = Fair::from_book(&s.book);
@@ -179,10 +225,14 @@ impl Substrate {
     }
 
     fn signals(&mut self, asset: AssetId) -> &mut AssetSignals {
-        let config = self.config;
+        let levels = self.config.levels();
+        let rho = self.config.rho();
+        let bucket = self.config.vpin_bucket(asset);
+        let window = self.config.vpin_window();
+        let halflives = self.config.halflives();
         self.assets
             .entry(asset)
-            .or_insert_with(|| AssetSignals::new(config))
+            .or_insert_with(|| AssetSignals::new(levels, rho, bucket, window, halflives))
     }
 }
 
@@ -243,5 +293,17 @@ mod tests {
     fn unseen_asset_has_no_book() {
         let sub = Substrate::new(SubstrateConfig::default());
         assert!(sub.book(BTC).is_none());
+    }
+
+    #[test]
+    fn vpin_bucket_is_per_asset_with_a_default_fallback() {
+        let eth = AssetId::new(1);
+        let big = Notional::from_mantissa(50_000_000 * 10i128.pow(SCALE_DECIMALS));
+        let config = SubstrateConfig::default().with_vpin_bucket(BTC, big);
+        assert_eq!(config.vpin_bucket(BTC), big); // calibrated override
+        assert_eq!(
+            config.vpin_bucket(eth),
+            SubstrateConfig::default().vpin_bucket(eth)
+        ); // default
     }
 }

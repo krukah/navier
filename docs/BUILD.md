@@ -44,7 +44,7 @@ strategy implementation can start on a sim-backed platform.
 
 ### Phase 4 — signal completion (decisions made; SIGNALS §10 "Decided defaults")
 Decisions resolved in SIGNALS §10 — now buildable. Numeric priors are dev/paper values (injected, calibrated later on recorded sessions); spec decisions are binding. The price-impact `β`/R² magnitude and exact per-asset `V` stay calibration (need recorded data), not blockers to building.
-- [ ] `signal`: multi-level imbalance `I^(L)` (closed-form, `ρ=0.5`/`L=5`); Python mirror + golden vector. — SIGNALS.md §3, §10
+- [x] `signal`: multi-level imbalance `I^(L)` (closed-form, `ρ=0.5`/`L=5`); Python mirror + golden vector. — SIGNALS.md §3, §10
 - [ ] `signal`: multi-level OFI `OFI^(L)` — price-keyed size-delta over top-`L`, `ρ=0.5`/`L=5`; golden vector (Rust-only → recorded output, no Python reimpl). — SIGNALS.md §4.2–4.3, §10
 - [ ] `signal`: VPIN toxicity — equal-volume buckets, standard-normal BVC, `n=50`, notional-`V` prior; golden vector. — SIGNALS.md §5.3, §10
 - [ ] `signal`: volatility σ — EWMA per `Quote`/`Risk`/`Carry` horizon (τ = 10s/60s/1800s priors), time-aware decay. — SIGNALS.md §6, §10

@@ -58,6 +58,7 @@ def main() -> None:
     approx("best_ask_qty", va, fs["best_ask_qty"])
     approx("imbalance", vb / (vb + va), fs["imbalance"])
     approx("microprice", nj.microprice(snap), fs["microprice"])
+    approx("depth_imbalance", nj.depth_imbalance(snap, 5, 0.5), fs["depth_imbalance_l5_rho0_5"])
 
     actx, ctx = exp["asset_ctx"], ctxs[-1]
     approx("oracle", ctx.oracle, actx["oracle"])

@@ -161,6 +161,17 @@ def microprice(snap: L2Snapshot) -> float | None:
     return imbalance * pa + (1 - imbalance) * pb
 
 
+def depth_imbalance(snap: L2Snapshot, levels: int, rho: float) -> float | None:
+    """L-level depth-weighted imbalance `I^(L) = W_bid/(W_bid+W_ask)`, weights `rho^rank` from
+    the touch (SIGNALS §3). The parity mirror of `signal::DepthImbalance` with `ExpDecay`."""
+    def weigh(side: list[tuple[float, float]]) -> float:
+        return sum(rho**rank * sz for rank, (_, sz) in enumerate(side[:levels]))
+
+    wbid = weigh(sorted(snap.bids, reverse=True))  # highest price first
+    wask = weigh(sorted(snap.asks))                # lowest price first
+    return wbid / (wbid + wask) if wbid + wask > 0 else None
+
+
 def main(path: str) -> None:
     records = load(path)
     snaps = [r for r in records if isinstance(r, L2Snapshot)]

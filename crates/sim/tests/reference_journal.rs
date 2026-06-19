@@ -141,6 +141,8 @@ fn expected(bytes: &[u8]) -> Value {
                 if first_snapshot.is_none() {
                     book.apply_snapshot(snap.bids(), snap.asks());
                     let (bid, ask) = (book.best_bid().unwrap(), book.best_ask().unwrap());
+                    let depth_imbalance =
+                        signal::DepthImbalance::new(5, signal::ExpDecay::new(0.5));
                     first_snapshot = Some(json!({
                         "best_bid_px": bid.price().as_f64(),
                         "best_bid_qty": bid.qty().as_f64(),
@@ -148,6 +150,7 @@ fn expected(bytes: &[u8]) -> Value {
                         "best_ask_qty": ask.qty().as_f64(),
                         "imbalance": book.imbalance().unwrap(),
                         "microprice": book.weighted_mid().unwrap(),
+                        "depth_imbalance_l5_rho0_5": depth_imbalance.of(&book).unwrap(),
                     }));
                 }
             }

@@ -15,6 +15,7 @@
     "best_ask_qty": 2.0,
     "best_bid_px": 100.0,
     "best_bid_qty": 3.0,
+    "depth_imbalance_l5_rho0_5": 0.5769230769230769,
     "imbalance": 0.6,
     "microprice": 100.3
   },

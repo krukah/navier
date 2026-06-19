@@ -36,10 +36,13 @@ ofi_window_secs = 10
 # vs the 600s live fit's n≈59 (R² 0.01-0.22, drift-dominated, discarded). β is price move (USDC)
 # per unit net order flow (base-asset units), so it scales with price level across assets.
 #
-# CAVEAT — fold-mode-specific: β is keyed to MULTI-LEVEL OFI computed by diffing consecutive
-# l2Book snapshots (SnapshotFold::Update, the archive's only feed). The live path currently folds
-# OFI from BBO updates (Reseed). To use this β live, the live OFI fold must match the calibration
-# fold; otherwise recalibrate against the live definition. Not yet consumed (no strategy/loader).
+# FOLD ROBUSTNESS (cross-validated): β here is from multi-level snapshot-diff OFI
+# (SnapshotFold::Update — the archive's only feed). A 1h live-fold capture (Reseed + BBO-driven
+# OFI, n≈354) gives β BTC 0.0833 / ETH 0.000107 / SOL 0.0000028 — the BTC/ETH SLOPES match this
+# archive fit within ~0.6%/15% (SOL noisiest, ~45% at small n). So β transfers across fold and
+# source; the fold mainly affects R² (0.40-0.53 archive vs 0.11-0.15 live, an n + cadence effect),
+# not the coefficient. Still: confirm with a longer live-fold capture before β feeds a strategy.
+# Not yet consumed (no strategy/loader).
 [ofi_impact]
 window_secs = 10
 fold = "multi_level_snapshot_diff"   # SnapshotFold::Update; see caveat

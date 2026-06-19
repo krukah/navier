@@ -8,16 +8,17 @@
 //! the HL `meta` universe at startup (ADR-0005).
 
 use std::collections::HashMap;
-use std::io::{BufReader, BufWriter};
+use std::io::{BufReader, BufWriter, Write};
 use std::time::{Duration, Instant};
 
 use anyhow::{Result, anyhow, bail};
-use base::{AssetId, Clock, Universe, WallClock};
+use base::{AssetId, Clock, Price, Universe, WallClock};
 use engine::{Engine, ingress};
 use record::{
     AssetCtxRecord, BboRecord, JournalReader, L2SnapshotRecord, Recorder, SegmentHeader,
     TradeRecord, kind,
 };
+use sim::{JournalSource, Replay};
 use venue::MarketEvent;
 
 mod mono_clock;
@@ -43,6 +44,10 @@ async fn main() -> Result<()> {
             Some(path) => replay(path),
             None => usage(),
         },
+        Some("signals") => match (args.next(), args.next()) {
+            (Some(path), Some(out)) => signals(path, out),
+            _ => usage(),
+        },
         Some("probe") => match (args.next(), args.next()) {
             (Some(channel), Some(coin)) => probe(channel, coin).await,
             _ => usage(),
@@ -53,7 +58,7 @@ async fn main() -> Result<()> {
 
 fn usage() -> Result<()> {
     eprintln!(
-        "navier {} — usage:\n  navier tape [secs]            live tape via read→ring→engine\n  navier record <file> [secs]  record the live feed to a journal\n  navier replay <file>         read a journal back and verify every frame",
+        "navier {} — usage:\n  navier tape [secs]            live tape via read→ring→engine\n  navier record <file> [secs]  record the live feed to a journal\n  navier replay <file>         read a journal back and verify every frame\n  navier signals <file> <csv>  replay a journal → signal-output CSV (calibration input)",
         env!("CARGO_PKG_VERSION")
     );
     Ok(())
@@ -138,6 +143,57 @@ fn replay(path: String) -> Result<()> {
         "journal v{} — {snapshots} snapshots, {bbos} bbo, {trades} trades, {ctxs} asset-ctx, {other} other (all decoded)",
         header.version()
     );
+    Ok(())
+}
+
+/// CSV cell for an optional `f64` feature: empty when the feature is absent.
+fn cell(x: Option<f64>) -> String {
+    x.map(|v| v.to_string()).unwrap_or_default()
+}
+
+/// CSV cell for an optional fixed-point price: its `f64` value, empty when absent.
+fn pxcell(p: Option<Price>) -> String {
+    p.map(|v| v.as_f64().to_string()).unwrap_or_default()
+}
+
+/// Replay a recorded journal through the shared signal `Substrate` and write the per-event
+/// feature trajectory to `out` as CSV — the **recorded Rust signal output** (SIGNALS §9.3).
+/// Computing the stateful accumulators once, in Rust, and having research read this is the
+/// parity contract: Python never reimplements OFI/CVD/VPIN/σ. `research/calibrate.py` regresses
+/// Δmid on OFI over this file for the price-impact slope `β`/R² (§4.4).
+fn signals(path: String, out: String) -> Result<()> {
+    let mut source = JournalSource::open(BufReader::new(std::fs::File::open(&path)?))?;
+    let rows = Replay::new().run(&mut source);
+    let mut w = BufWriter::new(std::fs::File::create(&out)?);
+    writeln!(
+        w,
+        "t_mono,asset,best_bid,best_ask,mid,spread,imbalance,microprice,depth_imbalance,cvd,ofi,vpin,sigma_quote,sigma_risk,sigma_carry,oracle,mark"
+    )?;
+    for r in &rows {
+        writeln!(
+            w,
+            "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
+            r.t_mono.0,
+            r.asset.index(),
+            pxcell(r.best_bid),
+            pxcell(r.best_ask),
+            cell(r.mid),
+            cell(r.spread),
+            cell(r.imbalance),
+            cell(r.microprice),
+            cell(r.depth_imbalance),
+            r.cvd,
+            r.ofi,
+            cell(r.vpin),
+            cell(r.sigma[0]),
+            cell(r.sigma[1]),
+            cell(r.sigma[2]),
+            pxcell(r.oracle),
+            pxcell(r.mark),
+        )?;
+    }
+    w.flush()?;
+    println!("{path} → {out}: {} signal rows", rows.len());
     Ok(())
 }
 

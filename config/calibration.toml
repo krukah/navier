@@ -31,5 +31,11 @@ ofi_window_secs = 10
 
 # Observed (this 600s session), for sanity — not config:
 #   realized vol/sample ≈ 1.6–2.8e-5 (return space); mean spread BTC ~1.11, ETH ~0.10, SOL ~0.002.
-# Deferred (need recorded Rust signal outputs, SIGNALS §9.3): OFI impact slope β/R² (§4.4),
-# microprice g(I,S) (§2.3).
+#
+# OFI price-impact slope β/R² (§4.4): the tooling now exists (`navier signals` → recorded signal
+# output CSV → `calibrate.py ofi_impact`, SIGNALS §9.3). The 600s fit is NOT yet config-grade:
+# 10s windows over 10 min give only n≈59 non-overlapping intervals (R² 0.01/0.13/0.22 for
+# BTC/ETH/SOL — session drift dominates at this sample size). β needs a much longer / multi-session
+# capture (Cont et al. fit over full days, thousands of intervals) before it feeds the strategy —
+# same lesson the VPIN refit taught, more acute here. Left out of config deliberately.
+# Still deferred (bigger estimation): microprice g(I,S) (§2.3).

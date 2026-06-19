@@ -1,20 +1,24 @@
 """Calibrate the SIGNALS §10 priors from a recorded session.
 
 Turns a captured journal into data-grounded values for the substrate's injected parameters,
-replacing the dev/paper defaults. v1 fits what the *market-data* stream alone determines (no
-recorded signal outputs needed): the VPIN volume-bucket size `V` (ELO convention), and
-volatility / spread summary statistics that sanity-check the σ and microprice priors.
+replacing the dev/paper defaults. Two input tiers:
 
-Pure stdlib over the tier-1 journal (a session fits in memory) — no Polars, so it runs and is
-tested anywhere. The Polars `lake` path is for heavier multi-day scans. Deferred to a later
-pass (they need the recorded Rust signal outputs, SIGNALS §9.3, not just market data): the
-OFI→Δmid impact slope `β`/R² (§4.4) and the microprice `g(I,S)` Markov-chain estimate (§2.3).
+  - market data alone (the journal): the VPIN volume-bucket size `V` (ELO convention), and
+    volatility / spread summary statistics that sanity-check the σ and microprice priors.
+  - recorded signal outputs (a `navier signals` CSV, SIGNALS §9.3): the OFI→Δmid price-impact
+    slope `β`/R² (§4.4) — see `ofi_impact`. Reading Rust's recorded OFI (not recomputing it) is
+    the parity contract. Pass the CSV as the optional second argument.
 
-Run:  python3 research/calibrate.py <file.journal>
+Pure stdlib over the tier-1 journal + CSV (a session fits in memory) — no Polars, so it runs and
+is tested anywhere. The Polars `lake` path is for heavier multi-day scans. Still deferred (a
+bigger estimation): the microprice `g(I,S)` Markov-chain estimate (§2.3).
+
+Run:  python3 research/calibrate.py <file.journal> [signals.csv]
 """
 
 from __future__ import annotations
 
+import csv
 import json
 import os
 import statistics
@@ -25,6 +29,8 @@ import navier_journal as nj
 
 BUCKETS_PER_DAY = 50  # ELO VPIN convention: bucket V = (avg daily volume) / 50
 SECONDS_PER_DAY = 86_400.0
+OFI_WINDOW_SECS = 10.0  # SIGNALS §10 OFI rolling window (= the impact-regression interval)
+NS_PER_SEC = 1_000_000_000
 
 
 def span_seconds(records: list) -> float:
@@ -74,6 +80,67 @@ def calibrate_asset(records: list, span: float) -> dict:
     }
 
 
+def read_signals(path: str) -> list[dict]:
+    """Load a `navier signals` CSV (the recorded Rust signal output, SIGNALS §9.3). Cells are
+    raw strings — empty for an absent optional feature; callers parse the columns they use."""
+    with open(path, newline="") as fh:
+        return list(csv.DictReader(fh))
+
+
+def _cell(s: str | None) -> float | None:
+    """A possibly-empty signal-CSV cell as a float (`None` when the feature was absent)."""
+    return float(s) if s else None
+
+
+def _ols(xs: list[float], ys: list[float]) -> dict:
+    """Ordinary least squares `y = β·x + α` with R². Degenerate (n<3 or no x/y variance) ⇒ Nones."""
+    n = len(xs)
+    if n < 3:
+        return {"beta": None, "intercept": None, "r2": None, "n": n}
+    mx, my = statistics.fmean(xs), statistics.fmean(ys)
+    sxx = sum((x - mx) ** 2 for x in xs)
+    syy = sum((y - my) ** 2 for y in ys)
+    sxy = sum((x - mx) * (y - my) for x, y in zip(xs, ys))
+    if sxx == 0 or syy == 0:
+        return {"beta": None, "intercept": None, "r2": None, "n": n}
+    beta = sxy / sxx
+    return {
+        "beta": beta,
+        "intercept": my - beta * mx,
+        "r2": round(sxy * sxy / (sxx * syy), 4),
+        "n": n,
+    }
+
+
+def ofi_impact(signal_rows: list[dict], window_secs: float = OFI_WINDOW_SECS) -> dict:
+    """The Cont-Kukanov-Stoikov price-impact slope `β` (§4.4), per asset, from recorded signal
+    outputs. Sample `(mid, OFI)` on a **non-overlapping** grid spaced one OFI window apart — so
+    each sample's rolling OFI is the net order flow over one interval and `Δmid` is the
+    contemporaneous mid change — then regress `Δmid = β·OFI + α`. `β` is the price move per unit
+    net flow; `α≈0` and high R² mean OFI explains the move. Non-overlapping intervals keep the
+    samples independent (overlapping windows inflate R²). `t_mono` is nanoseconds."""
+    window_ns = int(window_secs * NS_PER_SEC)
+    by_asset: dict[str, list[dict]] = {}
+    for r in signal_rows:
+        by_asset.setdefault(r["asset"], []).append(r)
+    out: dict[str, dict] = {}
+    for asset, rs in sorted(by_asset.items()):
+        samples: list[tuple[float, float]] = []  # (mid, OFI) at each grid boundary
+        next_t: int | None = None
+        for r in rs:
+            mid, ofi = _cell(r["mid"]), _cell(r["ofi"])
+            if mid is None or ofi is None:
+                continue
+            t = int(r["t_mono"])
+            if next_t is None or t >= next_t:
+                samples.append((mid, ofi))
+                next_t = t + window_ns
+        xs = [ofi for _, ofi in samples[1:]]
+        ys = [samples[k][0] - samples[k - 1][0] for k in range(1, len(samples))]
+        out[asset] = _ols(xs, ys)
+    return out
+
+
 def calibrate(records: list) -> dict:
     """Per-asset calibration over the whole session."""
     span = span_seconds(records)
@@ -88,11 +155,14 @@ def calibrate(records: list) -> dict:
     }
 
 
-def main(path: str) -> None:
-    print(json.dumps(calibrate(nj.load(path)), indent=2))
+def main(path: str, signals: str | None) -> None:
+    report = calibrate(nj.load(path))
+    if signals:
+        report["ofi_impact"] = ofi_impact(read_signals(signals))
+    print(json.dumps(report, indent=2))
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        sys.exit("usage: python3 calibrate.py <file.journal>")
-    main(sys.argv[1])
+    if not 2 <= len(sys.argv) <= 3:
+        sys.exit("usage: python3 calibrate.py <file.journal> [signals.csv]")
+    main(sys.argv[1], sys.argv[2] if len(sys.argv) == 3 else None)

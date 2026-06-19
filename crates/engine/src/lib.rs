@@ -11,7 +11,6 @@
 //! reconnect/resync, rate-limit governor, telemetry, shutdown) land in later phases. See
 //! `docs/RUNTIME.md`.
 
-mod asset_state;
 mod engine;
 mod ingress_rx;
 mod ingress_tx;

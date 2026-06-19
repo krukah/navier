@@ -3,27 +3,25 @@
 use std::collections::BTreeMap;
 
 use base::*;
-use book::Book;
 use oms::Oms;
 use risk::{Limits, RiskGate};
-use signal::{Fair, FeatureSnapshot};
+use signal::{FeatureSnapshot, Features, Substrate, SubstrateConfig};
 use strategy::{Allocator, Budget, IntentBuf, Inventory, InventoryView, Strategy};
 use venue::{MarketEvent, OrderPlan};
 
-use crate::asset_state::AssetState;
-
-/// The full decision pipeline (RUNTIME §3): folds a batch of [`MarketEvent`]s through book
-/// reconstruction, the signal substrate, the enabled strategies, the Allocator, the risk
-/// gate, and the OMS diff, emitting one minimal [`OrderPlan`] per instrument that changed.
+/// The full decision pipeline (RUNTIME §3): folds a batch of [`MarketEvent`]s through the
+/// shared signal [`Substrate`] (book reconstruction + every accumulator), the enabled
+/// strategies, the Allocator, the risk gate, and the OMS diff, emitting one minimal
+/// [`OrderPlan`] per instrument that changed.
 ///
-/// Generic over a single [`Strategy`] type `S` (a homogeneous fleet) — heterogeneous
-/// multi-strategy composition (MM + CARRY + PREDICTION) needs dynamic dispatch and lands when
-/// those families do. Allocates per-tick scratch for now; the pinned busy-spin thread, the
-/// egress ring, and steady-state buffer reuse are later runtime work. The `signal` stage
-/// currently exposes only the closed-form [`Fair`] view (microprice anchor); the OFI/CVD/
-/// funding accumulators join the snapshot as it grows.
+/// The substrate is the *same* code `sim` replays through, so live and replay fold signals
+/// identically (parity, ADR-0003). Generic over a single [`Strategy`] type `S` (a homogeneous
+/// fleet) — heterogeneous MM+CARRY+PREDICTION composition needs dynamic dispatch and lands
+/// when those families do. Allocates per-tick scratch for now; the pinned busy-spin thread,
+/// the egress ring, and steady-state buffer reuse are later runtime work.
 pub struct Pipeline<S> {
-    assets: BTreeMap<AssetId, AssetState>,
+    substrate: Substrate,
+    inventories: BTreeMap<AssetId, Inventory>,
     strategies: Vec<S>,
     oms: Oms,
     budget: Budget,
@@ -36,10 +34,11 @@ where
     S: Strategy,
 {
     /// Wire the pipeline from its strategies, the per-instrument composition [`Budget`], the
-    /// risk [`Limits`], and the [`Oms`]. The Allocator and risk gate are stateless.
+    /// risk [`Limits`], and the [`Oms`], with the default signal config (SIGNALS §10 priors).
     pub fn new(strategies: Vec<S>, budget: Budget, limits: Limits, oms: Oms) -> Self {
         Self {
-            assets: BTreeMap::new(),
+            substrate: Substrate::new(SubstrateConfig::default()),
+            inventories: BTreeMap::new(),
             strategies,
             oms,
             budget,
@@ -50,9 +49,9 @@ where
 
     /// Believed inventory position for `asset` (zero if unseen) — exposed for inspection.
     pub fn position(&self, asset: AssetId) -> SignedQty {
-        self.assets
+        self.inventories
             .get(&asset)
-            .map_or(SignedQty::zero(), |s| s.inventory.position())
+            .map_or(SignedQty::zero(), |i| i.position())
     }
 
     /// Run one engine iteration over `events` at engine time `now`: stages 1–8 of RUNTIME §3.
@@ -65,74 +64,107 @@ where
         for event in events {
             self.apply(event);
         }
-        let (fair, inventory) = self.substrate();
-        let snapshot = FeatureSnapshot::new(&fair, now);
+        let (fair, features) = self.substrate.materialize(now);
+        let inventory = self.inventory_buffer(features.len());
+        let snapshot = FeatureSnapshot::new(&fair, now).with_features(&features);
         let view = InventoryView::new(&inventory);
         self.intents.clear();
         for strategy in self.strategies.iter_mut() {
             strategy.on_features(&snapshot, &view, &mut self.intents);
         }
         let targets = Allocator.compose(&self.intents, &self.budget);
-        self.plans(targets)
+        self.plans(targets, &features)
     }
 
-    /// Stages 1–4: apply one event to the affected instrument's book, mark, or inventory.
+    /// Stages 1–4: route one event into the substrate's accumulators or the inventory view.
     fn apply(&mut self, event: &MarketEvent) {
         match event {
             MarketEvent::L2Snapshot {
-                asset, bids, asks, ..
+                asset,
+                bids,
+                asks,
+                t_mono,
+                ..
             } => {
-                self.state(*asset).book.apply_snapshot(bids, asks);
+                self.substrate.apply_snapshot(*asset, bids, asks, *t_mono);
             }
             MarketEvent::Bbo {
-                asset, bid, ask, ..
+                asset,
+                bid,
+                ask,
+                t_mono,
             } => {
-                self.state(*asset).book.apply_bbo(*bid, *ask);
+                self.substrate.apply_bbo(*asset, *bid, *ask, *t_mono);
             }
-            MarketEvent::FundingCtx { asset, mark, .. } => {
-                self.state(*asset).mark = Some(*mark);
+            MarketEvent::Trade { trade, t_mono } => {
+                self.substrate
+                    .apply_trade(trade.asset, trade.aggressor, trade.exec, *t_mono);
+            }
+            MarketEvent::FundingCtx {
+                asset,
+                oracle,
+                mark,
+                funding,
+                ..
+            } => {
+                self.substrate
+                    .apply_funding(*asset, *oracle, *mark, *funding);
             }
             MarketEvent::OwnFill {
                 asset, side, qty, ..
-            } => {
-                self.state(*asset).apply_fill(*side, *qty);
-            }
-            // Trades feed CVD/OFI once the snapshot carries them; order-updates feed
-            // reconciliation — neither moves the Fair-only snapshot or inventory yet.
-            MarketEvent::Trade { .. } | MarketEvent::OwnOrderUpdate { .. } => {}
+            } => self.apply_fill(*asset, *side, *qty),
+            MarketEvent::OwnOrderUpdate { .. } => {}
         }
     }
 
-    /// Stage 3: materialize the per-instrument `Fair` and `Inventory` buffers the snapshot and
-    /// inventory view borrow, indexed by `AssetId` (gaps are degraded/flat).
-    fn substrate(&self) -> (Vec<Fair>, Vec<Inventory>) {
+    /// Fold one own fill into the believed inventory (RUNTIME §3 step 4).
+    fn apply_fill(&mut self, asset: AssetId, side: Side, qty: Qty) {
+        let inventory = self.inventories.entry(asset).or_default();
+        let signed = if side.is_buy() {
+            qty.mantissa()
+        } else {
+            -qty.mantissa()
+        };
+        let position = SignedQty::from_mantissa(inventory.position().mantissa() + signed);
+        *inventory = Inventory::new(position, inventory.avg_entry());
+    }
+
+    /// The per-instrument inventory buffer the view borrows, indexed by `AssetId` to at least
+    /// `min_len` (the feature buffer's length), gaps flat.
+    fn inventory_buffer(&self, min_len: usize) -> Vec<Inventory> {
         let len = self
-            .assets
+            .inventories
             .keys()
             .map(|a| a.index() as usize + 1)
+            .chain(std::iter::once(min_len))
             .max()
             .unwrap_or(0);
-        let mut fair = vec![Fair::from_book(&Book::new()); len];
-        let mut inventory = vec![Inventory::flat(); len];
-        for (asset, state) in &self.assets {
-            let i = asset.index() as usize;
-            fair[i] = Fair::from_book(&state.book);
-            inventory[i] = state.inventory;
+        let mut buffer = vec![Inventory::flat(); len];
+        for (asset, inventory) in &self.inventories {
+            buffer[asset.index() as usize] = *inventory;
         }
-        (fair, inventory)
+        buffer
     }
 
     /// Stages 7–8: gate each managed instrument's composed target (empty if it drew no
     /// intents — so vanished levels cancel) and diff it into a plan. Quoting is gated on a
     /// known mark, the risk price-sanity reference (RISK §2.1); cancels still flow.
-    fn plans(&mut self, targets: BTreeMap<AssetId, TargetBook>) -> BTreeMap<AssetId, OrderPlan> {
+    fn plans(
+        &mut self,
+        targets: BTreeMap<AssetId, TargetBook>,
+        features: &[Features],
+    ) -> BTreeMap<AssetId, OrderPlan> {
+        let assets: Vec<AssetId> = self.substrate.assets().collect();
         let mut approved: Vec<(AssetId, TargetBook)> = Vec::new();
-        for asset in self.assets.keys().copied() {
+        for asset in assets {
             let mut target = targets.get(&asset).cloned().unwrap_or_default();
-            let state = &self.assets[&asset];
-            match state.mark {
+            let mark = features
+                .get(asset.index() as usize)
+                .and_then(Features::funding)
+                .map(|f| f.mark());
+            match mark {
                 Some(mark) => {
-                    RiskGate.admit(&mut target, state.inventory.position(), mark, &self.limits);
+                    RiskGate.admit(&mut target, self.position(asset), mark, &self.limits);
                 }
                 None if !target.is_empty() => continue, // no mark → do not quote (risk needs it)
                 None => {}
@@ -146,10 +178,6 @@ where
                 (!plan.is_empty()).then_some((asset, plan))
             })
             .collect()
-    }
-
-    fn state(&mut self, asset: AssetId) -> &mut AssetState {
-        self.assets.entry(asset).or_default()
     }
 }
 
@@ -175,8 +203,8 @@ mod tests {
         Level::new(px(price), qty(size))
     }
 
-    /// A throwaway maker that rests one bid + one ask one tick off the microprice, to prove
-    /// the wiring carries intents through to an `OrderPlan`. The real reference MM is next.
+    /// A throwaway maker that rests one bid + one ask one dollar off the microprice, to prove
+    /// the wiring carries intents through to an `OrderPlan`.
     struct PairQuoter;
 
     impl Strategy for PairQuoter {
@@ -258,7 +286,6 @@ mod tests {
         let mut pipe = pipeline();
         let plans = pipe.on_events(&[snapshot(), funding(100.25)], MonoInstant(3));
         let plan = plans.get(&BTC).expect("a plan for BTC");
-        // First tick from empty believed state → both quotes are places.
         let placed: usize = plan
             .actions
             .iter()
@@ -273,7 +300,6 @@ mod tests {
     #[test]
     fn without_a_mark_the_loop_does_not_quote() {
         let mut pipe = pipeline();
-        // Snapshot but no funding ⇒ no mark ⇒ risk cannot run its price-sanity band ⇒ no plan.
         let plans = pipe.on_events(&[snapshot()], MonoInstant(3));
         assert!(plans.is_empty());
     }
@@ -282,7 +308,6 @@ mod tests {
     fn steady_state_re_tick_is_a_no_op() {
         let mut pipe = pipeline();
         pipe.on_events(&[snapshot(), funding(100.25)], MonoInstant(3));
-        // Same book/mark next tick ⇒ OMS sees its own resting orders ⇒ nothing to do.
         let plans = pipe.on_events(&[], MonoInstant(4));
         assert!(plans.is_empty());
     }

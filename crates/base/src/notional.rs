@@ -44,6 +44,12 @@ impl Notional {
         self >= MIN_NOTIONAL_USD
     }
 
+    /// Construct directly from a mantissa scaled by `10^SCALE_DECIMALS` (e.g. a configured
+    /// notional budget/bucket), mirroring [`Price::from_mantissa`](crate::Price::from_mantissa).
+    pub const fn from_mantissa(mantissa: i128) -> Self {
+        Notional(mantissa)
+    }
+
     /// The raw mantissa (scaled by `10^SCALE_DECIMALS`).
     pub const fn mantissa(self) -> i128 {
         self.0

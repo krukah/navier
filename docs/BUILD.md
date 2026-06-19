@@ -48,7 +48,8 @@ Decisions resolved in SIGNALS §10 — now buildable. Numeric priors are dev/pap
 - [x] `signal`: multi-level OFI `OFI^(L)` — per-level (by index) Cont et al. multi-level OFI, reduces to best-level at L=1, `ρ=0.5`/`L=5` via `LevelWeights`; golden vector (Rust-only → recorded output, no Python reimpl). — SIGNALS.md §4.2–4.3, §10
 - [x] `signal`: VPIN toxicity — equal-volume buckets, bulk classification behind a `Cdf` seam (`StandardNormal` default), `n`/`V` injected; golden vector. — SIGNALS.md §5.3, §10
 - [x] `signal`: volatility σ — EWMA per `Quote`/`Risk`/`Carry` horizon (half-life 10s/60s/1800s priors), time-aware decay, behind a `VolEstimator` seam. — SIGNALS.md §6, §10
-- [ ] Expose `I^(L)`/`OFI^(L)`/`vpin`/`σ` on `FeatureSnapshot` and fold them in the engine `Pipeline`; extend the replay-parity `FeatureRow`.
+- [x] Expose `I^(L)`/`OFI^(L)`/`vpin`/`σ` on `FeatureSnapshot` (via `Features`) and fold them in the engine `Pipeline` — through a shared `signal::Substrate` (book + accumulators + materialize), the same code `sim` will replay through. — SIGNALS.md §1
+- [ ] Rewire `sim::Replay` onto `signal::Substrate` (drop its duplicate accumulator folding) and extend the replay-parity `FeatureRow` with `I^(L)`/`OFI^(L)`/`vpin`/`σ`. — RESEARCH.md §4
 
 ### Phase 5 — trait boundaries (refactor existing code to composable seams)
 Draw clean, idiomatic trait seams where a concrete type is really a *policy/decision/dependency* — to make it hot-swappable and reduce it to its essence ([[feedback-traits]], CONVENTIONS §10). **Judicious, not indiscriminate:** plain data (`Price`/`Qty`/`Level`/`Exec`/`TargetBook`/`QuoteIntent`/`FeatureRow`) stays accessor structs; only genuine seams get a trait. Each: trait + the existing concrete as the default impl, no behavior change, gates stay green.

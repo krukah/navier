@@ -8,6 +8,19 @@ use venue::{MarketDataSource, MarketEvent};
 
 use crate::feature_row::FeatureRow;
 
+/// How a full L2 snapshot folds into the OFI accumulator.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum SnapshotFold {
+    /// Treat each snapshot as an `isSnapshot`/resync — reseed the OFI baseline (no flow). The
+    /// live/recorded default: flow accrues from the BBO updates between snapshots.
+    #[default]
+    Reseed,
+    /// Treat consecutive snapshots as book updates — diff them so multi-level OFI accumulates.
+    /// For snapshot-stream sources with no separate BBO/diff feed (the historical `l2Book`
+    /// archive, RESEARCH §1.5).
+    Update,
+}
+
 /// Drives a recorded `MarketEvent` stream through the shared signal [`Substrate`] — the
 /// **same** book/accumulator code the live engine folds events into — emitting one
 /// [`FeatureRow`] per event. The trajectory is the parity artifact: two replays of one
@@ -16,6 +29,7 @@ use crate::feature_row::FeatureRow;
 /// Folding through one `Substrate` is what makes live==sim structural, not coincidental.
 pub struct Replay {
     substrate: Substrate,
+    fold: SnapshotFold,
 }
 
 /// The event's instrument and monotonic ordering key.
@@ -46,7 +60,15 @@ impl Replay {
     pub fn with_config(config: SubstrateConfig) -> Self {
         Self {
             substrate: Substrate::new(config),
+            fold: SnapshotFold::default(),
         }
+    }
+
+    /// Set how full snapshots fold into OFI (default [`SnapshotFold::Reseed`]); use
+    /// [`SnapshotFold::Update`] for a snapshot-stream source (RESEARCH §1.5).
+    pub fn fold_snapshots(mut self, fold: SnapshotFold) -> Self {
+        self.fold = fold;
+        self
     }
 
     /// Fold one event into the substrate and snapshot the affected instrument's features.
@@ -54,9 +76,10 @@ impl Replay {
     pub fn observe(&mut self, event: &MarketEvent) -> FeatureRow {
         let (asset, t) = key(event);
         match event {
-            MarketEvent::L2Snapshot { bids, asks, .. } => {
-                self.substrate.apply_snapshot(asset, bids, asks, t)
-            }
+            MarketEvent::L2Snapshot { bids, asks, .. } => match self.fold {
+                SnapshotFold::Reseed => self.substrate.apply_snapshot(asset, bids, asks, t),
+                SnapshotFold::Update => self.substrate.apply_book(asset, bids, asks, t),
+            },
             MarketEvent::Bbo { bid, ask, .. } => self.substrate.apply_bbo(asset, *bid, *ask, t),
             MarketEvent::Trade { trade, .. } => {
                 self.substrate
@@ -195,6 +218,34 @@ mod tests {
             a.iter().zip(&b).all(|(x, y)| x.parity_eq(y, 0.0)),
             "two replays of one session diverged — a parity bug"
         );
+    }
+
+    #[test]
+    fn update_fold_diffs_consecutive_snapshots_while_reseed_reads_no_flow() {
+        // Two full snapshots; the best bid grows 3.0 → 8.0 at the same price (+5.0 of flow).
+        let mut buf = Vec::new();
+        let mut w =
+            JournalWriter::create(&mut buf, SegmentHeader::new(MonoInstant(1_000), WallMs(0)))
+                .unwrap();
+        for (t, bid_sz) in [(1_001, 300_000_000), (1_002, 800_000_000)] {
+            let snap = L2SnapshotRecord::new(
+                stamps(t),
+                AssetId::new(0),
+                vec![lvl(10_000_000_000, bid_sz)],
+                vec![lvl(10_050_000_000, 200_000_000)],
+            );
+            w.append(kind::L2_SNAPSHOT, 1, &snap.encode()).unwrap();
+        }
+        w.flush().unwrap();
+        // Update mode diffs the snapshots: the 2nd row carries +5.0 of OFI flow.
+        let mut src = JournalSource::open(buf.as_slice()).unwrap();
+        let update = Replay::new()
+            .fold_snapshots(SnapshotFold::Update)
+            .run(&mut src);
+        assert!((update[1].ofi - 5.0).abs() <= 1e-9);
+        // Reseed mode (the default) treats each snapshot as a baseline ⇒ no accumulated flow.
+        let reseed = replay(&buf);
+        assert_eq!(reseed[1].ofi, 0.0);
     }
 
     #[test]

@@ -47,6 +47,7 @@ tokio-tungstenite = { version = "0.23", features = ["native-tls"] }
 futures-util = "0.3"
 rtrb = "0.3"
 reqwest = { version = "0.12", features = ["json"] }
+lz4_flex = "0.11"  # decode the historical l2Book archive (.lz4 frames) — research/offline only, app crate
 
 # Workspace-wide lints, inherited by every crate via `[lints] workspace = true`.
 # Rationale lives in docs/CONVENTIONS.md §2, §3, §7.

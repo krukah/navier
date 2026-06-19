@@ -46,5 +46,5 @@ pub use journal_source::JournalSource;
 pub use latency::Latency;
 pub use latency_model::LatencyModel;
 pub use maker_fill::MakerFill;
-pub use replay::Replay;
+pub use replay::{Replay, SnapshotFold};
 pub use virtual_clock::VirtualClock;

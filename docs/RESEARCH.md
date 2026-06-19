@@ -153,7 +153,7 @@ Conventions:
 
 ---
 
-## 1.5 Historical archive ingestion (third data tier) — SPEC, inspection done, pending build go-ahead
+## 1.5 Historical archive ingestion (third data tier) — BUILT (HL official L2)
 
 Self-recording the live WS (§1) gives fidelity and is the **only** valid input to the parity gate (§4.2) — it tests our own capture→replay path against itself. It does **not** give *scale*: a calibration like the OFI impact slope `β` (SIGNALS §4.4) wants thousands of intervals, and dribbling out live captures is the slow way there. Public historical archives are the scale play. This tier ingests them for **calibration only**; parity stays self-recorded.
 
@@ -187,7 +187,7 @@ The signal that motivated this (`β`) is the one most resolution-sensitive — t
 - fill record → `MarketEvent::Trade` (side→aggressor); funding from `fundingHistory` REST → `MarketEvent::FundingCtx`.
 - The reader slots in beside `JournalSource` as another `MarketDataSource`, merging the two streams in `t_mono`/`time` order.
 
-**Open placement decision (for review):** LZ4-NDJSON (HL official) is cheap to read in Rust (`lz4_flex` + `serde_json` in a research-only bin — *not* the hot path); Parquet (Reservoir) stays Python-side per the §1.3 "read side is Python" rule. Two viable shapes: (a) a Rust archive source for the HL official `.lz4` + a small Python parquet→NDJSON pre-step for Reservoir, both feeding the Rust `Replay`; or (b) a Python `archive_to_journal` that emits our tier-1 journal — rejected, it forks the journal encoder (parity hazard). Leaning (a). Confirm before building.
+**Built (shape (a)):** `hyperliquid::archive_book_event(line, asset)` decodes one archive line (`raw.data` → `WsBook`) through the **same** `normalize_book` the live feed uses — one normalization, not a parallel decoder. `navier archive-signals <dir> <out.csv>` (in `app`, `lz4_flex` frame-decodes the `.lz4`, *not* a live-path dep) walks `dir/{date}/{hour}/l2Book/{coin}.lz4` per coin in chronological order and folds each snapshot through `sim::Replay` in **`SnapshotFold::Update`** mode — consecutive snapshots are diffed so multi-level OFI (§4.2) accumulates (an archive is a snapshot stream with no separate BBO/diff feed, so the live `Reseed` fold would read zero flow). Output is the identical signal-output CSV schema `navier signals` emits, so `calibrate.py ofi_impact` consumes both. Reservoir's Parquet (for CVD/VPIN via fills) gets a Python pre-step when wired; OFI/microprice need only the `l2Book` files. First fit: a week (2026-05-26..06-01, ~3.27M snapshots) gives OFI `β` with R² 0.40/0.53/0.48 (BTC/ETH/SOL) at n≈57.5k intervals/asset — recorded in `config/calibration.toml`, with the fold caveat (a β fit on snapshot-diff OFI must be run live against the same fold).
 
 **Resolved by inspection:**
 

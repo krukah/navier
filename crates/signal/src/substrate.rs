@@ -156,6 +156,19 @@ impl Substrate {
         s.sample_vol(t);
     }
 
+    /// Fold a full-depth book **update** from a snapshot-stream source (the historical `l2Book`
+    /// archive, RESEARCH §1.5): reconstruct the book and **diff** it against the prior snapshot so
+    /// multi-level OFI accumulates flow (SIGNALS §4.2), rather than reseeding the baseline as
+    /// [`apply_snapshot`](Substrate::apply_snapshot) does for an `isSnapshot`/resync. The first
+    /// update after construction only seeds the prior (contributes 0). Use this when consecutive
+    /// snapshots *are* the event stream and there is no separate BBO/diff feed.
+    pub fn apply_book(&mut self, asset: AssetId, bids: &[Level], asks: &[Level], t: MonoInstant) {
+        let s = self.signals(asset);
+        s.book.apply_snapshot(bids, asks);
+        s.ofi.update(s.book.bids(), s.book.asks(), t);
+        s.sample_vol(t);
+    }
+
     /// Refresh `asset`'s touch from a BBO update; fold OFI and sample σ.
     pub fn apply_bbo(
         &mut self,
@@ -287,6 +300,20 @@ mod tests {
         );
         // I^(L) over one bid/ask level reduces to the best-level imbalance (0.6).
         assert!((features[0].depth_imbalance().unwrap() - 0.6).abs() <= 1e-9);
+    }
+
+    #[test]
+    fn apply_book_diffs_consecutive_snapshots_into_ofi() {
+        let mut sub = Substrate::new(SubstrateConfig::default());
+        // First snapshot only seeds the OFI baseline (contributes 0).
+        sub.apply_book(BTC, &[lvl(100.0, 5.0)], &[lvl(101.0, 3.0)], MonoInstant(1));
+        let (_, f0) = sub.materialize(MonoInstant(1));
+        assert!(f0[0].ofi().abs() <= 1e-9);
+        // Next snapshot: best bid +3 at the same price ⇒ OFI flow +3 (vs apply_snapshot, which
+        // would reseed and read 0).
+        sub.apply_book(BTC, &[lvl(100.0, 8.0)], &[lvl(101.0, 3.0)], MonoInstant(2));
+        let (_, f1) = sub.materialize(MonoInstant(2));
+        assert!((f1[0].ofi() - 3.0).abs() <= 1e-9);
     }
 
     #[test]

@@ -21,6 +21,7 @@
 //! The **only** crate `app` may depend on for a concrete venue. See
 //! `docs/venue/HYPERLIQUID.md`.
 
+mod archive;
 mod envelope;
 mod inbound;
 mod meta;
@@ -39,6 +40,7 @@ mod ws_error;
 mod ws_level;
 mod ws_trade;
 
+pub use archive::{ArchiveError, archive_book_event};
 pub use envelope::parse_message;
 pub use inbound::Inbound;
 pub use meta::{fetch_universe, parse_universe};

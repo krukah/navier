@@ -112,33 +112,39 @@ def _ols(xs: list[float], ys: list[float]) -> dict:
     }
 
 
-def ofi_impact(signal_rows: list[dict], window_secs: float = OFI_WINDOW_SECS) -> dict:
+def ofi_impact(signal_rows, window_secs: float = OFI_WINDOW_SECS) -> dict:
     """The Cont-Kukanov-Stoikov price-impact slope `β` (§4.4), per asset, from recorded signal
     outputs. Sample `(mid, OFI)` on a **non-overlapping** grid spaced one OFI window apart — so
     each sample's rolling OFI is the net order flow over one interval and `Δmid` is the
     contemporaneous mid change — then regress `Δmid = β·OFI + α`. `β` is the price move per unit
     net flow; `α≈0` and high R² mean OFI explains the move. Non-overlapping intervals keep the
-    samples independent (overlapping windows inflate R²). `t_mono` is nanoseconds."""
+    samples independent (overlapping windows inflate R²). `t_mono` is nanoseconds.
+
+    Single-pass and streaming: `signal_rows` is any iterable of row dicts, and only the grid
+    samples (one per window) are retained — so a multi-million-row archive CSV fits in memory."""
     window_ns = int(window_secs * NS_PER_SEC)
-    by_asset: dict[str, list[dict]] = {}
+    samples: dict[str, list[tuple[float, float]]] = {}  # asset -> [(mid, OFI) per grid boundary]
+    next_t: dict[str, int] = {}
     for r in signal_rows:
-        by_asset.setdefault(r["asset"], []).append(r)
+        mid, ofi = _cell(r["mid"]), _cell(r["ofi"])
+        if mid is None or ofi is None:
+            continue
+        a, t = r["asset"], int(r["t_mono"])
+        if a not in next_t or t >= next_t[a]:
+            samples.setdefault(a, []).append((mid, ofi))
+            next_t[a] = t + window_ns
     out: dict[str, dict] = {}
-    for asset, rs in sorted(by_asset.items()):
-        samples: list[tuple[float, float]] = []  # (mid, OFI) at each grid boundary
-        next_t: int | None = None
-        for r in rs:
-            mid, ofi = _cell(r["mid"]), _cell(r["ofi"])
-            if mid is None or ofi is None:
-                continue
-            t = int(r["t_mono"])
-            if next_t is None or t >= next_t:
-                samples.append((mid, ofi))
-                next_t = t + window_ns
-        xs = [ofi for _, ofi in samples[1:]]
-        ys = [samples[k][0] - samples[k - 1][0] for k in range(1, len(samples))]
+    for asset, s in sorted(samples.items()):
+        xs = [ofi for _, ofi in s[1:]]
+        ys = [s[k][0] - s[k - 1][0] for k in range(1, len(s))]
         out[asset] = _ols(xs, ys)
     return out
+
+
+def ofi_impact_path(path: str, window_secs: float = OFI_WINDOW_SECS) -> dict:
+    """`ofi_impact` over a signal CSV, streamed from disk (never fully materialized)."""
+    with open(path, newline="") as fh:
+        return ofi_impact(csv.DictReader(fh), window_secs)
 
 
 def calibrate(records: list) -> dict:
@@ -158,7 +164,7 @@ def calibrate(records: list) -> dict:
 def main(path: str, signals: str | None) -> None:
     report = calibrate(nj.load(path))
     if signals:
-        report["ofi_impact"] = ofi_impact(read_signals(signals))
+        report["ofi_impact"] = ofi_impact_path(signals)
     print(json.dumps(report, indent=2))
 
 

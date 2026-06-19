@@ -1,9 +1,10 @@
-# Signal calibration — v2 (dev/paper).
+# Signal calibration — v3 (dev/paper).
 #
-# Fit by `research/calibrate.py` from a 600s mainnet session captured 2026-06-19
+# VPIN buckets fit by `research/calibrate.py` from a 600s mainnet session captured 2026-06-19
 # (BTC/ETH/SOL, ~23.9k events, read-only public feed). Supersedes the 45s v1 sample, which
 # underestimated the alt buckets by ~3-4× — a short window catches an unrepresentative slice of
-# turnover. Still dev/paper, not production-tuned: refit across sessions/times-of-day and
+# turnover. v3 adds the OFI price-impact slope β (below), fit on a week of the HL historical
+# archive. Still dev/paper, not production-tuned: refit across sessions/times-of-day and
 # walk-forward validate before real sizing. This file is the calibration artifact; the loader
 # that feeds it into SubstrateConfig (via `with_vpin_bucket`) lands with the backtest/live runner.
 
@@ -29,13 +30,24 @@ carry = 1800
 vpin_buckets = 50          # n
 ofi_window_secs = 10
 
-# Observed (this 600s session), for sanity — not config:
-#   realized vol/sample ≈ 1.6–2.8e-5 (return space); mean spread BTC ~1.11, ETH ~0.10, SOL ~0.002.
+# OFI price-impact slope β (§4.4): Δmid = β·OFI + α regressed over non-overlapping 10s windows,
+# fit by `calibrate.py ofi_impact` over a week of the HL historical archive (2026-05-26..06-01,
+# ~3.27M l2Book snapshots → `navier archive-signals`, RESEARCH §1.5). n≈57.5k intervals/asset —
+# vs the 600s live fit's n≈59 (R² 0.01-0.22, drift-dominated, discarded). β is price move (USDC)
+# per unit net order flow (base-asset units), so it scales with price level across assets.
 #
-# OFI price-impact slope β/R² (§4.4): the tooling now exists (`navier signals` → recorded signal
-# output CSV → `calibrate.py ofi_impact`, SIGNALS §9.3). The 600s fit is NOT yet config-grade:
-# 10s windows over 10 min give only n≈59 non-overlapping intervals (R² 0.01/0.13/0.22 for
-# BTC/ETH/SOL — session drift dominates at this sample size). β needs a much longer / multi-session
-# capture (Cont et al. fit over full days, thousands of intervals) before it feeds the strategy —
-# same lesson the VPIN refit taught, more acute here. Left out of config deliberately.
+# CAVEAT — fold-mode-specific: β is keyed to MULTI-LEVEL OFI computed by diffing consecutive
+# l2Book snapshots (SnapshotFold::Update, the archive's only feed). The live path currently folds
+# OFI from BBO updates (Reseed). To use this β live, the live OFI fold must match the calibration
+# fold; otherwise recalibrate against the live definition. Not yet consumed (no strategy/loader).
+[ofi_impact]
+window_secs = 10
+fold = "multi_level_snapshot_diff"   # SnapshotFold::Update; see caveat
+# beta (price/flow), r2, n — per asset, week of archive:
+BTC = { beta = 0.0827788, r2 = 0.398, n = 57_464 }
+ETH = { beta = 0.0001253, r2 = 0.529, n = 57_466 }
+SOL = { beta = 0.0000019, r2 = 0.483, n = 57_462 }
+
+# Observed (the 600s session), for sanity — not config:
+#   realized vol/sample ≈ 1.6–2.8e-5 (return space); mean spread BTC ~1.11, ETH ~0.10, SOL ~0.002.
 # Still deferred (bigger estimation): microprice g(I,S) (§2.3).

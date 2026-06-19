@@ -1,10 +1,14 @@
-//! One maker level of a composed target book (ALLOCATOR §3.4).
+//! One maker level of a composed target book.
 
-use base::*;
+use crate::notional::Notional;
+use crate::price::Price;
+use crate::qty::Qty;
 
 /// One resting maker (`Alo`) level of a [`TargetBook`](crate::TargetBook): a tick-valid price,
-/// a lot-valid size, and whether it may only reduce the position. All target-book levels are
-/// maker-only by construction (taker intents take a separate, budgeted path — ALLOCATOR §6),
+/// a lot-valid size, and whether it may only reduce the position. Shared `base` vocabulary
+/// because it is the contract that crosses `strategy` (Allocator output) → `risk` (gate) →
+/// `oms` (diff) — the one type all three speak (ARCHITECTURE: those crates share only `base`).
+/// All target-book levels are maker-only by construction (taker intents take a separate path),
 /// so maker-ness is not a per-level flag.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TargetLevel {
@@ -24,22 +28,22 @@ impl TargetLevel {
     }
 
     /// The level price.
-    pub fn price(&self) -> Price {
+    pub fn price(self) -> Price {
         self.price
     }
 
     /// The level size.
-    pub fn qty(&self) -> Qty {
+    pub fn qty(self) -> Qty {
         self.qty
     }
 
     /// Whether the level may only reduce the position.
-    pub fn is_reduce_only(&self) -> bool {
+    pub fn is_reduce_only(self) -> bool {
         self.reduce_only
     }
 
     /// The level's quote-currency notional `price · qty`.
-    pub fn notional(&self) -> Notional {
+    pub fn notional(self) -> Notional {
         Notional::of(self.price, self.qty)
     }
 }

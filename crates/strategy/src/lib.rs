@@ -11,7 +11,7 @@
 //! [`IntentBuf`], [`Urgency`], the read-only [`InventoryView`] over per-instrument
 //! [`Inventory`] — plus the [`Allocator`]: the deterministic fold that merges same-side,
 //! nets opposing (the self-trade defense), and sizes under a [`Budget`] into one
-//! [`TargetBook`]/[`TargetLevel`] per instrument. The inventory blend + drift lean, the
+//! `base::TargetBook` per instrument (the shared strategy→risk→oms contract). The blend + lean, the
 //! same-level priority policy, and the mm/carry/prediction families land next (open canon
 //! decisions for the first two). One type per module (CONVENTIONS §10), re-exported here.
 //! Depends ONLY on `base` and `signal`. See `docs/strategy/FRAMEWORK.md`, `ALLOCATOR.md`.
@@ -23,8 +23,6 @@ mod inventory;
 mod inventory_view;
 mod quote_intent;
 mod strategy;
-mod target_book;
-mod target_level;
 mod urgency;
 
 pub use allocator::Allocator;
@@ -34,6 +32,4 @@ pub use inventory::Inventory;
 pub use inventory_view::InventoryView;
 pub use quote_intent::QuoteIntent;
 pub use strategy::Strategy;
-pub use target_book::TargetBook;
-pub use target_level::TargetLevel;
 pub use urgency::Urgency;

@@ -6,5 +6,19 @@
 //! emergency shutdown. Runs in the hot loop after composition, before OMS diffing; reads
 //! `signal` for toxicity/volatility-driven defensive widening.
 //!
-//! Phase-0 skeleton (ROADMAP Phase 3 lands the implementation). Depends on
-//! `base` and `signal`. See `docs/RISK.md`.
+//! Phase-3: the pre-trade gate. [`RiskGate::admit`] runs the per-level sanity checks (price
+//! band vs mark, fat-finger size, min-notional, reduce-only — RISK §2) and the per-instrument
+//! inventory cap (RISK §3.1) over a `base::TargetBook`, clamping/scaling/vetoing in place and
+//! returning a [`Verdict`]. Limits ([`Limits`]) are injected config. It takes the position as
+//! a `SignedQty` and `mark` as a `Price` from the engine, since `risk` may not depend on
+//! `strategy`. Aggregate gross/net/leverage scaling (RISK §3.2–3.3) and the posture/kill
+//! state machine (§5–6) land next. One type per module (CONVENTIONS §10), re-exported here.
+//! Depends on `base` and `signal`. See `docs/RISK.md`.
+
+mod limits;
+mod risk_gate;
+mod verdict;
+
+pub use limits::Limits;
+pub use risk_gate::RiskGate;
+pub use verdict::Verdict;

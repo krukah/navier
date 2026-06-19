@@ -7,8 +7,6 @@ use base::*;
 use crate::budget::Budget;
 use crate::intent_buf::IntentBuf;
 use crate::quote_intent::QuoteIntent;
-use crate::target_book::TargetBook;
-use crate::target_level::TargetLevel;
 
 /// The deterministic, pure fold that composes every strategy's [`QuoteIntent`]s into one
 /// [`TargetBook`] per instrument (ALLOCATOR §1). It runs the three pinned quote-composition

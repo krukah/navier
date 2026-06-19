@@ -1,13 +1,13 @@
-//! The composed, per-instrument resting book (ALLOCATOR §3.4).
+//! The composed, per-instrument resting book.
 
-use base::*;
-
+use crate::side::Side;
 use crate::target_level::TargetLevel;
 
-/// The one venue-facing target book the Allocator emits per instrument: a single set of
-/// maker-only quotes, bids and asks each best-first, handed to risk → OMS (ALLOCATOR §1). It
-/// is **non-self-crossing by construction** — opposing intents are netted at compose time
-/// (ALLOCATOR §4.1) — so the best bid is always strictly below the best ask.
+/// The one venue-facing target book composed per instrument: a single set of maker-only
+/// quotes, bids and asks each best-first. Shared `base` vocabulary — the Allocator emits it
+/// (`strategy`), the gate clamps/scales/vetoes it (`risk`), the OMS diffs it (`oms`); those
+/// crates share only `base`. **Non-self-crossing by construction** (opposing intents are
+/// netted at compose time), so the best bid is always strictly below the best ask.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TargetBook {
     bids: Vec<TargetLevel>,
@@ -45,7 +45,7 @@ impl TargetBook {
     }
 
     /// Whether the best bid crosses or locks the best ask — always `false` for a composed
-    /// book; exposed so tests and risk can assert the self-trade invariant.
+    /// book; exposed so tests, risk, and the OMS can assert the self-trade invariant.
     pub fn is_self_crossing(&self) -> bool {
         matches!(
             (self.bids.first(), self.asks.first()),

@@ -22,6 +22,7 @@
 //! One type per module (CONVENTIONS §10), re-exported here. Depends on `base` and `book`.
 //! See `docs/SIGNALS.md`.
 
+mod cdf;
 mod cvd;
 mod depth_imbalance;
 mod exp_decay;
@@ -31,7 +32,10 @@ mod funding_ctx;
 mod level_weights;
 mod multi_ofi;
 mod ofi;
+mod standard_normal;
+mod vpin;
 
+pub use cdf::Cdf;
 pub use cvd::Cvd;
 pub use depth_imbalance::DepthImbalance;
 pub use exp_decay::ExpDecay;
@@ -41,3 +45,5 @@ pub use funding_ctx::FundingCtx;
 pub use level_weights::LevelWeights;
 pub use multi_ofi::MultiOfi;
 pub use ofi::Ofi;
+pub use standard_normal::StandardNormal;
+pub use vpin::Vpin;

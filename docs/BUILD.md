@@ -46,7 +46,7 @@ strategy implementation can start on a sim-backed platform.
 Decisions resolved in SIGNALS §10 — now buildable. Numeric priors are dev/paper values (injected, calibrated later on recorded sessions); spec decisions are binding. The price-impact `β`/R² magnitude and exact per-asset `V` stay calibration (need recorded data), not blockers to building.
 - [x] `signal`: multi-level imbalance `I^(L)` (closed-form, `ρ=0.5`/`L=5`); Python mirror + golden vector. — SIGNALS.md §3, §10
 - [x] `signal`: multi-level OFI `OFI^(L)` — per-level (by index) Cont et al. multi-level OFI, reduces to best-level at L=1, `ρ=0.5`/`L=5` via `LevelWeights`; golden vector (Rust-only → recorded output, no Python reimpl). — SIGNALS.md §4.2–4.3, §10
-- [ ] `signal`: VPIN toxicity — equal-volume buckets, standard-normal BVC, `n=50`, notional-`V` prior; golden vector. — SIGNALS.md §5.3, §10
+- [x] `signal`: VPIN toxicity — equal-volume buckets, bulk classification behind a `Cdf` seam (`StandardNormal` default), `n`/`V` injected; golden vector. — SIGNALS.md §5.3, §10
 - [ ] `signal`: volatility σ — EWMA per `Quote`/`Risk`/`Carry` horizon (τ = 10s/60s/1800s priors), time-aware decay. — SIGNALS.md §6, §10
 - [ ] Expose `I^(L)`/`OFI^(L)`/`vpin`/`σ` on `FeatureSnapshot` and fold them in the engine `Pipeline`; extend the replay-parity `FeatureRow`.
 

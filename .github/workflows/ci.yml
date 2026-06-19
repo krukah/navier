@@ -54,3 +54,7 @@ jobs:
       # when Polars is absent, so this stays pure stdlib in CI.
       - name: Transcode shaping
         run: python3 research/test_transcode.py
+      # Calibration arithmetic over the committed fixture (stdlib; real fits run on captured
+      # mainnet sessions, not in CI).
+      - name: Calibration smoke
+        run: python3 research/test_calibrate.py

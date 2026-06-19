@@ -65,3 +65,11 @@ Draw clean, idiomatic trait seams where a concrete type is really a *policy/deci
 
 ### Deferred — scope/product decision (below the halt: the loop never reaches it)
 - [ ] Cross-venue lead-lag feed (§8) + PREDICTION family: external WS ingestion (Binance/OKX/Coinbase) + `cross_venue/` recording + β_LL calibration. Build only when PREDICTION is greenlit. — SIGNALS.md §8
+
+### Phase 6 — calibration & go-live (post-halt, human-directed)
+Two independent tracks; they converge only at the first testnet order. Calibration needs no account (read-only mainnet feed); the account/keys gate only the write path.
+- [x] Calibration tooling v1: `research/capture.sh` (kick-off-able read-only mainnet record) + `research/calibrate.py` (stdlib fit of the VPIN bucket `V` + vol/spread/volume stats, CI-tested). — RESEARCH.md, SIGNALS §10
+- [ ] Capture a real mainnet session and fit the priors; commit calibrated `SubstrateConfig` values (and wire config-loading into the substrate). Calibrate on **mainnet** data — testnet liquidity is too thin.
+- [ ] OFI impact slope `β`/R² (§4.4) + microprice `g(I,S)` (§2.3): needs the recorded Rust signal-output transcode (`lake/signals/`, SIGNALS §9.3) first.
+- [ ] **Account / crypto (operator, no code; gates the write path):** wallet → testnet USDC faucet → `approveAgent` (agent wallet — trades, can't withdraw) → store agent key as a secret. Confirm steps against the live HL testnet.
+- [ ] **HALT — write path.** HL msgpack/EIP-712 signing, nonces, action send + `scheduleCancel` dead-man's switch — signature-critical, TODO-VERIFY vs the live Python SDK. Needs the agent wallet (above) to test, and explicit go-ahead.

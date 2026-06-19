@@ -37,3 +37,22 @@ Hive-partitioned Parquet (`lake/market_data/stream=…/asset=…/dt=…/part-000
 ```sh
 python3 research/transcode.py /tmp/btc.journal lake --assets BTC,ETH,SOL
 ```
+
+## Calibration workflow
+
+Fit the SIGNALS §10 dev/paper priors from real data — read-only, no account/keys:
+
+```sh
+bash research/capture.sh 600                                   # 10 min of mainnet (public WS) → data/journal/…
+python3 research/calibrate.py data/journal/<session>.journal   # → suggested priors (JSON report)
+```
+
+[`capture.sh`](./capture.sh) records the public feed (no signing — inside the BUILD.md stop
+line); [`calibrate.py`](./calibrate.py) (stdlib over the journal, CI-tested via
+[`test_calibrate.py`](./test_calibrate.py)) fits the VPIN bucket `V` (ELO convention) and
+reports vol/spread/volume stats that sanity-check the σ/microprice priors. The OFI impact slope
+`β` (§4.4) and microprice `g(I,S)` (§2.3) need the recorded Rust signal outputs (SIGNALS §9.3),
+a later pass. **Calibrate on mainnet** (real flow) — testnet liquidity is too thin to fit on;
+testnet is for write-path validation, not parameters.
+
+TODO: tier-2 Parquet *lake* + Polars analysis for multi-day scans.

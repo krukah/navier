@@ -27,5 +27,10 @@ hyperliquid = { workspace = true }
 anyhow = { workspace = true }
 tokio = { workspace = true }
 
+# Test-only: drive the WS `Reader` with a fake message stream (no socket).
+[dev-dependencies]
+futures-util = { workspace = true }
+tokio-tungstenite = { workspace = true }
+
 [lints]
 workspace = true

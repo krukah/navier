@@ -24,7 +24,7 @@ strategy implementation can start on a sim-backed platform.
 
 ### Close Phase 1 — capture correctness
 - [x] Commit a small reference journal fixture; a test reconstructs its book + microprice and asserts invariants, and `research/navier_journal.py` reproduces the same values (parity gate, Gate 1 #3). — RESEARCH.md §1, SIGNALS.md §2
-- [ ] Forced-disconnect resync test: drop the stream mid-session, assert the book recovers cleanly from the next snapshot (Gate 1 #2). — HYPERLIQUID.md §9
+- [x] Forced-disconnect resync test: drop the stream mid-session, assert the book recovers cleanly from the next snapshot (Gate 1 #2). — HYPERLIQUID.md §9
 
 ### Phase 2 — sim & parity
 - [ ] `signal`: `FeatureSnapshot` + closed-form features (microprice anchor, best-level imbalance) over `book`. — SIGNALS.md §1–2

@@ -16,6 +16,7 @@ dependencies = [
  "base",
  "book",
  "engine",
+ "futures-util",
  "hyperliquid",
  "oms",
  "record",
@@ -24,6 +25,7 @@ dependencies = [
  "sim",
  "strategy",
  "tokio",
+ "tokio-tungstenite",
  "venue",
 ]
 

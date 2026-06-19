@@ -29,7 +29,6 @@ strategy implementation can start on a sim-backed platform.
 ### Phase 2 — sim & parity
 - [x] `signal`: `FeatureSnapshot` + closed-form features (microprice anchor, best-level imbalance) over `book`. — SIGNALS.md §1–2
 - [x] `signal`: best-level OFI (§4.1), signed CVD/trade-flow (§5.1), funding context (§7) — fully-pinned accumulators, folded over `base`/`book` types with windows/params injected. — SIGNALS.md §4–7
-- [ ] **BLOCKED (open canon decisions — halt, do not guess):** multi-level OFI depth-weighting + queue-reallocation rule (§4.2–4.3 Open questions: needs a pinned reference impl shared by `book` and the Python fold); VPIN (`V`/`n`/`σ_ΔP` calibration + TODO-VERIFY bulk-classification constant, §5.3); σ horizons (§6) and cross-venue lead-lag feed (§8). — SIGNALS.md §3, §4.2–4.3, §5.3, §6, §8
 - [ ] `sim`: in-memory `venue` (`MarketDataSource` replaying a journal) + virtual `Clock`. — RESEARCH.md §2
 - [ ] `sim`: fill model (maker fill when book trades through a resting level), fees (maker/taker), funding accrual on oracle px, latency. — RESEARCH.md §2
 - [ ] Replay-parity harness: replay a recorded session through the same `signal` paths, assert `FeatureSnapshot` equality (exact fixed-point / tolerance for floats); wire as a gate. — RESEARCH.md §4, CONVENTIONS.md §6
@@ -42,6 +41,12 @@ strategy implementation can start on a sim-backed platform.
 - [ ] `oms`: diff the risk-approved target book into a minimal `OrderPlan` (place/cancel/batchModify) keyed by `Cloid`. — OMS.md
 - [ ] `engine`: wire the full spin loop `book → signal → strategy → allocator → risk → oms → plan`, exercised through `sim`. — RUNTIME.md, ARCHITECTURE.md
 - [ ] Throwaway reference MM (microprice-centered quoter) to prove the loop emits `OrderPlan`s in sim end-to-end. Not calibrated — a placeholder for real strategy work. — MARKET_MAKING.md
+
+### Blocked — needs a human decision (the loop skips these; do not guess)
+These are gated on open canon decisions, not on effort. The loop leaves them for a human and proceeds to the next buildable task.
+- [ ] `signal`: multi-level OFI depth-weighting + queue-reallocation rule — needs a pinned reference impl shared by `book` and the Python fold (SIGNALS §4.2–4.3 Open questions); multi-level imbalance `I^(L)` weights (§3). — SIGNALS.md §3, §4.2–4.3
+- [ ] `signal`: VPIN toxicity — `V`/`n`/`σ_ΔP` calibration set + the TODO-VERIFY bulk-classification constant (SIGNALS §5.3). — SIGNALS.md §5.3
+- [ ] `signal`: volatility σ horizons (§6) and cross-venue lead-lag feed (§8) — calibration + an external recorded feed. — SIGNALS.md §6, §8
 
 ### Stop
 - [ ] **HALT.** Summarize what's built; the platform is ready for research + strategy. Write path, testnet/live, and calibration await human go-ahead.

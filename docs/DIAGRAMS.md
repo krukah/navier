@@ -339,3 +339,55 @@ flowchart TD
     classDef kHot stroke-width:3px;
     classDef kGhost stroke-dasharray:4 3;
 ```
+
+---
+
+## 6. The backtest loop (closed loop, P&L)
+
+Where §5 shows *signals* are identical live vs replay, this shows the full **money path** in `sim`:
+the same `engine::Pipeline` drives orders into an in-memory venue, fills come back, and a ledger
+marks P&L (RESEARCH §3). `app`'s `backtest` subcommand clocks it — the only crate that sees both
+`engine::Pipeline` and `sim`. `Pipeline` carries the **thick hot-path border** (it is the live
+folding code, reused unchanged). The seams from §3 (`FillModel`/`FeeModel`/`LatencyModel`) plug into
+the venue and ledger.
+
+The one edge that matters most is the **loop-back** `OwnFill → Pipeline`: fills are fed on the
+*next* tick, and a placement goes live at `acts_at(t)` so the **strict `live_at < t` gate** means an
+order can never fill the trade it reacted to (the no-self-trade invariant). v1 runs over a recorded
+**WS journal** (it has the trade tape `MakerFill` needs); the `l2Book` archive has no trades, so
+week-long runs await an archive+fills merge.
+
+```mermaid
+flowchart TD
+    journal(["recorded WS journal<br/>L2 · BBO · trades · funding"]):::kExec
+    src("sim::JournalSource<br/>MarketDataSource + VirtualClock"):::kSim
+    pipe["engine::Pipeline<br/>book→signal→strategy→risk→oms"]:::kEngine
+    plan(["OrderPlan<br/>place / cancel / batchModify"]):::kExec
+    venue("sim::SimVenue<br/>match vs trade tape<br/>FillModel · LatencyModel seams"):::kSim
+    fill(["MarketEvent::OwnFill"]):::kVenue
+    ledger("sim::Ledger<br/>position · realized/unrealized<br/>fees · funding"):::kSim
+    report(["Report<br/>PnL · fills · drawdown · Sharpe"]):::kSim
+
+    journal --> src
+    src -->|"market events @ t"| pipe
+    pipe -->|"OrderPlan"| plan
+    plan -->|"apply @ acts_at(t)"| venue
+    venue -->|"OwnFill @ a crossing trade"| fill
+    fill -->|"fed next tick · live_at &lt; t ⇒ no self-trade"| pipe
+    fill -->|"fill px/qty + maker fee"| ledger
+    src -->|"FundingCtx: hourly funding + mark"| ledger
+    ledger --> report
+
+    class pipe kHot;
+
+    classDef kBase fill:#e3e6ea,stroke:#5f6368,color:#102a43;
+    classDef kSub fill:#b2dfdb,stroke:#00897b,color:#102a43;
+    classDef kVenue fill:#d1c4e9,stroke:#5e35b1,color:#102a43;
+    classDef kDecide fill:#c8e6c9,stroke:#2e7d32,color:#102a43;
+    classDef kExec fill:#ffe0b2,stroke:#ef6c00,color:#102a43;
+    classDef kEngine fill:#bbdefb,stroke:#1565c0,color:#102a43;
+    classDef kSim fill:#f8bbd0,stroke:#c2185b,color:#102a43;
+    classDef kApp fill:#fff3b0,stroke:#f9a825,color:#102a43;
+    classDef kHot stroke-width:3px;
+    classDef kGhost stroke-dasharray:4 3;
+```

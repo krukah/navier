@@ -236,25 +236,37 @@ The research layer **does not** place orders, talk to the venue, or run the live
 
 The difference between live and sim is confined to two boundaries: **where events come from** (recorded vs. live WS) and **what happens to an `OrderPlan`** (a fill model vs. a real venue). Everything between those boundaries is the same compiled code. That confinement is what makes parity provable rather than aspirational.
 
-> **SKETCH** — sim venue and clock injection (illustrative):
+**BUILT.** The two boundaries are two `sim` types; the harness that clocks them lives in `app` (the only crate seeing both `engine::Pipeline` and `sim`). The visual is [DIAGRAMS §6](./DIAGRAMS.md):
+
+- **`JournalSource`** — the *source* boundary: a `MarketDataSource` that decodes a recorded journal into `MarketEvent`s and drives a `VirtualClock` from the recorded monotonic stamps.
+- **`SimVenue<L: LatencyModel>`** — the *execution* boundary: tracks our resting orders by `Cloid` (each with its own `FillModel`), applies an `OrderPlan` (place / cancel / batchModify, the last reusing its cloid), and on each event matches the live resting orders against the replayed trade tape, emitting `MarketEvent::OwnFill`s. Placements go live at `acts_at(now)`; matching uses a **strict `live_at < t`** gate, so an order can never fill the trade it reacted to.
+- **`Ledger` + `Report`** — P&L: signed average-cost realized PnL (close-then-open on flips), hour-gated funding on the oracle, mark-to-market from `FundingCtx`, and a sampled equity series. `Report` decomposes `total = realized + funding − fees + unrealized`, with fees on a separate line (the maker-fee sign is the canon's TODO-VERIFY), max drawdown, and a 1s-resampled Sharpe.
+
+> **BUILT** — the boundaries, the event-driven fill seam, and the loop:
 >
 > ```rust
-> // sim
-> pub struct SimVenue<R: EventSource, F: FillModel> {
->     source: R,           // recorded Parquet/journal or synthetic generator
->     fills: F,             // queue/latency/adverse-selection fill model (§3.1)
->     clock: VirtualClock,  // driven from recorded monotonic stamps
-> }
-> impl<R, F> MarketDataSource for SimVenue<R, F> { /* yields recorded MarketEvents in order */ }
-> impl<R, F> ExecutionSink   for SimVenue<R, F> { /* applies OrderPlan to the fill model */ }
+> // sim — source boundary
+> pub struct JournalSource<R> { /* impl MarketDataSource; drives a VirtualClock */ }
 >
+> // sim — execution boundary: our resting orders matched against the trade tape
+> pub struct SimVenue<L: LatencyModel> { /* resting by Cloid (FillModel each), depth/touch */ }
+> impl<L: LatencyModel> SimVenue<L> {
+>     fn apply_plan(&mut self, plans: &BTreeMap<AssetId, OrderPlan>, now: MonoInstant); // live @ acts_at(now)
+>     fn on_event(&mut self, event: &MarketEvent, now: MonoInstant) -> Vec<MarketEvent>; // → OwnFills
+> }
+>
+> // sim — one FillModel per resting order, driven event-by-event off the public trade tape
 > pub trait FillModel {
->     /// Decide whether/when/how a resting or aggressing order fills,
->     /// given the order, the reconstructed book at submit time, and the
->     /// forward event stream (trades crossing our level, book moves).
->     fn resolve(&mut self, order: &RestingOrder, ctx: &MarketCtx<'_>) -> FillOutcome;
+>     fn on_trade(&mut self, aggressor: Side, exec: Exec) -> Qty; // size newly filled by this print
+>     fn remaining(&self) -> Qty;
 > }
 > ```
+>
+> The closed loop (`app`, per market event in recorded order): feed the previous step's `OwnFill`s
+> to the pipeline → `pipeline.on_events([event])` → `venue.apply_plan(plans)` → `venue.on_event(event)`
+> → fold fills/funding/marks into the `Ledger`, carrying this step's fills to the next. v1 runs over a
+> recorded **WS journal** (it carries the trade tape); the `l2Book` archive has no trades, so week-long
+> runs need an archive+fills merge (§1.5 follow-on).
 
 ### 3.1 Fill modeling — queue position, latency, adverse selection
 

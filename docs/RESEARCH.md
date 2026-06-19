@@ -153,6 +153,50 @@ Conventions:
 
 ---
 
+## 1.5 Historical archive ingestion (third data tier) — SPEC, pending review
+
+Self-recording the live WS (§1) gives fidelity and is the **only** valid input to the parity gate (§4.2) — it tests our own capture→replay path against itself. It does **not** give *scale*: a calibration like the OFI impact slope `β` (SIGNALS §4.4) wants thousands of intervals, and dribbling out live captures is the slow way there. Public historical archives are the scale play. This tier ingests them for **calibration only**; parity stays self-recorded.
+
+**The resolution rule (decides which source serves which signal).** A signal's data need is set by its time resolution:
+
+| Calibration target | Needs | Archive fit |
+| --- | --- | --- |
+| OFI `β`/R² (§4.4), microprice `g(I,S)` (§2.3) | sub-second book deltas | only a **sub-second** L2 archive; 1-min is useless here |
+| VPIN bucket `V`, CVD | trade/fill tape | fills datasets — well served |
+| realized σ, spread stats | mid series / candles | 1s candles or any L2 — fine |
+| funding carry | hourly funding on oracle | `/info` `fundingHistory` REST (no S3) |
+| live==sim parity (§4.2) | our normalized WS stream | **self-record only** — never archive |
+
+The signal that motivated this (`β`) is the one most resolution-sensitive — the cheap archives may be too coarse for it. Hence inspect-first.
+
+**Sources — verified schemas** (byte-level cadence inspection still pending AWS creds; see blockers):
+
+- **HL official archive** — `s3://hyperliquid-archive/market_data/{YYYYMMDD}/{hour}/l2Book/{coin}.lz4`. Requester-pays; LZ4-compressed newline-delimited JSON; **L2 book snapshots only** (no trades). Per-line schema (confirmed from a community parser):
+  ```
+  { "time": <wall string>, "raw": { "data": { "time": <ms int>, "levels": [ [bids…], [asks…] ] } } }
+  ```
+  each level `{ "px": <decimal str>, "sz": <decimal str>, "n": <order count> }`; `levels[0]`=bids, `levels[1]`=asks. **In-file cadence is the make-or-break unknown** — it captures the `l2Book` channel, which HL pushes ~sub-second on change, so it *may* support OFI; confirm by decompressing one file (TODO-VERIFY). Updated ~monthly, gaps possible. Trades live separately in `s3://hl-mainnet-node-data/node_fills_by_block` (node data).
+- **Reservoir (Hydromancer)** — `s3://hydromancer-reservoir/by_dex/{dex}/…`, requester-pays, **Parquet**:
+  - orderbook `…/orderbook/1m/{asset_class}/date=YYYY-MM-DD/{coin}.parquet` — cols `block_time_ms:i64`, `block_number:u64`, `bids`/`asks: list<struct<px:str, sz:str, n:u32>>` (≤20 levels). **1-minute cadence** → good for VPIN/σ context, **too coarse for OFI**.
+  - fills `…/fills/perp/all/date=YYYY-MM-DD/` — cols `coin`, `price`, `size`, `side` (buy/sell), `direction`, `timestamp(ms)`, `is_liquidation`, `twap_id`, `builder`. Updated daily. **This is the CVD/VPIN source.**
+  - candles `…/candles/1s/…` — 1s OHLCV (realized-σ sanity).
+
+**Transcoder design (parity-preserving).** Calibration must run through the **same** `signal::Substrate`, never a Python reimplementation of the accumulators (the §4.3 contract, the whole point of §1.5 existing alongside `lake/signals`). So the pipeline is **archive → `MarketEvent` stream → `sim::Replay` → signals CSV → `calibrate.py`**, identical to the self-recorded path — only the source differs:
+
+- L2 snapshot record → `MarketEvent::L2Snapshot` (px/sz decimal strings → `Price`/`Qty` fixed-point newtypes at the seam; reject on tick/lot violation).
+- fill record → `MarketEvent::Trade` (side→aggressor); funding from `fundingHistory` REST → `MarketEvent::FundingCtx`.
+- The reader slots in beside `JournalSource` as another `MarketDataSource`, merging the two streams in `t_mono`/`time` order.
+
+**Open placement decision (for review):** LZ4-NDJSON (HL official) is cheap to read in Rust (`lz4_flex` + `serde_json` in a research-only bin — *not* the hot path); Parquet (Reservoir) stays Python-side per the §1.3 "read side is Python" rule. Two viable shapes: (a) a Rust archive source for the HL official `.lz4` + a small Python parquet→NDJSON pre-step for Reservoir, both feeding the Rust `Replay`; or (b) a Python `archive_to_journal` that emits our tier-1 journal — rejected, it forks the journal encoder (parity hazard). Leaning (a). Confirm before building.
+
+**Blockers / TODO-VERIFY (why this is spec-only):**
+
+- **AWS creds + cost.** Every candidate source is **requester-pays** — needs the operator's *personal* AWS creds (the only local profile is an expired `cftc-demo` work SSO; not to be used for personal data egress). Cost is small (~$0.09/GB; days of one coin ≈ cents-to-dollars).
+- **HL official in-file cadence** — decompress one `.lz4`, measure inter-snapshot Δt. Sub-second ⇒ OFI-capable and it becomes the primary; coarse ⇒ OFI stays self-recorded, archive serves only VPIN/σ/CVD/funding.
+- **Field encodings** — string px/sz → newtype rounding; `block_time_ms` vs event `time`; bid/ask ordering; coin→`AssetId` mapping (Reservoir encodes coin in the filename, no column).
+
+---
+
 ## 2. Python / Polars research layer
 
 The research layer reads `lake/` Parquet with Polars (lazy, out-of-core), and exists to do three things the Rust live path deliberately does not: _explore_, _calibrate_, and _validate_.

@@ -31,7 +31,7 @@ fn harness_trajectory_matches_the_cross_language_contract() {
             .unwrap();
 
     let mut source = JournalSource::open(journal.as_slice()).unwrap();
-    let rows = Replay::new(u64::MAX).run(&mut source);
+    let rows = Replay::new().run(&mut source);
     assert_eq!(rows.len() as u64, expected["frames"].as_u64().unwrap());
 
     // The first row is the seed snapshot: its closed-form fair value is the parity contract.
@@ -53,6 +53,10 @@ fn harness_trajectory_matches_the_cross_language_contract() {
         first.microprice.unwrap(),
         fs_exp["microprice"].as_f64().unwrap(),
     );
+    approx(
+        first.depth_imbalance.unwrap(),
+        fs_exp["depth_imbalance_l5_rho0_5"].as_f64().unwrap(),
+    );
 
     // The funding context is carried by the trajectory once the asset-ctx event replays.
     let ctx_exp = &expected["asset_ctx"];
@@ -70,7 +74,7 @@ fn harness_trajectory_matches_the_cross_language_contract() {
 #[test]
 fn replay_of_the_reference_session_is_deterministic() {
     let journal = fs::read(fixtures().join("reference.journal")).unwrap();
-    let run = || Replay::new(u64::MAX).run(&mut JournalSource::open(journal.as_slice()).unwrap());
+    let run = || Replay::new().run(&mut JournalSource::open(journal.as_slice()).unwrap());
     let (a, b) = (run(), run());
     assert!(
         a.len() == b.len() && a.iter().zip(&b).all(|(x, y)| x.parity_eq(y, 0.0)),

@@ -1,57 +1,21 @@
 //! The replay-parity harness: a recorded session → the signal substrate → a feature
 //! trajectory (RESEARCH §4, CONVENTIONS §6).
 
-use std::collections::BTreeMap;
-
 use base::{AssetId, MonoInstant};
 use book::Book;
-use signal::{Cvd, Fair, FundingCtx, Ofi};
+use signal::{Fair, Horizon, Substrate, SubstrateConfig};
 use venue::{MarketDataSource, MarketEvent};
 
 use crate::feature_row::FeatureRow;
 
-/// Per-instrument substrate state — the same `book` + `signal` accumulators the live engine
-/// folds events into, so replaying a recorded stream exercises the **same** signal paths
-/// (ADR-0003). Reseeds the OFI accumulator on each snapshot, matching the resync rule.
-#[derive(Default)]
-struct AssetState {
-    book: Book,
-    cvd: Cvd,
-    ofi: Ofi,
-    funding: Option<FundingCtx>,
-}
-
-impl AssetState {
-    fn row(&mut self, asset: AssetId, t: MonoInstant, window: u64) -> FeatureRow {
-        let fair = Fair::from_book(&self.book);
-        FeatureRow {
-            t_mono: t,
-            asset,
-            best_bid: self.book.best_bid().map(|l| l.price()),
-            best_ask: self.book.best_ask().map(|l| l.price()),
-            mid: fair.mid(),
-            spread: fair.spread(),
-            imbalance: fair.imbalance(),
-            microprice: fair.microprice(),
-            cvd: self.cvd.cvd(),
-            ofi: self.ofi.ofi(t, window),
-            oracle: self.funding.map(|f| f.oracle()),
-            mark: self.funding.map(|f| f.mark()),
-        }
-    }
-}
-
-/// Drives a recorded `MarketEvent` stream through the signal substrate, emitting one
+/// Drives a recorded `MarketEvent` stream through the shared signal [`Substrate`] — the
+/// **same** book/accumulator code the live engine folds events into — emitting one
 /// [`FeatureRow`] per event. The trajectory is the parity artifact: two replays of one
 /// session (or a live vs sim run) must produce row sequences that agree under
 /// [`FeatureRow::parity_eq`] — exact for fixed-point, within `ε_sig` for floats (RESEARCH §4.2).
-///
-/// `ofi_window` is the injected OFI/flow window (nanoseconds); the harness reproduces it
-/// identically across replays so the windowed features are themselves a parity surface.
-#[derive(Default)]
+/// Folding through one `Substrate` is what makes live==sim structural, not coincidental.
 pub struct Replay {
-    ofi_window: u64,
-    assets: BTreeMap<AssetId, AssetState>,
+    substrate: Substrate,
 }
 
 /// The event's instrument and monotonic ordering key.
@@ -66,49 +30,82 @@ fn key(event: &MarketEvent) -> (AssetId, MonoInstant) {
     }
 }
 
+impl Default for Replay {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl Replay {
-    /// A harness with the given OFI/flow window (nanoseconds on the monotonic clock).
-    pub fn new(ofi_window: u64) -> Self {
+    /// A harness with the default signal config (SIGNALS §10 priors).
+    pub fn new() -> Self {
+        Self::with_config(SubstrateConfig::default())
+    }
+
+    /// A harness with an explicit signal config (windows, weights, half-lives — SIGNALS §10).
+    pub fn with_config(config: SubstrateConfig) -> Self {
         Self {
-            ofi_window,
-            assets: BTreeMap::new(),
+            substrate: Substrate::new(config),
         }
     }
 
-    /// Fold one event into the affected instrument's substrate and snapshot its features. A
-    /// snapshot reseeds the book and OFI; a BBO refreshes the touch; a trade folds CVD; a
-    /// funding update refreshes the context. Own-order/fill events carry no market feature and
-    /// produce a plain snapshot of current state.
+    /// Fold one event into the substrate and snapshot the affected instrument's features.
+    /// Own-order/fill events carry no market feature and produce a plain snapshot of state.
     pub fn observe(&mut self, event: &MarketEvent) -> FeatureRow {
         let (asset, t) = key(event);
-        let state = self.assets.entry(asset).or_default();
         match event {
             MarketEvent::L2Snapshot { bids, asks, .. } => {
-                state.book.apply_snapshot(bids, asks);
-                state
-                    .ofi
-                    .reseed(state.book.best_bid(), state.book.best_ask());
+                self.substrate.apply_snapshot(asset, bids, asks, t)
             }
-            MarketEvent::Bbo { bid, ask, .. } => {
-                state.book.apply_bbo(*bid, *ask);
-                state
-                    .ofi
-                    .update(state.book.best_bid(), state.book.best_ask(), t);
-            }
+            MarketEvent::Bbo { bid, ask, .. } => self.substrate.apply_bbo(asset, *bid, *ask, t),
             MarketEvent::Trade { trade, .. } => {
-                state.cvd.update(trade.aggressor, trade.exec.qty(), t);
+                self.substrate
+                    .apply_trade(trade.asset, trade.aggressor, trade.exec, t)
             }
             MarketEvent::FundingCtx {
                 oracle,
                 mark,
                 funding,
                 ..
-            } => {
-                state.funding = Some(FundingCtx::new(*oracle, *mark, *funding));
-            }
+            } => self
+                .substrate
+                .apply_funding(asset, *oracle, *mark, *funding),
             MarketEvent::OwnOrderUpdate { .. } | MarketEvent::OwnFill { .. } => {}
         }
-        state.row(asset, t, self.ofi_window)
+        self.row(asset, t)
+    }
+
+    /// Materialize the substrate at time `t` and project the row for `asset`.
+    fn row(&mut self, asset: AssetId, t: MonoInstant) -> FeatureRow {
+        let (fair, features) = self.substrate.materialize(t);
+        let i = asset.index() as usize;
+        let f = fair
+            .get(i)
+            .copied()
+            .unwrap_or_else(|| Fair::from_book(&Book::new()));
+        let d = features.get(i).copied().unwrap_or_default();
+        let touch = self.substrate.book(asset);
+        FeatureRow {
+            t_mono: t,
+            asset,
+            best_bid: touch.and_then(Book::best_bid).map(|l| l.price()),
+            best_ask: touch.and_then(Book::best_ask).map(|l| l.price()),
+            mid: f.mid(),
+            spread: f.spread(),
+            imbalance: f.imbalance(),
+            microprice: f.microprice(),
+            depth_imbalance: d.depth_imbalance(),
+            cvd: d.cvd(),
+            ofi: d.ofi(),
+            vpin: d.vpin(),
+            sigma: [
+                d.sigma(Horizon::Quote),
+                d.sigma(Horizon::Risk),
+                d.sigma(Horizon::Carry),
+            ],
+            oracle: d.funding().map(|x| x.oracle()),
+            mark: d.funding().map(|x| x.mark()),
+        }
     }
 
     /// Replay an entire source into a feature trajectory.
@@ -185,7 +182,7 @@ mod tests {
 
     fn replay(buf: &[u8]) -> Vec<FeatureRow> {
         let mut source = JournalSource::open(buf).unwrap();
-        Replay::new(u64::MAX).run(&mut source)
+        Replay::new().run(&mut source)
     }
 
     #[test]
@@ -207,6 +204,8 @@ mod tests {
         assert!((rows[0].imbalance.unwrap() - 0.6).abs() <= 1e-9);
         assert!((rows[0].microprice.unwrap() - 100.3).abs() <= 1e-9);
         assert_eq!(rows[0].cvd, 0.0);
+        // I^(L) over the single-level snapshot reduces to best-level I (0.6).
+        assert!((rows[0].depth_imbalance.unwrap() - 0.6).abs() <= 1e-9);
         // A buy-aggressor trade of 1.5 lifts CVD.
         assert!((rows[1].cvd - 1.5).abs() <= 1e-9);
         // Funding context arrives on the last event.

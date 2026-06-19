@@ -9,8 +9,8 @@ use base::{AssetId, MonoInstant, Price};
 ///
 /// Parity follows SIGNALS §9.1: quantities that reach an intent are `base` fixed-point and
 /// compared **exactly** (`best_bid`/`best_ask`/`oracle`/`mark`); the intermediate `f64`
-/// features (mid, spread, imbalance, microprice, CVD, OFI) are compared within the per-signal
-/// tolerance `ε_sig`, which absorbs only float reduction-order differences.
+/// features (mid, spread, imbalance, microprice, `I^(L)`, OFI, CVD, VPIN, σ) are compared
+/// within the per-signal tolerance `ε_sig`, which absorbs only float reduction-order differences.
 #[derive(Clone, Debug)]
 pub struct FeatureRow {
     /// The event's monotonic ordering key.
@@ -29,10 +29,16 @@ pub struct FeatureRow {
     pub imbalance: Option<f64>,
     /// Microprice anchor `P_micro`.
     pub microprice: Option<f64>,
+    /// Depth-weighted imbalance `I^(L)`.
+    pub depth_imbalance: Option<f64>,
     /// Cumulative signed trade-flow `CVD`.
     pub cvd: f64,
-    /// Order-flow imbalance over the harness window `OFI_k`.
+    /// Multi-level order-flow imbalance over the harness window `OFI^(L)`.
     pub ofi: f64,
+    /// VPIN toxicity (`None` until the bucket window fills).
+    pub vpin: Option<f64>,
+    /// σ in price units per `Quote`/`Risk`/`Carry` horizon (`Horizon::index` order).
+    pub sigma: [Option<f64>; 3],
     /// Oracle price from the latest funding context (fixed-point, exact).
     pub oracle: Option<Price>,
     /// Mark price from the latest funding context (fixed-point, exact).
@@ -62,6 +68,13 @@ impl FeatureRow {
             && close(self.spread, other.spread, eps)
             && close(self.imbalance, other.imbalance, eps)
             && close(self.microprice, other.microprice, eps)
+            && close(self.depth_imbalance, other.depth_imbalance, eps)
+            && close(self.vpin, other.vpin, eps)
+            && self
+                .sigma
+                .iter()
+                .zip(&other.sigma)
+                .all(|(a, b)| close(*a, *b, eps))
             && (self.cvd - other.cvd).abs() <= eps
             && (self.ofi - other.ofi).abs() <= eps
     }
@@ -81,8 +94,11 @@ mod tests {
             spread: Some(1.0),
             imbalance: Some(0.6),
             microprice: Some(100.3),
+            depth_imbalance: Some(0.58),
             cvd: 4.0,
             ofi: -1.0,
+            vpin: Some(0.4),
+            sigma: [Some(1.2), None, None],
             oracle: Some(Price::from_mantissa(100)),
             mark: Some(Price::from_mantissa(101)),
         }

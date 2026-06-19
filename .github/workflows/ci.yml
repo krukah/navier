@@ -58,3 +58,6 @@ jobs:
       # mainnet sessions, not in CI).
       - name: Calibration smoke
         run: python3 research/test_calibrate.py
+      # VPIN-bucket arithmetic (stdlib; the real fit hits requester-pays S3 via DuckDB, offline).
+      - name: Reservoir VPIN smoke
+        run: python3 research/test_reservoir.py

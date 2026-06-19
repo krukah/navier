@@ -1,20 +1,21 @@
-# Signal calibration — v3 (dev/paper).
+# Signal calibration — v4 (dev/paper).
 #
-# VPIN buckets fit by `research/calibrate.py` from a 600s mainnet session captured 2026-06-19
-# (BTC/ETH/SOL, ~23.9k events, read-only public feed). Supersedes the 45s v1 sample, which
-# underestimated the alt buckets by ~3-4× — a short window catches an unrepresentative slice of
-# turnover. v3 adds the OFI price-impact slope β (below), fit on a week of the HL historical
-# archive. Still dev/paper, not production-tuned: refit across sessions/times-of-day and
+# Both the VPIN buckets and the OFI β are now fit on a *week* of bulk historical data
+# (2026-05-26..06-01), not a short live capture. Buckets: `research/reservoir_vpin.py` over
+# Reservoir's Hyperliquid fills (~8M trades). β: `calibrate.py ofi_impact` over the HL l2Book
+# archive (below). Still dev/paper, not production-tuned: refit across weeks/regimes and
 # walk-forward validate before real sizing. This file is the calibration artifact; the loader
 # that feeds it into SubstrateConfig (via `with_vpin_bucket`) lands with the backtest/live runner.
 
-# VPIN volume-bucket size, per instrument, in notional USDC (ELO convention: avg daily
-# volume / 50). Per-asset because turnover spans ~24× across the universe (`SubstrateConfig`
-# resolves these via `with_vpin_bucket`; `n = 50` and the `σ_ΔP` window stay global).
+# VPIN volume-bucket size, per instrument, in notional USDC (ELO convention: avg daily *one-sided*
+# traded volume / 50). One-sided because Reservoir `all` fills record both counterparties (a buy
+# and a sell fill per trade) — sum(price·size) is 2× volume, halved. Per-asset because turnover
+# spans ~14× across the universe (`SubstrateConfig` resolves these via `with_vpin_bucket`; `n = 50`
+# and the `σ_ΔP` window stay global).
 [vpin_bucket_usd]
-BTC = 88_227_467   # ~$4.41B/day  (v1 45s: 53.8M)
-ETH = 15_409_085   # ~$770M/day   (v1 45s: 5.2M)
-SOL = 3_753_950    # ~$188M/day   (v1 45s: 984k)
+BTC = 46_411_681   # ~$2.32B/day one-sided  (600s v2: 88.2M — that 10-min slice ran ~1.9× hot)
+ETH = 15_046_299   # ~$752M/day  one-sided  (600s v2: 15.4M — confirmed, ~unchanged)
+SOL = 3_313_728    # ~$166M/day  one-sided  (600s v2: 3.75M — ~12% lower)
 
 # Global signal priors (unchanged from SIGNALS §10 — not yet data-refit).
 [multi_level]

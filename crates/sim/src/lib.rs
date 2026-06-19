@@ -18,18 +18,25 @@
 //! Magnitudes (fee rates, latency offsets) and the empirical latency distributions are
 //! injected/calibration; the maker-fee **sign** is TODO-VERIFY (RESEARCH §3.1).
 //!
-//! The replay-parity harness lands next. See `docs/RESEARCH.md`.
+//! [`Replay`] is the parity harness: it drives a recorded session through the **same**
+//! `book`/`signal` paths the live engine uses and emits a [`FeatureRow`] trajectory, the
+//! artifact two runs (or live vs sim) must agree on bit-for-bit / within `ε_sig` (RESEARCH §4).
+//! See `docs/RESEARCH.md`.
 
+mod feature_row;
 mod fees;
 mod funding;
 mod journal_source;
 mod latency;
 mod maker_fill;
+mod replay;
 mod virtual_clock;
 
+pub use feature_row::FeatureRow;
 pub use fees::Fees;
 pub use funding::Funding;
 pub use journal_source::JournalSource;
 pub use latency::Latency;
 pub use maker_fill::MakerFill;
+pub use replay::Replay;
 pub use virtual_clock::VirtualClock;

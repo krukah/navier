@@ -29,6 +29,7 @@ mod fair;
 mod feature_snapshot;
 mod funding_ctx;
 mod level_weights;
+mod multi_ofi;
 mod ofi;
 
 pub use cvd::Cvd;
@@ -38,4 +39,5 @@ pub use fair::Fair;
 pub use feature_snapshot::FeatureSnapshot;
 pub use funding_ctx::FundingCtx;
 pub use level_weights::LevelWeights;
+pub use multi_ofi::MultiOfi;
 pub use ofi::Ofi;

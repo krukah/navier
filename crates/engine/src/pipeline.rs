@@ -38,8 +38,20 @@ where
     /// Wire the pipeline from its strategies, the per-instrument composition [`Budget`], the
     /// risk [`Limits`], and the [`Oms`], with the default signal config (SIGNALS §10 priors).
     pub fn new(strategies: Vec<S>, budget: Budget, limits: Limits, oms: Oms) -> Self {
+        Self::with_config(strategies, budget, limits, oms, SubstrateConfig::default())
+    }
+
+    /// As [`Pipeline::new`], but with an explicit signal [`SubstrateConfig`] — e.g. one loaded
+    /// from the calibration artifact (`config/calibration.toml`) instead of the §10 priors.
+    pub fn with_config(
+        strategies: Vec<S>,
+        budget: Budget,
+        limits: Limits,
+        oms: Oms,
+        config: SubstrateConfig,
+    ) -> Self {
         Self {
-            substrate: Substrate::new(SubstrateConfig::default()),
+            substrate: Substrate::new(config),
             inventories: BTreeMap::new(),
             strategies,
             allocator: Portfolio::default(),

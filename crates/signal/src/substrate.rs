@@ -56,6 +56,36 @@ impl SubstrateConfig {
         self
     }
 
+    /// Override the depth `L` for the multi-level features.
+    pub fn with_levels(mut self, levels: u8) -> Self {
+        self.levels = levels;
+        self
+    }
+
+    /// Override the exponential depth-weight decay `ρ`.
+    pub fn with_rho(mut self, rho: f64) -> Self {
+        self.rho = rho;
+        self
+    }
+
+    /// Override the VPIN rolling window `n` (in buckets).
+    pub fn with_vpin_window(mut self, window: u8) -> Self {
+        self.vpin_window = window;
+        self
+    }
+
+    /// Override the σ EWMA half-lives (nanoseconds) for `Quote` / `Risk` / `Carry`.
+    pub fn with_halflives(mut self, halflives: [u64; 3]) -> Self {
+        self.halflives = halflives;
+        self
+    }
+
+    /// Override the trailing window (nanoseconds) for the multi-level OFI read.
+    pub fn with_ofi_window(mut self, window: u64) -> Self {
+        self.ofi_window = window;
+        self
+    }
+
     /// Depth `L` for the multi-level features.
     pub fn levels(&self) -> u8 {
         self.levels

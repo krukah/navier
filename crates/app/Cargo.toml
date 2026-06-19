@@ -27,6 +27,8 @@ hyperliquid = { workspace = true }
 anyhow = { workspace = true }
 tokio = { workspace = true }
 lz4_flex = { workspace = true }
+serde = { workspace = true }
+toml = { workspace = true }
 
 # Test-only: drive the WS `Reader` with a fake message stream (no socket).
 [dev-dependencies]

@@ -23,9 +23,11 @@ use record::{
 use sim::{FeatureRow, JournalSource, Replay, SnapshotFold};
 use venue::MarketEvent;
 
+mod calibration;
 mod mono_clock;
 mod system_wall;
 
+use calibration::Calibration;
 use mono_clock::MonoClock;
 use system_wall::SystemWall;
 
@@ -58,13 +60,17 @@ async fn main() -> Result<()> {
             (Some(channel), Some(coin)) => probe(channel, coin).await,
             _ => usage(),
         },
+        Some("config") => match args.next() {
+            Some(path) => show_config(path).await,
+            None => usage(),
+        },
         _ => usage(),
     }
 }
 
 fn usage() -> Result<()> {
     eprintln!(
-        "navier {} — usage:\n  navier tape [secs]            live tape via read→ring→engine\n  navier record <file> [secs]  record the live feed to a journal\n  navier replay <file>         read a journal back and verify every frame\n  navier signals <file> <csv>  replay a journal → signal-output CSV (calibration input)\n  navier archive-signals <dir> <csv>  replay the l2Book archive → signal-output CSV",
+        "navier {} — usage:\n  navier tape [secs]            live tape via read→ring→engine\n  navier record <file> [secs]  record the live feed to a journal\n  navier replay <file>         read a journal back and verify every frame\n  navier signals <file> <csv>  replay a journal → signal-output CSV (calibration input)\n  navier archive-signals <dir> <csv>  replay the l2Book archive → signal-output CSV\n  navier config <toml>         load a calibration TOML → resolved SubstrateConfig (against live meta)",
         env!("CARGO_PKG_VERSION")
     );
     Ok(())
@@ -106,6 +112,35 @@ where
 async fn probe(channel: String, coin: String) -> Result<()> {
     for frame in hyperliquid::probe_frames(HL_WS, &channel, &coin, 3).await? {
         println!("{frame}");
+    }
+    Ok(())
+}
+
+/// Load a calibration TOML, resolve its per-asset VPIN buckets against the live HL universe, and
+/// print the `SubstrateConfig` the engine `Pipeline` would run with — the calibration-wiring check
+/// (there is no live `Pipeline` binary yet; this exercises the loader end-to-end). RESEARCH §1.5.
+async fn show_config(path: String) -> Result<()> {
+    let universe = configured_universe().await?;
+    let calibration = Calibration::load(&path)?;
+    let config = calibration.to_substrate_config(&universe);
+    println!("{path} → SubstrateConfig (universe {:?})", universe.coins());
+    println!(
+        "  levels {}  rho {}  vpin_window {}  ofi_window {}ns  halflives {:?}ns",
+        config.levels(),
+        config.rho(),
+        config.vpin_window(),
+        config.ofi_window(),
+        config.halflives(),
+    );
+    for coin in calibration.vpin_buckets().keys() {
+        match universe.resolve(coin) {
+            Some(asset) => println!(
+                "  vpin_bucket {coin:<5} (asset {:>2}) = ${:.0}",
+                asset.index(),
+                config.vpin_bucket(asset).as_f64()
+            ),
+            None => println!("  vpin_bucket {coin:<5}  — skipped (not in universe)"),
+        }
     }
     Ok(())
 }

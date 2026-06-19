@@ -22,11 +22,13 @@ dependencies = [
  "oms",
  "record",
  "risk",
+ "serde",
  "signal",
  "sim",
  "strategy",
  "tokio",
  "tokio-tungstenite",
+ "toml",
  "venue",
 ]
 

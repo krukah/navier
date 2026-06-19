@@ -1,4 +1,4 @@
-# Research & Backtesting (Polyglot)
+# Research & Backtesting (Rust)
 
 > Canon: see the design canon and [../GLOSSARY.md](./GLOSSARY.md). Siblings: [./RUNTIME.md](./RUNTIME.md), [./HYPERLIQUID.md](./venue/HYPERLIQUID.md), [./FRAMEWORK.md](./strategy/FRAMEWORK.md), [./MARKET_MAKING.md](./strategy/MARKET_MAKING.md), [./SIGNALS.md](./SIGNALS.md), [./RISK.md](./RISK.md), [./OMS.md](./OMS.md).
 >

@@ -42,11 +42,16 @@ strategy implementation can start on a sim-backed platform.
 - [x] `engine`: wire the full spin loop `book → signal → strategy → allocator → risk → oms → plan`, exercised through `sim`. — RUNTIME.md, ARCHITECTURE.md
 - [x] Throwaway reference MM (microprice-centered quoter) to prove the loop emits `OrderPlan`s in sim end-to-end. Not calibrated — a placeholder for real strategy work. — MARKET_MAKING.md
 
-### Blocked — needs a human decision (the loop skips these; do not guess)
-These are gated on open canon decisions, not on effort. The loop leaves them for a human and proceeds to the next buildable task.
-- [ ] `signal`: multi-level OFI depth-weighting + queue-reallocation rule — needs a pinned reference impl shared by `book` and the Python fold (SIGNALS §4.2–4.3 Open questions); multi-level imbalance `I^(L)` weights (§3). — SIGNALS.md §3, §4.2–4.3
-- [ ] `signal`: VPIN toxicity — `V`/`n`/`σ_ΔP` calibration set + the TODO-VERIFY bulk-classification constant (SIGNALS §5.3). — SIGNALS.md §5.3
-- [ ] `signal`: volatility σ horizons (§6) and cross-venue lead-lag feed (§8) — calibration + an external recorded feed. — SIGNALS.md §6, §8
+### Phase 4 — signal completion (decisions made; SIGNALS §10 "Decided defaults")
+Decisions resolved in SIGNALS §10 — now buildable. Numeric priors are dev/paper values (injected, calibrated later on recorded sessions); spec decisions are binding. The price-impact `β`/R² magnitude and exact per-asset `V` stay calibration (need recorded data), not blockers to building.
+- [ ] `signal`: multi-level imbalance `I^(L)` (closed-form, `ρ=0.5`/`L=5`); Python mirror + golden vector. — SIGNALS.md §3, §10
+- [ ] `signal`: multi-level OFI `OFI^(L)` — price-keyed size-delta over top-`L`, `ρ=0.5`/`L=5`; golden vector (Rust-only → recorded output, no Python reimpl). — SIGNALS.md §4.2–4.3, §10
+- [ ] `signal`: VPIN toxicity — equal-volume buckets, standard-normal BVC, `n=50`, notional-`V` prior; golden vector. — SIGNALS.md §5.3, §10
+- [ ] `signal`: volatility σ — EWMA per `Quote`/`Risk`/`Carry` horizon (τ = 10s/60s/1800s priors), time-aware decay. — SIGNALS.md §6, §10
+- [ ] Expose `I^(L)`/`OFI^(L)`/`vpin`/`σ` on `FeatureSnapshot` and fold them in the engine `Pipeline`; extend the replay-parity `FeatureRow`.
+
+### Deferred — needs a scope/product decision (not effort)
+- [ ] Cross-venue lead-lag feed (§8) + PREDICTION family: external WS ingestion (Binance/OKX/Coinbase) + `cross_venue/` recording + β_LL calibration. Build only when PREDICTION is greenlit. — SIGNALS.md §8
 
 ### Stop
 - [x] **HALT.** The infra foundation is built: Phase 1 (capture correctness) and Phase 2 (sim & parity) closed, Phase 3 (engine infra, sim-only) closed. The sim-backed platform runs the full `book → signal → strategy → allocator → risk → oms → plan` loop end-to-end, with a cross-language parity gate and a reference (uncalibrated) MM. **Awaiting human go-ahead:** the HL write path (msgpack/EIP-712 signing, nonces, action send — TODO-VERIFY vs live SDK), testnet/live orders, strategy calibration (γ/σ/A/κ, betas, fill assumptions), and the Blocked items above (open canon decisions: multi-level OFI reallocation reference, VPIN `V`/`n`/`σ_ΔP` + bulk-class constant, σ horizons, lead-lag feed). Risk/OMS follow-ups noted inline (aggregate exposure scaling, posture/kill state machine, OrderState/reconciliation).

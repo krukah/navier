@@ -30,7 +30,7 @@ strategy implementation can start on a sim-backed platform.
 - [x] `signal`: `FeatureSnapshot` + closed-form features (microprice anchor, best-level imbalance) over `book`. — SIGNALS.md §1–2
 - [x] `signal`: best-level OFI (§4.1), signed CVD/trade-flow (§5.1), funding context (§7) — fully-pinned accumulators, folded over `base`/`book` types with windows/params injected. — SIGNALS.md §4–7
 - [x] `sim`: in-memory `venue` (`MarketDataSource` replaying a journal) + virtual `Clock`. — RESEARCH.md §2
-- [ ] `sim`: fill model (maker fill when book trades through a resting level), fees (maker/taker), funding accrual on oracle px, latency. — RESEARCH.md §2
+- [x] `sim`: fill model (maker fill when book trades through a resting level), fees (maker/taker), funding accrual on oracle px, latency. — RESEARCH.md §2
 - [ ] Replay-parity harness: replay a recorded session through the same `signal` paths, assert `FeatureSnapshot` equality (exact fixed-point / tolerance for floats); wire as a gate. — RESEARCH.md §4, CONVENTIONS.md §6
 - [ ] Journal → Parquet transcode (offline tool) + `research/` Polars load helpers. — RESEARCH.md §1.3–1.4
 

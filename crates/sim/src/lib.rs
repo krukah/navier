@@ -7,13 +7,29 @@
 //! replay-parity test harness — the first-class artifact that makes every backtest
 //! trustworthy (ADR-0003).
 //!
-//! Phase-2: the in-memory replay venue — [`JournalSource`] replays a recorded journal as a
-//! `MarketDataSource`, driving a [`VirtualClock`] from the recorded monotonic stream so the
-//! engine sees the exact tick boundaries it saw live (RESEARCH §2–3). The fill model, fees,
-//! funding accrual, latency, and the replay-parity harness land next. See `docs/RESEARCH.md`.
+//! Phase-2: the in-memory replay venue and the fill/cost model.
+//!
+//! [`JournalSource`] replays a recorded journal as a `MarketDataSource`, driving a
+//! [`VirtualClock`] from the recorded monotonic stream so the engine sees the exact tick
+//! boundaries it saw live (RESEARCH §2–3). The cost model (RESEARCH §3.1) is deliberately
+//! conservative: [`MakerFill`] is a FIFO-back maker queue driven by recorded flow (so adverse
+//! selection is reproduced, not assumed), [`Fees`] applies signed maker/taker rates,
+//! [`Funding`] accrues hourly on the oracle price, and [`Latency`] injects action/feed delays.
+//! Magnitudes (fee rates, latency offsets) and the empirical latency distributions are
+//! injected/calibration; the maker-fee **sign** is TODO-VERIFY (RESEARCH §3.1).
+//!
+//! The replay-parity harness lands next. See `docs/RESEARCH.md`.
 
+mod fees;
+mod funding;
 mod journal_source;
+mod latency;
+mod maker_fill;
 mod virtual_clock;
 
+pub use fees::Fees;
+pub use funding::Funding;
 pub use journal_source::JournalSource;
+pub use latency::Latency;
+pub use maker_fill::MakerFill;
 pub use virtual_clock::VirtualClock;

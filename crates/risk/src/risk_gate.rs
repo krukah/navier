@@ -1,31 +1,51 @@
-//! The mandatory pre-trade gate over the composed target book (RISK §1–3).
+//! The mandatory pre-trade gate — a fold over composable checks (RISK §1–3).
 
 use base::*;
 
+use crate::fat_finger::FatFinger;
+use crate::inventory_cap::InventoryCap;
 use crate::limits::Limits;
+use crate::min_notional::MinNotional;
+use crate::price_band::PriceBand;
+use crate::reduce_only::ReduceOnly;
+use crate::risk_check::RiskCheck;
+use crate::risk_context::RiskContext;
 use crate::verdict::Verdict;
 
-/// The fixed-point scale (`10^SCALE_DECIMALS`) shared by `Price`/`Qty`/`Notional` mantissas.
-fn scale() -> i128 {
-    10i128.pow(SCALE_DECIMALS)
-}
-
 /// The mandatory pre-trade gate between strategy composition and the OMS (RISK §1): every
-/// level of the composed target book passes through it, nothing bypasses it. It applies the
-/// per-level sanity checks (§2) and the per-instrument inventory cap (§3.1), clamping prices
-/// and sizes, scaling the risk-increasing side under headroom, and vetoing what cannot be
-/// made safe — in place, returning the most severe [`Verdict`] applied.
+/// level of the composed target book passes through it, nothing bypasses it. It is a **fold
+/// over a pipeline of [`RiskCheck`]s** — the default pipeline is price-band → fat-finger →
+/// reduce-only → inventory-cap → min-notional (RISK §2–3), applied to each side in order, and
+/// a new check (drawdown, leverage, toxicity widening) is added by extending the pipeline, not
+/// by editing the gate. Returns the most severe [`Verdict`] any check applied.
 ///
 /// Pure and deterministic: same `(target, position, mark, limits)` → same result (RISK §1).
-/// It takes the position as a plain [`SignedQty`] and `mark` as a [`Price`] (supplied by the
-/// engine) rather than a strategy-side inventory view, since `risk` depends only on `base` +
-/// `signal`. Scope: per-instrument §2 + §3.1. Aggregate gross/net/leverage scaling (§3.2–3.3,
-/// needs account equity + per-asset marks) and the posture state machine / kill switch
-/// (§5–6) land as their own steps.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct RiskGate;
+/// Position is a plain [`SignedQty`] and `mark` a [`Price`] (supplied by the engine) since
+/// `risk` depends only on `base` + `signal`. Aggregate gross/net/leverage scaling
+/// (§3.2–3.3) and the posture/kill state machine (§5–6) land as their own checks/steps.
+pub struct RiskGate {
+    checks: Vec<Box<dyn RiskCheck>>,
+}
+
+impl Default for RiskGate {
+    fn default() -> Self {
+        Self::new(vec![
+            Box::new(PriceBand),
+            Box::new(FatFinger),
+            Box::new(ReduceOnly),
+            Box::new(InventoryCap),
+            Box::new(MinNotional),
+        ])
+    }
+}
 
 impl RiskGate {
+    /// A gate running `checks` in order (per side). Use [`RiskGate::default`] for the standard
+    /// pipeline.
+    pub fn new(checks: Vec<Box<dyn RiskCheck>>) -> Self {
+        Self { checks }
+    }
+
     /// Gate one instrument's composed target book against `limits`, given current signed
     /// `position` and venue `mark`. Mutates `target` in place; returns the book's verdict.
     pub fn admit(
@@ -35,137 +55,16 @@ impl RiskGate {
         mark: Price,
         limits: &Limits,
     ) -> Verdict {
+        let ctx = RiskContext::new(position, mark, *limits);
+        let mut bids = target.bids().to_vec();
+        let mut asks = target.asks().to_vec();
         let mut verdict = Verdict::Passed;
-        let bids = gate_side(
-            target.bids(),
-            Side::Bid,
-            position,
-            mark,
-            limits,
-            &mut verdict,
-        );
-        let asks = gate_side(
-            target.asks(),
-            Side::Ask,
-            position,
-            mark,
-            limits,
-            &mut verdict,
-        );
+        for check in &self.checks {
+            verdict.bump(check.check(&mut bids, Side::Bid, &ctx));
+            verdict.bump(check.check(&mut asks, Side::Ask, &ctx));
+        }
         *target = TargetBook::new(bids, asks);
         verdict
-    }
-}
-
-/// Whether a level on `side` increases `|position|` if it fills — the risk-increasing side
-/// (RISK §3.1). A flat position increases on both sides.
-fn is_increasing(side: Side, position: SignedQty) -> bool {
-    position.side().is_none_or(|leaning| leaning == side)
-}
-
-/// Clamp a price inward to the mark-relative sanity band (RISK §2.1): a bid above the band
-/// top or an ask below the band bottom is pulled to the edge; deep quotes on the safe side
-/// pass (they are an inventory question, §3, not a price hazard).
-fn clamp_price(
-    price: Price,
-    side: Side,
-    mark: Price,
-    limits: &Limits,
-    verdict: &mut Verdict,
-) -> Price {
-    let bps = limits.price_band_bps() as i128;
-    let m = mark.mantissa() as i128;
-    let hi = (m * (10_000 + bps) / 10_000) as i64;
-    let lo = (m * (10_000 - bps) / 10_000) as i64;
-    let edge = match side {
-        Side::Bid if price.mantissa() > hi => hi,
-        Side::Ask if price.mantissa() < lo => lo,
-        _ => return price,
-    };
-    verdict.bump(Verdict::Clamped);
-    Price::from_mantissa(edge)
-}
-
-/// Clamp a level size to the per-level fat-finger caps (RISK §2.2): the absolute lot cap and
-/// the notional cap (`floor(max_notional / price)`), whichever binds.
-fn clamp_qty(qty: Qty, price: Price, limits: &Limits, verdict: &mut Verdict) -> Qty {
-    let by_notional =
-        (limits.max_level_notional().mantissa() * scale() / price.mantissa() as i128) as i64;
-    let capped = qty
-        .mantissa()
-        .min(limits.max_level_qty().mantissa())
-        .min(by_notional);
-    if capped < qty.mantissa() {
-        verdict.bump(Verdict::Clamped);
-    }
-    Qty::from_mantissa(capped)
-}
-
-/// Gate one side: per-level clamps, then the inventory headroom cap on the risk-increasing
-/// side, then drop any sub-`$10` residue. Reduce-only levels on the increasing side are a
-/// stale sign and are vetoed (RISK §2.4 rule 1).
-fn gate_side(
-    levels: &[TargetLevel],
-    side: Side,
-    position: SignedQty,
-    mark: Price,
-    limits: &Limits,
-    verdict: &mut Verdict,
-) -> Vec<TargetLevel> {
-    let increasing = is_increasing(side, position);
-    let mut gated: Vec<TargetLevel> = Vec::new();
-    for level in levels {
-        if increasing && level.is_reduce_only() {
-            verdict.bump(Verdict::Vetoed);
-            continue;
-        }
-        let price = clamp_price(level.price(), side, mark, limits, verdict);
-        let qty = clamp_qty(level.qty(), price, limits, verdict);
-        gated.push(TargetLevel::new(price, qty, level.is_reduce_only()));
-    }
-    if increasing {
-        apply_inventory_cap(&mut gated, position, limits, verdict);
-    }
-    gated
-        .into_iter()
-        .filter(|level| {
-            let ok = level.notional() >= MIN_NOTIONAL_USD;
-            if !ok {
-                verdict.bump(Verdict::Vetoed);
-            }
-            ok
-        })
-        .collect()
-}
-
-/// Bound the risk-increasing side so worst-case post-fill `|q|` (every level fills) stays
-/// within `q_max` (RISK §3.1): no headroom ⇒ veto the side; over headroom ⇒ scale all its
-/// sizes proportionally, preserving the Allocator's shape.
-fn apply_inventory_cap(
-    levels: &mut Vec<TargetLevel>,
-    position: SignedQty,
-    limits: &Limits,
-    verdict: &mut Verdict,
-) {
-    let headroom = limits.q_max().mantissa() - position.magnitude().mantissa();
-    if headroom <= 0 {
-        if !levels.is_empty() {
-            verdict.bump(Verdict::Vetoed);
-            levels.clear();
-        }
-        return;
-    }
-    let sum: i64 = levels.iter().map(|l| l.qty().mantissa()).sum();
-    if sum > headroom {
-        verdict.bump(Verdict::Scaled);
-        for level in levels.iter_mut() {
-            let scaled = (level.qty().mantissa() as i128 * headroom as i128 / sum as i128) as i64;
-            *level = TargetLevel::new(
-                level.price(),
-                Qty::from_mantissa(scaled),
-                level.is_reduce_only(),
-            );
-        }
     }
 }
 
@@ -200,7 +99,7 @@ mod tests {
         position: SignedQty,
     ) -> (TargetBook, Verdict) {
         let mut book = TargetBook::new(bids, asks);
-        let verdict = RiskGate.admit(&mut book, position, px(100.0), &limits());
+        let verdict = RiskGate::default().admit(&mut book, position, px(100.0), &limits());
         (book, verdict)
     }
 
@@ -233,7 +132,7 @@ mod tests {
         // Ample inventory headroom (q_max 100) so only the fat-finger cap binds.
         let limits = Limits::new(100, qty(10.0), usd(100_000.0), qty(100.0));
         let mut book = TargetBook::new(vec![level(99.0, 25.0, false)], vec![]);
-        let verdict = RiskGate.admit(&mut book, SignedQty::zero(), px(100.0), &limits);
+        let verdict = RiskGate::default().admit(&mut book, SignedQty::zero(), px(100.0), &limits);
         assert_eq!(verdict, Verdict::Clamped);
         assert_eq!(book.bids()[0].qty(), qty(10.0)); // capped at max_level_qty
     }

@@ -23,6 +23,7 @@ pub struct Pipeline<S> {
     substrate: Substrate,
     inventories: BTreeMap<AssetId, Inventory>,
     strategies: Vec<S>,
+    risk: RiskGate,
     oms: Oms,
     budget: Budget,
     limits: Limits,
@@ -40,6 +41,7 @@ where
             substrate: Substrate::new(SubstrateConfig::default()),
             inventories: BTreeMap::new(),
             strategies,
+            risk: RiskGate::default(),
             oms,
             budget,
             limits,
@@ -164,7 +166,8 @@ where
                 .map(|f| f.mark());
             match mark {
                 Some(mark) => {
-                    RiskGate.admit(&mut target, self.position(asset), mark, &self.limits);
+                    self.risk
+                        .admit(&mut target, self.position(asset), mark, &self.limits);
                 }
                 None if !target.is_empty() => continue, // no mark → do not quote (risk needs it)
                 None => {}

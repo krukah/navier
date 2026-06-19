@@ -50,8 +50,17 @@ Decisions resolved in SIGNALS §10 — now buildable. Numeric priors are dev/pap
 - [ ] `signal`: volatility σ — EWMA per `Quote`/`Risk`/`Carry` horizon (τ = 10s/60s/1800s priors), time-aware decay. — SIGNALS.md §6, §10
 - [ ] Expose `I^(L)`/`OFI^(L)`/`vpin`/`σ` on `FeatureSnapshot` and fold them in the engine `Pipeline`; extend the replay-parity `FeatureRow`.
 
-### Deferred — needs a scope/product decision (not effort)
-- [ ] Cross-venue lead-lag feed (§8) + PREDICTION family: external WS ingestion (Binance/OKX/Coinbase) + `cross_venue/` recording + β_LL calibration. Build only when PREDICTION is greenlit. — SIGNALS.md §8
+### Phase 5 — trait boundaries (refactor existing code to composable seams)
+Draw clean, idiomatic trait seams where a concrete type is really a *policy/decision/dependency* — to make it hot-swappable and reduce it to its essence ([[feedback-traits]], CONVENTIONS §10). **Judicious, not indiscriminate:** plain data (`Price`/`Qty`/`Level`/`Exec`/`TargetBook`/`QuoteIntent`/`FeatureRow`) stays accessor structs; only genuine seams get a trait. Each: trait + the existing concrete as the default impl, no behavior change, gates stay green.
+- [ ] `risk`: a composable `RiskCheck` trait — decompose `RiskGate::admit` into `PriceBand` / `FatFinger` / `MinNotional` / `ReduceOnly` / `InventoryCap` impls the gate folds over, so new checks (drawdown, leverage) compose without touching the gate. — RISK.md §2–3
+- [ ] `sim`: `FillModel` trait (the RESEARCH §3 sketch) — `MakerFill`'s FIFO-back queue becomes one impl; optimistic / L4-aware models are drop-ins. — RESEARCH.md §3
+- [ ] `sim`: `FeeModel` + `LatencyModel` traits — `Fees` (flat→tiered) and `Latency` (constant→sampled empirical distributions, §3.1) become swappable behind interfaces. — RESEARCH.md §3.1
+- [ ] `strategy`: make `Allocator` a trait (the ALLOCATOR sketch) with the current fold as default, and extract the deferred priority/weighting policy into a `ConflictPolicy` seam (§4.2 open decision lives behind the interface). — ALLOCATOR.md §4.2
+- [ ] `signal`: a `Reseed` (and, if it stays clean, windowed-`Accumulator`) trait shared by `Cvd`/`Ofi` — only if it reduces to essence without contorting the heterogeneous update signatures (SIGNALS §9.4); skip + document if forced. — SIGNALS.md §9.4
+- [ ] Sweep for any remaining seam: a `Cdf` (BVC) and σ-estimator trait land with their Phase-4 signals; confirm `Clock`/`venue`/`Strategy`/`MarketDataSource`/`ExecutionSink` already cover their seams (they do) and note types deliberately left concrete.
 
 ### Stop
-- [x] **HALT.** The infra foundation is built: Phase 1 (capture correctness) and Phase 2 (sim & parity) closed, Phase 3 (engine infra, sim-only) closed. The sim-backed platform runs the full `book → signal → strategy → allocator → risk → oms → plan` loop end-to-end, with a cross-language parity gate and a reference (uncalibrated) MM. **Awaiting human go-ahead:** the HL write path (msgpack/EIP-712 signing, nonces, action send — TODO-VERIFY vs live SDK), testnet/live orders, strategy calibration (γ/σ/A/κ, betas, fill assumptions), and the Blocked items above (open canon decisions: multi-level OFI reallocation reference, VPIN `V`/`n`/`σ_ΔP` + bulk-class constant, σ horizons, lead-lag feed). Risk/OMS follow-ups noted inline (aggregate exposure scaling, posture/kill state machine, OrderState/reconciliation).
+- [ ] **HALT.** Summarize what's built once Phase 4 (signal completion) and Phase 5 (trait boundaries) are done; the platform stays sim-backed. Write path, testnet/live, strategy calibration (γ/σ/A/κ, betas, fill assumptions), and the Deferred lead-lag/PREDICTION scope call await human go-ahead.
+
+### Deferred — scope/product decision (below the halt: the loop never reaches it)
+- [ ] Cross-venue lead-lag feed (§8) + PREDICTION family: external WS ingestion (Binance/OKX/Coinbase) + `cross_venue/` recording + β_LL calibration. Build only when PREDICTION is greenlit. — SIGNALS.md §8

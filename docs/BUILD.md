@@ -28,7 +28,8 @@ strategy implementation can start on a sim-backed platform.
 
 ### Phase 2 — sim & parity
 - [x] `signal`: `FeatureSnapshot` + closed-form features (microprice anchor, best-level imbalance) over `book`. — SIGNALS.md §1–2
-- [ ] `signal`: multi-level OFI, signed CVD/trade-flow, VPIN toxicity, funding/carry context. — SIGNALS.md §3–8
+- [x] `signal`: best-level OFI (§4.1), signed CVD/trade-flow (§5.1), funding context (§7) — fully-pinned accumulators, folded over `base`/`book` types with windows/params injected. — SIGNALS.md §4–7
+- [ ] **BLOCKED (open canon decisions — halt, do not guess):** multi-level OFI depth-weighting + queue-reallocation rule (§4.2–4.3 Open questions: needs a pinned reference impl shared by `book` and the Python fold); VPIN (`V`/`n`/`σ_ΔP` calibration + TODO-VERIFY bulk-classification constant, §5.3); σ horizons (§6) and cross-venue lead-lag feed (§8). — SIGNALS.md §3, §4.2–4.3, §5.3, §6, §8
 - [ ] `sim`: in-memory `venue` (`MarketDataSource` replaying a journal) + virtual `Clock`. — RESEARCH.md §2
 - [ ] `sim`: fill model (maker fill when book trades through a resting level), fees (maker/taker), funding accrual on oracle px, latency. — RESEARCH.md §2
 - [ ] Replay-parity harness: replay a recorded session through the same `signal` paths, assert `FeatureSnapshot` equality (exact fixed-point / tolerance for floats); wire as a gate. — RESEARCH.md §4, CONVENTIONS.md §6

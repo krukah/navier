@@ -253,6 +253,38 @@ Applies to **every** Rust file in the repo. `cargo fmt` does not enforce most of
 
 ---
 
+## 11. Trait seams
+
+A **pluggable policy, decision, or dependency** is a trait with a default impl — **even when there is only one impl today**. The trait makes it hot-swappable, reduces it to its essence (the minimal interface), and parks a deferred/calibration choice behind an interface instead of a TODO. **Be judicious:** plain data (`Price`/`Qty`/`Notional`/`Level`/`Exec`/`TargetBook`/`QuoteIntent`/`Features`/`FeatureRow`) stays an accessor struct, and a set of similar-looking types with heterogeneous signatures and no polymorphic consumer is *not* a seam (a trait there is abstraction without a caller). One trait per file (§10).
+
+The current seams (trait → default impl → what varies):
+
+| Trait | Crate | Default impl | What varies behind it |
+| --- | --- | --- | --- |
+| `Clock` / `WallClock` | base | TSC (prod) · `ManualClock` · sim `VirtualClock` | time source |
+| `MarketDataSource` / `ExecutionSink` / `AccountState` | venue | `hyperliquid` (live) · sim `JournalSource` | the venue |
+| `Strategy` | strategy | `MicropriceMaker` (placeholder); MM/CARRY/PREDICTION | the edge thesis |
+| `Allocator` | strategy | `Portfolio` | composition operator |
+| `ConflictPolicy` | strategy | `SumMerge` | same-level priority/weighting (ALLOCATOR §4.2, open) |
+| `RiskCheck` | risk | `PriceBand`/`FatFinger`/`ReduceOnly`/`InventoryCap`/`MinNotional` | the pre-trade checks (compose more) |
+| `Cdf` | signal | `StandardNormal` | VPIN bulk-classification distribution (Student-t) |
+| `LevelWeights` | signal | `ExpDecay` | multi-level depth weighting |
+| `VolEstimator` | signal | `EwmaVol` | σ estimator family (realized/range-based) |
+| `FillModel` | sim | `MakerFill` (conservative) · `ImmediateFill` (optimistic) | fill model (queue/optimistic/L4) |
+| `FeeModel` | sim | `Fees` | fee schedule (flat/tiered) |
+| `LatencyModel` | sim | `Latency` | latency model (constant/sampled distribution) |
+
+Deliberately **concrete** (one canonical behavior or pure data — not a policy):
+
+- The `base` vocabulary (the newtypes/DTOs above) — data, exposed through accessors.
+- `book::Book` — the single correct L2 reconstruction (tie-breaks pinned, RESEARCH §2); not a policy.
+- The `signal` accumulators (`Cvd`/`Ofi`/`MultiOfi`/`Vpin`/`Sigma`/`Fair`/`DepthImbalance`/`FundingCtx`/`Substrate`) — concrete; their *internal* policies (`Cdf`/`LevelWeights`/`VolEstimator`) are the seams, and a unifying accumulator trait was evaluated and rejected (SIGNALS §10).
+- `oms::Oms` — the single diff algorithm; tolerances are data.
+- `record` (journal reader/writer/format) — the single on-disk codec; the rkyv-vs-bincode codec choice is a deferred TODO-VERIFY that would become a seam if it changes.
+- `engine` (`Pipeline`/`Engine`), `sim::Replay` — concrete orchestration over the seams above.
+
+---
+
 ## Open questions
 
 Deliberately deferred; resolve before or during implementation. External facts marked **TODO-VERIFY** are unconfirmed against the live venue / a fresh benchmark.

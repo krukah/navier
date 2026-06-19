@@ -5,6 +5,10 @@
 /data
 /lake
 
+# Generated signal figures — rebuildable via research/viz.py; the published SVGs the
+# docs embed live in docs/figures/ (committed). The GIF/PNG/SVG renders here are not.
+/research/figures
+
 # Python bytecode (research/)
 __pycache__/
 *.pyc

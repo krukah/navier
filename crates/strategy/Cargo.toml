@@ -12,5 +12,10 @@ publish.workspace = true
 base = { workspace = true }
 signal = { workspace = true }
 
+# Test-only: the trait test builds a `FeatureSnapshot` from a reconstructed `Book`, mirroring
+# how the engine feeds strategies (book → signal → strategy). Not a runtime edge.
+[dev-dependencies]
+book = { workspace = true }
+
 [lints]
 workspace = true

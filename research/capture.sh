@@ -18,5 +18,6 @@ cargo run --release -p app -- record "$out" "$secs"
 echo
 echo "captured: $out"
 echo "next:"
-echo "  python3 research/calibrate.py $out                            # fit the SIGNALS §10 priors"
-echo "  python3 research/transcode.py $out lake --assets BTC,ETH,SOL  # optional: → Parquet lake"
+echo "  cargo run -p app -- signals $out /tmp/sig.csv                       # recorded Rust signal output"
+echo "  cargo run -p research -- calibrate $out /tmp/sig.csv                # fit the SIGNALS §10 priors"
+echo "  cargo run -p research -- transcode $out data/lake --assets BTC,ETH,SOL  # optional: → Parquet lake"

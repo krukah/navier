@@ -1,10 +1,11 @@
-//! Cross-language journal parity gate (Gate 1 #3, RESEARCH §4.3).
+//! Journal format + reconstruction parity gate (Gate 1 #3, RESEARCH §4.3).
 //!
 //! Decodes a committed reference journal, reconstructs its book in `book`, and checks the
 //! closed-form best-level microprice (`P_wmid`, SIGNALS §2.2) plus structural invariants
-//! against committed expected values. `research/test_parity.py` decodes the *same* bytes
-//! with the stdlib reader and asserts the *same* numbers — so the Rust live path and the
-//! Python research path agree on one set of bytes, which is what parity means here.
+//! against committed expected values. The fixture is byte-reproducible from this code and the
+//! expected values recomputed from it, so the on-disk format cannot drift silently — this is
+//! the byte-level anchor the Rust research layer (the `research` crate) relies on rather than
+//! a second decoder.
 //!
 //! The fixture is regenerated from this code (never hand-edited) after an intentional
 //! format or content change:
@@ -21,8 +22,8 @@ use book::Book;
 use record::*;
 use serde_json::{Value, json};
 
-/// `research/fixtures/`, relative to this crate's manifest — the one place both the Rust
-/// gate and the Python reader read the committed fixture from.
+/// `research/fixtures/`, relative to this crate's manifest — the one place both this gate and
+/// the `research` crate's tests read the committed fixture from.
 fn fixtures_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../research/fixtures")
@@ -124,8 +125,7 @@ fn canonical_journal() -> Vec<u8> {
 }
 
 /// What a faithful reader must reproduce from the fixture: frame counts, the first
-/// snapshot's reconstructed touch + microprice, and the asset-ctx values. The Python gate
-/// asserts against the very same object.
+/// snapshot's reconstructed touch + microprice + depth-imbalance, and the asset-ctx values.
 fn expected(bytes: &[u8]) -> Value {
     let mut counts = (0u32, 0u32, 0u32, 0u32); // l2, bbo, trade, asset_ctx
     let mut book = Book::new();
@@ -242,7 +242,7 @@ fn reference_journal_reconstructs_and_matches_the_parity_contract() {
     let micro = microprice.unwrap();
     assert!(bid.price().as_f64() <= micro && micro <= ask.price().as_f64());
 
-    // The microprice the gate pins is the first snapshot's, computed identically in Python.
+    // The microprice the gate pins is the first snapshot's reconstructed weighted mid.
     approx(
         micro,
         committed["first_snapshot"]["microprice"].as_f64().unwrap(),

@@ -25,26 +25,28 @@ Hyperliquid's post-only limit time-in-force: an order that would cross the book 
 
 The mean-variance-optimal trajectory for _actively_ unwinding unwanted inventory, used by the MM when inventory skew alone is too slow. Optimal shares-remaining follows a hyperbolic-sine decay:
 
-```
-x_j = X · sinh(κ(T − t_j)) / sinh(κT),    κ² ≈ λ·σ² / η
-```
+$$
+x_j = X \cdot \frac{\sinh\!\big(\kappa(T - t_j)\big)}{\sinh(\kappa T)}, \qquad \kappa^2 \approx \frac{\lambda \sigma^2}{\eta}
+$$
 
-where `X` = initial position, `η` = temporary impact coefficient, `λ` = risk aversion, `σ` = volatility. `λ=0` collapses to a straight line (TWAP); large `λ` front-loads the unwind. Half-life `t_½ ≈ 1/κ = √(η / (λσ²))` sets the intrinsic unwind timescale independent of the deadline `T`. Distinct from inventory _skewing_, which mean-reverts passively. See [MARKET_MAKING](./strategy/MARKET_MAKING.md).
+where $X$ = initial position, $\eta$ = temporary impact coefficient, $\lambda$ = risk aversion, $\sigma$ = volatility. $\lambda = 0$ collapses to a straight line (TWAP); large $\lambda$ front-loads the unwind. Half-life $t_{1/2} \approx 1/\kappa = \sqrt{\eta / (\lambda\sigma^2)}$ sets the intrinsic unwind timescale independent of the deadline $T$. Distinct from inventory _skewing_, which mean-reverts passively. See [MARKET_MAKING](./strategy/MARKET_MAKING.md).
 
 ### Avellaneda–Stoikov (AS)
 
 The finite-horizon optimal-MM model. Reservation (indifference) price and total spread:
 
-```
-r(s, q, t) = s − q·γ·σ²·(T − t)
-δ_ask + δ_bid = γ·σ²·(T − t) + (2/γ)·ln(1 + γ/κ)
-```
+$$
+\begin{aligned}
+r(s, q, t) &= s - q\gamma\sigma^2(T - t) \\
+\delta_\text{ask} + \delta_\text{bid} &= \gamma\sigma^2(T - t) + \frac{2}{\gamma}\ln\!\left(1 + \frac{\gamma}{\kappa}\right)
+\end{aligned}
+$$
 
-`s` = mid, `q` = signed inventory, `γ` = CARA risk aversion, `σ` = volatility, `(T−t)` = time to horizon, `κ` = exponential fill-intensity decay in `λ(δ)=A·e^(−κδ)`. Quotes are placed symmetrically around `r`, not `s` — that asymmetry vs mid is the inventory skew. The `(T−t)` term collapses to zero at the horizon, which is AS's main weakness for an always-on MM; navier prefers the [GLFT](#guéant–lehalle–fernández-tapia-glft) infinite-horizon variant. See [MARKET_MAKING](./strategy/MARKET_MAKING.md).
+$s$ = mid, $q$ = signed inventory, $\gamma$ = CARA risk aversion, $\sigma$ = volatility, $(T-t)$ = time to horizon, $\kappa$ = exponential fill-intensity decay in $\lambda(\delta) = A e^{-\kappa\delta}$. Quotes are placed symmetrically around $r$, not $s$ — that asymmetry vs mid is the inventory skew. The $(T-t)$ term collapses to zero at the horizon, which is AS's main weakness for an always-on MM; navier prefers the [GLFT](#guéant–lehalle–fernández-tapia-glft) infinite-horizon variant. See [MARKET_MAKING](./strategy/MARKET_MAKING.md).
 
 ### Basis
 
-`basis = perp_price − index/oracle_price`. The carry of holding a perp: expected funding cashflow over the holding period is the economic basis. A funding-arb (cash-and-carry) position — long spot / short perp or vice versa — collects funding while delta-neutral. For navier's MM, accumulated funding on resting inventory is a real carry cost/credit folded into the reservation price by [CARRY](./strategy/FUNDING_CARRY.md).
+$\text{basis} = \text{perp\_price} - \text{index/oracle\_price}$. The carry of holding a perp: expected funding cashflow over the holding period is the economic basis. A funding-arb (cash-and-carry) position — long spot / short perp or vice versa — collects funding while delta-neutral. For navier's MM, accumulated funding on resting inventory is a real carry cost/credit folded into the reservation price by [CARRY](./strategy/FUNDING_CARRY.md).
 
 ### BBO (best bid and offer)
 
@@ -54,16 +56,22 @@ Top-of-book best bid and best ask. Hyperliquid's `bbo` WS channel emits `{coin, 
 
 Signed cumulative executed volume: buy-initiated minus sell-initiated trade size. A [prediction](./strategy/PREDICTION.md) signal capturing realized aggressor pressure. Distinct from [OFI](#ofi-order-flow-imbalance) (limit-queue events, not executions) and from [VPIN](#vpin--toxicity) (a normalized toxicity gauge). See [SIGNALS](./SIGNALS.md).
 
+![CVD vs price](./figures/cvd.svg)
+
+_Cumulative signed trade-flow under mid; price holding while CVD bleeds is flow not supporting price. Recorded BTC (1h), via [`research/viz.py`](../research/viz.py)._
+
 ### Funding (Hyperliquid)
 
 A periodic cashflow tethering the perp to spot, paid **hourly** (not Binance's 8h) on the **oracle price** (not mark):
 
-```
-payment = position_size · oracle_px · F
-F = avg_premium + clamp(interest_rate − premium, −0.0005, +0.0005)
-```
+$$
+\begin{aligned}
+\text{payment} &= \text{position\_size} \cdot \text{oracle\_px} \cdot F \\
+F &= \text{avg\_premium} + \operatorname{clamp}(\text{interest\_rate} - \text{premium},\ -0.0005,\ +0.0005)
+\end{aligned}
+$$
 
-`interest_rate` ≈ 0.01% per 8h = 0.00125%/hr; premium is sampled every ~5s and averaged over the hour; `F` is capped at 4%/hr. `F > 0` ⇒ longs pay shorts. This is the basis [CARRY](./strategy/FUNDING_CARRY.md) monetizes. Never conflate the hourly/oracle convention with an 8h/mark convention. See [HYPERLIQUID](./venue/HYPERLIQUID.md).
+`interest_rate` ≈ 0.01% per 8h = 0.00125%/hr; premium is sampled every ~5s and averaged over the hour; $F$ is capped at 4%/hr. $F > 0 \Rightarrow$ longs pay shorts. This is the basis [CARRY](./strategy/FUNDING_CARRY.md) monetizes. Never conflate the hourly/oracle convention with an 8h/mark convention. See [HYPERLIQUID](./venue/HYPERLIQUID.md).
 
 ### GTC (Good-Till-Cancel)
 
@@ -71,20 +79,22 @@ Limit time-in-force that rests until filled or explicitly canceled. navier quote
 
 ### Glosten–Milgrom
 
-The 1985 model deriving the spread _purely_ from adverse selection: even a risk-neutral, zero-profit MM must quote `ask = E[V | buy arrives]`, `bid = E[V | sell arrives]`, with the gap covering expected loss to informed traders; beliefs about value `V` update by Bayes after each trade. The microfoundation for [adverse-selection](#adverse-selection) widening, complementary to AS/GLFT inventory risk. See [MARKET_MAKING](./strategy/MARKET_MAKING.md).
+The 1985 model deriving the spread _purely_ from adverse selection: even a risk-neutral, zero-profit MM must quote $\text{ask} = \mathbb{E}[V \mid \text{buy arrives}]$, $\text{bid} = \mathbb{E}[V \mid \text{sell arrives}]$, with the gap covering expected loss to informed traders; beliefs about value $V$ update by Bayes after each trade. The microfoundation for [adverse-selection](#adverse-selection) widening, complementary to AS/GLFT inventory risk. See [MARKET_MAKING](./strategy/MARKET_MAKING.md).
 
 ### Guéant–Lehalle–Fernández-Tapia (GLFT)
 
 The infinite-horizon (stationary) optimal-MM closed form navier prefers for an always-on quoter. Optimal quote depths:
 
-```
-δ_bid*(q) = c1 + ½·σ·c2 + q·σ·c2
-δ_ask*(q) = c1 + ½·σ·c2 − q·σ·c2
-c1 = (1/γ)·ln(1 + γ/k)
-c2 = √( (γ / (2·A·k)) · (1 + γ/k)^(k/γ + 1) )
-```
+$$
+\begin{aligned}
+\delta_\text{bid}^*(q) &= c_1 + \tfrac{1}{2}\sigma c_2 + q\sigma c_2 \\
+\delta_\text{ask}^*(q) &= c_1 + \tfrac{1}{2}\sigma c_2 - q\sigma c_2 \\
+c_1 &= \frac{1}{\gamma}\ln\!\left(1 + \frac{\gamma}{k}\right) \\
+c_2 &= \sqrt{\frac{\gamma}{2Ak}\left(1 + \frac{\gamma}{k}\right)^{k/\gamma + 1}}
+\end{aligned}
+$$
 
-`c1` is the inventory-independent base half-spread; the half-spread is `c1 + ½·σ·c2`; the inventory skew is `σ·c2` per unit `q`. Unlike [AS](#avellaneda–stoikov-as), there is no `(T−t)` term — spreads and skew are time-stationary and depend only on `q`, `σ`, and calibrated `A, k, γ`. See [MARKET_MAKING](./strategy/MARKET_MAKING.md).
+$c_1$ is the inventory-independent base half-spread; the half-spread is $c_1 + \tfrac{1}{2}\sigma c_2$; the inventory skew is $\sigma c_2$ per unit $q$. Unlike [AS](#avellaneda–stoikov-as), there is no $(T-t)$ term — spreads and skew are time-stationary and depend only on $q$, $\sigma$, and calibrated $A, k, \gamma$. See [MARKET_MAKING](./strategy/MARKET_MAKING.md).
 
 ### Impact price
 
@@ -104,11 +114,11 @@ Limit time-in-force that fills what it can immediately and cancels the remainder
 
 ### Leverage
 
-Ratio of position notional to margin posted. On Hyperliquid leverage is an integer `1..maxLeverage`, validated only at entry; `initial_margin = position_notional / leverage`. Per-instrument max leverage is keyed by `AssetId` from the meta margin table and degrades with position size via [margin tiers](#margin--margin-tiers). See [RISK](./RISK.md).
+Ratio of position notional to margin posted. On Hyperliquid leverage is an integer `1..maxLeverage`, validated only at entry; $\text{initial\_margin} = \text{position\_notional} / \text{leverage}$. Per-instrument max leverage is keyed by `AssetId` from the meta margin table and degrades with position size via [margin tiers](#margin--margin-tiers). See [RISK](./RISK.md).
 
 ### Liquidation
 
-Forced position closure when account value falls below the maintenance-margin requirement: `account_value < maintenance_margin_fraction · total_notional`. On Hyperliquid the trigger uses the **mark** price (not oracle). Maintenance margin ≈ half the initial margin at max leverage (liquidation leverage ≈ 2× max). Avoiding liquidation is a hard [risk](./RISK.md) constraint, not a strategy concern.
+Forced position closure when account value falls below the maintenance-margin requirement: $\text{account\_value} < \text{maintenance\_margin\_fraction} \cdot \text{total\_notional}$. On Hyperliquid the trigger uses the **mark** price (not oracle). Maintenance margin ≈ half the initial margin at max leverage (liquidation leverage ≈ 2× max). Avoiding liquidation is a hard [risk](./RISK.md) constraint, not a strategy concern.
 
 ### Maker / taker
 
@@ -116,7 +126,7 @@ A **maker** adds resting liquidity (passive limit order that rests before fillin
 
 ### Margin / margin tiers
 
-Collateral backing a position. `initial_margin = notional / leverage`; `maintenance_margin` ≈ ½ the initial margin at max leverage. **Margin tiers** reduce allowable max leverage as position notional grows, encoded in the meta `marginTables` (`lowerBound notional → maxLeverage`) and loaded per `AssetId`. Cross margin pools collateral and unrealized PnL across positions; isolated confines it per asset. See [RISK](./RISK.md).
+Collateral backing a position. $\text{initial\_margin} = \text{notional} / \text{leverage}$; $\text{maintenance\_margin} \approx \tfrac{1}{2}$ the initial margin at max leverage. **Margin tiers** reduce allowable max leverage as position notional grows, encoded in the meta `marginTables` (`lowerBound notional → maxLeverage`) and loaded per `AssetId`. Cross margin pools collateral and unrealized PnL across positions; isolated confines it per asset. See [RISK](./RISK.md).
 
 ### Mark vs oracle price
 
@@ -129,32 +139,42 @@ The two HL reference prices navier must never conflate:
 
 ### Microprice
 
-Stoikov's imbalance- and spread-adjusted martingale fair value — navier's canonical **quote-centering anchor**, used instead of raw mid. With imbalance `I = V_bid/(V_bid+V_ask)`, mid `M`, spread `S`:
+Stoikov's imbalance- and spread-adjusted martingale fair value — navier's canonical **quote-centering anchor**, used instead of raw mid. With imbalance $I = V_\text{bid}/(V_\text{bid} + V_\text{ask})$, mid $M$, spread $S$:
 
-```
-P_wmid = I·P_ask + (1−I)·P_bid = M + (I − ½)·S      (naive weighted mid)
-P_micro = lim_{i→∞} E[ M_{t+i} | I_t, S_t ] = M + g(I, S)
-```
+$$
+\begin{aligned}
+P_\text{wmid} &= I P_\text{ask} + (1 - I) P_\text{bid} = M + (I - \tfrac{1}{2})S \quad (\text{naive weighted mid}) \\
+P_\text{micro} &= \lim_{i \to \infty} \mathbb{E}\big[\, M_{t+i} \mid I_t, S_t \,\big] = M + g(I, S)
+\end{aligned}
+$$
 
-`g(I,S)` is data-estimated (discrete Markov chain over imbalance/spread states), not closed-form. `P_micro` is a martingale (does not predict its own future) yet empirically beats mid/weighted-mid as a short-horizon predictor of future mid. The naive weighted-mid identity above holds **only for best-level `I`**; any multi-level / depth-weighted imbalance is a distinct surface that does not inherit it, pinned in [SIGNALS](./SIGNALS.md).
+$g(I, S)$ is data-estimated (discrete Markov chain over imbalance/spread states), not closed-form. $P_\text{micro}$ is a martingale (does not predict its own future) yet empirically beats mid/weighted-mid as a short-horizon predictor of future mid. The naive weighted-mid identity above holds **only for best-level $I$**; any multi-level / depth-weighted imbalance is a distinct surface that does not inherit it, pinned in [SIGNALS](./SIGNALS.md).
+
+![Microprice − mid vs imbalance](./figures/micro.svg)
+
+_The anchor's lean $g = P_\text{micro} - M$ tracking imbalance $I$ off ½ — bid-heavy ⇒ lean up. Recorded BTC (1h), currently the $P_\text{wmid}$ stand-in (§2.3), via [`research/viz.py`](../research/viz.py)._
 
 ### Mid price
 
-`(P_bid + P_ask)/2`. The naive fair value; navier centers quotes on the [microprice](#microprice) instead, but mid still appears in mark-price construction and as a baseline.
+$(P_\text{bid} + P_\text{ask})/2$. The naive fair value; navier centers quotes on the [microprice](#microprice) instead, but mid still appears in mark-price construction and as a baseline.
 
 ### Notional
 
-Position or order value in quote currency: `price · size`. Hyperliquid enforces a **$10 minimum order notional** — orders below it are rejected — which navier enforces at the type level via the [Notional newtype](#price--qty--notional). Notional drives margin, leverage, and funding payment.
+Position or order value in quote currency: $\text{price} \cdot \text{size}$. Hyperliquid enforces a **$10 minimum order notional** — orders below it are rejected — which navier enforces at the type level via the [Notional newtype](#price--qty--notional). Notional drives margin, leverage, and funding payment.
 
 ### OFI (Order-Flow Imbalance)
 
 Cont–Kukanov–Stoikov net best-quote queue flow: increments to the bid queue (size up / price up) add, decrements subtract, with opposite sign on the ask. Contemporaneous mid change is linear in OFI:
 
-```
-ΔP_k = β · OFI_k + ε_k,    β ≈ 1/(2·D)
-```
+$$
+\Delta P_k = \beta \cdot \text{OFI}_k + \varepsilon_k, \qquad \beta \approx \frac{1}{2D}
+$$
 
-`D` = order-book depth (avg queue size), so impact per unit imbalance is inversely proportional to depth. navier uses a multi-level extension as a [prediction](./strategy/PREDICTION.md) signal. Distinct from [CVD](#cvd-cumulative-volume-delta--trade-flow) (executions) and [VPIN](#vpin--toxicity) (toxicity). The `β ≈ 1/(2D)` slope and reported R² are equity estimates — recalibrate for crypto LOBs (**TODO-VERIFY**). See [SIGNALS](./SIGNALS.md).
+$D$ = order-book depth (avg queue size), so impact per unit imbalance is inversely proportional to depth. navier uses a multi-level extension as a [prediction](./strategy/PREDICTION.md) signal. Distinct from [CVD](#cvd-cumulative-volume-delta--trade-flow) (executions) and [VPIN](#vpin--toxicity) (toxicity). The $\beta \approx 1/(2D)$ slope and reported $R^2$ are equity estimates — recalibrate for crypto LOBs (**TODO-VERIFY**). See [SIGNALS](./SIGNALS.md).
+
+![OFI vs contemporaneous mid change](./figures/ofi.svg)
+
+_$\Delta P$ vs net best-queue flow; per-interval $\Delta P$ is mostly zero (grey), so the gold per-bin means trace the $\beta\cdot\text{OFI}$ line. Recorded BTC (1h), via [`research/viz.py`](../research/viz.py)._
 
 ### Oracle price
 
@@ -164,11 +184,11 @@ Weighted median of CEX _spot_ mids (Binance, OKX, Bybit, Kraken, Kucoin, Gate, M
 
 The funding component reflecting how far the perp trades from oracle:
 
-```
-premium = ( max(impact_bid − oracle, 0) − max(oracle − impact_ask, 0) ) / oracle
-```
+$$
+\text{premium} = \frac{\max(\text{impact\_bid} - \text{oracle},\ 0) - \max(\text{oracle} - \text{impact\_ask},\ 0)}{\text{oracle}}
+$$
 
-Sampled ~every 5s, averaged over the hour into `avg_premium` (see [Funding](#funding-hyperliquid)). HIP-3 perps use `premium = 0.5·(impact_bid + impact_ask)/oracle − 1`.
+Sampled ~every 5s, averaged over the hour into `avg_premium` (see [Funding](#funding-hyperliquid)). HIP-3 perps use $\text{premium} = 0.5(\text{impact\_bid} + \text{impact\_ask})/\text{oracle} - 1$.
 
 ### Reduce-only
 
@@ -176,7 +196,7 @@ An order constraint that may only shrink (never flip or grow) the current positi
 
 ### Reservation price
 
-The inventory-adjusted fair value strategies quote _around_, not the mid. AS: `r = microprice − q·γ·σ²·(T−t)`; the [GLFT](#guéant–lehalle–fernández-tapia-glft) infinite-horizon variant (no `T−t`) is preferred for an always-on MM. [CARRY](./strategy/FUNDING_CARRY.md) folds expected/accrued funding into `r` so carry-positive inventory is held slightly longer. See [MARKET_MAKING](./strategy/MARKET_MAKING.md).
+The inventory-adjusted fair value strategies quote _around_, not the mid. AS: $r = \text{microprice} - q\gamma\sigma^2(T-t)$; the [GLFT](#guéant–lehalle–fernández-tapia-glft) infinite-horizon variant (no $T-t$) is preferred for an always-on MM. [CARRY](./strategy/FUNDING_CARRY.md) folds expected/accrued funding into `r` so carry-positive inventory is held slightly longer. See [MARKET_MAKING](./strategy/MARKET_MAKING.md).
 
 ### Slippage
 
@@ -192,13 +212,17 @@ Venue price/size granularity. Size rounds to `szDecimals`; price allows **≤5 s
 
 ### VPIN / toxicity
 
-Easley–López de Prado–O'Hara volume-clock order-flow-toxicity gauge. Partition trades into `n` equal-volume buckets of size `V`; classify each bucket's buy/sell split by bulk volume classification (`Z((ΔP)/σ_ΔP)`, `Z` = normal CDF); then:
+Easley–López de Prado–O'Hara volume-clock order-flow-toxicity gauge. Partition trades into $n$ equal-volume buckets of size $V$; classify each bucket's buy/sell split by bulk volume classification ($Z(\Delta P / \sigma_{\Delta P})$, $Z$ = normal CDF); then:
 
-```
-VPIN = Σ_{τ=1}^{n} |V_τ^S − V_τ^B| / (n · V)
-```
+$$
+\text{VPIN} = \frac{\sum_{\tau=1}^{n} |V_\tau^S - V_\tau^B|}{n V}
+$$
 
 Rises on one-sided/informed flow. A **defensive trigger** in navier: high VPIN widens or pulls quotes. Distinct from [OFI](#ofi-order-flow-imbalance) and [CVD](#cvd-cumulative-volume-delta--trade-flow). The bulk-classification constant is canon-stated (**TODO-VERIFY**). See [SIGNALS](./SIGNALS.md), [RISK](./RISK.md).
+
+![VPIN toxicity over the volume clock](./figures/vpin.svg)
+
+_Toxicity over the volume clock (mid faint behind); the warm-up gap is buckets filling, spikes past the threshold are the widen/pull trigger. Recorded BTC (1h), via [`research/viz.py`](../research/viz.py)._
 
 ---
 
@@ -254,7 +278,7 @@ Order lifecycle state machine and reconciliation: tracks believed resting orders
 
 ### record
 
-Market-data + own-order-event recorder and the versioned, self-describing on-disk format for research/replay. Captures L2 snapshots+diffs, BBO, trades, funding/asset-ctx, and our order/fill events with monotonic + wall + venue timestamps. The format is the research contract. Recording is drained **off** the hot path (control plane / dedicated low-priority thread) so it never perturbs the engine. Readable by Python/Polars. See [RECORDING](./RESEARCH.md).
+Market-data + own-order-event recorder and the versioned, self-describing on-disk format for research/replay. Captures L2 snapshots+diffs, BBO, trades, funding/asset-ctx, and our order/fill events with monotonic + wall + venue timestamps. The format is the research contract. Recording is drained **off** the hot path (control plane / dedicated low-priority thread) so it never perturbs the engine. Read by the `research` crate (journal via `record`, lake via `polars`). See [RECORDING](./RESEARCH.md).
 
 ### risk
 
@@ -262,7 +286,7 @@ Pre-trade checks and limits on the composed [target book](#target-book): positio
 
 ### signal
 
-Composable signal/feature computation over book/trade/funding streams: [microprice](#microprice), multi-level [OFI](#ofi-order-flow-imbalance), [CVD](#cvd-cumulative-volume-delta--trade-flow), [VPIN](#vpin--toxicity), funding/carry context, cross-venue [lead-lag](#lead-lag). Produces the read-only [FeatureSnapshot](#featuresnapshot). **Signal definitions are the [parity](#parity-livesimresearch) contract** — identical in live Rust and Python/Polars research. Hot-path computation is allocation-free inside the spin loop. Depends on [base](#base) and [book](#book). See [SIGNALS](./SIGNALS.md).
+Composable signal/feature computation over book/trade/funding streams: [microprice](#microprice), multi-level [OFI](#ofi-order-flow-imbalance), [CVD](#cvd-cumulative-volume-delta--trade-flow), [VPIN](#vpin--toxicity), funding/carry context, cross-venue [lead-lag](#lead-lag). Produces the read-only [FeatureSnapshot](#featuresnapshot). **Signal definitions are the [parity](#parity-livesimresearch) contract** — one Rust definition shared by live, [sim](#sim) replay, and the `research` crate. Hot-path computation is allocation-free inside the spin loop. Depends on [base](#base) and [book](#book). See [SIGNALS](./SIGNALS.md).
 
 ### sim
 
@@ -352,7 +376,7 @@ A normalized, [base](#base)-typed event crossing the [ingress ring](#ingress-rin
 
 ### Nonce
 
-Per-signer replay protection: a strictly-increasing ms timestamp (bump on collision), valid within `(T−2d, T+1d)` and greater than the smallest of the signer's **100 most-recent** nonces. Each [agent wallet](#agent-wallet) has its own nonce set, so spreading across agents widens the effective window. Wall-clock ms only. See [HYPERLIQUID](./venue/HYPERLIQUID.md).
+Per-signer replay protection: a strictly-increasing ms timestamp (bump on collision), valid within $(T - 2d,\ T + 1d)$ and greater than the smallest of the signer's **100 most-recent** nonces. Each [agent wallet](#agent-wallet) has its own nonce set, so spreading across agents widens the effective window. Wall-clock ms only. See [HYPERLIQUID](./venue/HYPERLIQUID.md).
 
 ### OrderPlan
 
@@ -360,7 +384,7 @@ The minimal set of venue primitives (place / cancel / [batchModify](#batchmodify
 
 ### Parity (live/sim/research)
 
-The first-class invariant ([ADR-0003](./DECISIONS.md#adr-0003)) that signals and strategies behave **identically** across live Rust, [sim](#sim) replay, and Python/Polars research — enforced by shared [base](#base) types, shared [signal](#signal) definitions, and a recorded-session replay test harness that asserts live vs sim/research signal/intent equivalence. A signal researched in a notebook must equal the signal computed live. See [RESEARCH](./RESEARCH.md), [SIMULATION](./RESEARCH.md).
+The first-class invariant ([ADR-0003](./DECISIONS.md#adr-0003)) that signals and strategies behave **identically** across live Rust, [sim](#sim) replay, and the `research` crate — enforced by shared [base](#base) types, one Rust [signal](#signal) definition, and a recorded-session replay test harness that asserts live vs sim/research signal/intent equivalence. Research consumes each signal's recorded output rather than reimplementing it, so there is no second definition to drift. See [RESEARCH](./RESEARCH.md), [SIMULATION](./RESEARCH.md).
 
 ### PREDICTION (strategy)
 
@@ -457,7 +481,7 @@ Unix-ms time used **only at the edges**: [nonces](#nonce), `expiresAfter`, [sche
 
 ### ADRs
 
-The six settled architecture decisions, referenced throughout: **ADR-0001** hybrid runtime; **ADR-0002** strategies first-class/composable; **ADR-0003** polyglot research with parity; **ADR-0004** docs-first (sketches only this pass); **ADR-0005** majors + curated liquid alts, config-driven universe; **ADR-0006** three edge theses (MM/CARRY/PREDICTION). Settled — reflected, not relitigated. See [README](../README.md).
+The six settled architecture decisions, referenced throughout: **ADR-0001** hybrid runtime; **ADR-0002** strategies first-class/composable; **ADR-0003** Rust research with parity (amended 2026-06-19 from polyglot); **ADR-0004** docs-first (sketches only this pass); **ADR-0005** majors + curated liquid alts, config-driven universe; **ADR-0006** three edge theses (MM/CARRY/PREDICTION). Settled — reflected, not relitigated. See [README](../README.md).
 
 ---
 
@@ -470,10 +494,10 @@ Deliberately deferred decisions and unverified external facts. Resolve before th
 - **Margin-tier tables (TODO-VERIFY).** Per-asset `lowerBound → maxLeverage` numeric tiers — pull live from the meta `marginTables` rather than hard-coding. See [RISK](./RISK.md).
 - **L4 availability (TODO-VERIFY).** Queue-position-aware features depend on third-party indexer / self-run node L4 feeds; confirm provider offerings, licensing, and cost. Feature deferred behind an optional feed. See [SIGNALS](./SIGNALS.md), [HYPERLIQUID](./venue/HYPERLIQUID.md).
 - **Microprice `g(I, S)` estimator.** Not closed-form; estimated from a discrete Markov chain over (imbalance, spread) states. The exact estimator and state discretization are a research deliverable. See [SIGNALS](./SIGNALS.md), [RESEARCH](./RESEARCH.md).
-- **OFI slope `β ≈ 1/(2D)` and R² (TODO-VERIFY).** Equity-sample estimates from Cont–Kukanov–Stoikov; recalibrate magnitudes on crypto LOBs. See [SIGNALS](./SIGNALS.md).
+- **OFI slope $\beta \approx 1/(2D)$ and $R^2$ (TODO-VERIFY).** Equity-sample estimates from Cont–Kukanov–Stoikov; recalibrate magnitudes on crypto LOBs. See [SIGNALS](./SIGNALS.md).
 - **VPIN bulk-classification constant (TODO-VERIFY).** Normal-CDF bulk volume classification stated from canon; the exact constant/bucket sizing is a calibration item.
 - **Cross-venue lead-lag leadership (TODO-VERIFY).** Which venue leads (CME vs spot vs offshore perps) is regime-dependent and evolves; re-validate on current data for each traded instrument. See [PREDICTION](./strategy/PREDICTION.md).
-- **Strategy parameter calibration.** `γ, σ, A, κ` (AS/GLFT), funding horizon and carry weighting (CARRY), OFI/lead-lag betas and horizons (PREDICTION) — calibrated in the [research](./RESEARCH.md) pipeline, not fixed here.
+- **Strategy parameter calibration.** $\gamma, \sigma, A, \kappa$ (AS/GLFT), funding horizon and carry weighting (CARRY), OFI/lead-lag betas and horizons (PREDICTION) — calibrated in the [research](./RESEARCH.md) pipeline, not fixed here.
 - **Allocator conflict-resolution policy.** The exact priority/weighting policy for netting opposing intents and sizing under shared capital is a [FRAMEWORK](./strategy/FRAMEWORK.md) deliverable, not settled in this glossary.
 - **Jitter-budget concrete numbers.** The p99/p999 targets are placeholders to be measured on the target box (consumer metal now, `ap-northeast-1` later) and turned into a regression gate. See [RUNTIME](./RUNTIME.md), [TESTING](./CONVENTIONS.md).
 - **`fast` (f) flag on cancel/cancelByCloid (TODO-VERIFY).** Docs imply it is currently a no-op beyond rejecting trigger orders; verify against live behavior.

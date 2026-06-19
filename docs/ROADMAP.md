@@ -74,13 +74,13 @@ pub trait AccountState { /* positions, balances, resting orders, leverage */ }
 - `record`: the versioned, self-describing format capturing L2 snapshots+diffs, BBO, trades, funding/asset-ctx, and our own order/fill events, each stamped with **monotonic + wall + venue** timestamps. The recorder drains off the control plane / a dedicated low-priority thread and **must not perturb the hot path**.
 - Control-plane reliability primitives, exercised read-only: WS ping (~50s; 60s server idle timeout), and the reconnect/resync supervisor that re-subscribes and re-seeds from `isSnapshot` acks + `info` queries on every (re)connect. (`scheduleCancel` and the liveness dead-man's-switch are armed-and-tested here as orchestration even though there are no orders to cancel — we want the reconnect/resync machinery proven before it ever guards capital.)
 - Universe loading: parse and validate the config-driven universe against the HL `meta` universe at startup — `szDecimals`, tick/lot, `MAX_DECIMALS=6` price rounding, `$10` min-notional, asset index. See [Markets](./RISK.md).
-- A Python/Polars reader that opens the recorded format and reproduces BBO/microprice from the recording — the first, weak parity check.
+- The `research` crate reads the recorded format and reproduces BBO/microprice from the recording — the first, weak parity check (the byte-level format anchor: `sim/tests/reference_journal.rs`).
 
 **Gate 1 → 2 (go/no-go).**
 
 1. **Book fidelity.** Reconstructed top-of-book matches the venue `bbo` stream within tolerance over a long continuous session across all majors; periodic re-seed from full snapshots shows no cumulative drift. Mismatch rate below an agreed threshold (define in [Book](./ARCHITECTURE.md)).
 2. **Reconnect/resync correctness.** Forced disconnects (kill the socket repeatedly, including mid-snapshot) always recover to a correct book and correct seeded account state, with no silent gaps in the recording. Resync re-seeds from `clearinghouseState` / `openOrders` deterministically.
-3. **Recording is lossless and self-describing.** A recorded session round-trips: the Python/Polars reader reconstructs BBO and microprice from the file and they agree with the live Rust values within tolerance. Format carries monotonic+wall+venue timestamps on every event and a version header.
+3. **Recording is lossless and self-describing.** A recorded session round-trips: the `research` crate reconstructs BBO and microprice from the file and they agree with the live Rust values within tolerance. Format carries monotonic+wall+venue timestamps on every event and a version header.
 4. **No hot-path perturbation from recording.** Ingest+book hot-loop tail latency is unchanged with the recorder on vs off (recorder confined to control plane / low-priority drain). Measured on the dev box; see jitter-budget note below.
 5. **No write path exists.** Code review + a build-level check confirm the binary cannot sign or send an exchange action. (This is a hard gate, not a courtesy.)
 
@@ -88,14 +88,14 @@ pub trait AccountState { /* positions, balances, resting orders, leverage */ }
 
 ## Phase 2 — Simulator + research parity
 
-**Goal.** Build the event-driven simulator and the signal substrate, then **prove parity**: signals/intents computed live equal those computed by replaying the recording through the _same_ `signal` / `strategy` code paths, and equal what Python/Polars computes on the same recorded data. This is the phase that makes every later backtest trustworthy. Still no orders, still no capital.
+**Goal.** Build the event-driven simulator and the signal substrate, then **prove parity**: signals/intents computed live equal those computed by replaying the recording through the _same_ `signal` / `strategy` code paths. The `research` crate calibrates over that same recorded output (one Rust definition, no reimplementation). This is the phase that makes every later backtest trustworthy. Still no orders, still no capital.
 
 **Deliverables.**
 
 - `signal`: the `FeatureSnapshot` and the full feature set — microprice (Stoikov), order-book imbalance, multi-level OFI (Cont–Kukanov–Stoikov), signed trade-flow/CVD, VPIN-style toxicity, funding/carry context, cross-venue/spot lead-lag. Allocation-free on the hot path; definitions are the parity contract. See [Signals](./SIGNALS.md).
 - `sim`: an in-memory `venue` implementation backed by recorded (or synthetic) data and driven by an **injected virtual `Clock`**, replaying events through the real engine wiring where possible. Models fills, fees (maker rebate / taker), funding accrual on the oracle price, and latency.
 - The **replay parity harness** as a first-class CI artifact: replay a recorded session and assert that `FeatureSnapshot`s — and, once MM exists in Phase 3, `QuoteIntent`s — match between the live recording and the sim replay, bit-for-bit where types are deterministic and within explicit tolerance where float math is involved.
-- The Python/Polars research path matured: notebooks compute the same feature definitions over the recorded format and are validated against the Rust output. Where a signal is Rust-only on the hot path, Python reads its **recorded output** rather than reimplementing it (ADR-0003).
+- The `research` crate matured: `navier-research` calibrates over the recorded format, reading each signal's **recorded Rust output** rather than reimplementing it — one definition, no drift surface (ADR-0003).
 - Canonical formulas locked in code and docs, including:
   - Microprice (quote-centering anchor): `P_micro = mid + g(imbalance, spread)`.
   - OFI linear price response: `ΔP ≈ β · OFI`, with `β ≈ 1/(2·depth)`.

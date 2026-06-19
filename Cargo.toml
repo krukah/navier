@@ -12,6 +12,7 @@ members = [
     "crates/engine",
     "crates/hyperliquid",
     "crates/sim",
+    "crates/research",
     "crates/app",
     "tools/dep-check",
 ]
@@ -36,6 +37,7 @@ oms = { path = "crates/oms" }
 engine = { path = "crates/engine" }
 hyperliquid = { path = "crates/hyperliquid" }
 sim = { path = "crates/sim" }
+research = { path = "crates/research" }
 # Third-party.
 thiserror = "2"
 anyhow = "1"
@@ -48,6 +50,12 @@ futures-util = "0.3"
 rtrb = "0.3"
 reqwest = { version = "0.12", features = ["json"] }
 lz4_flex = "0.11"  # decode the historical l2Book archive (.lz4 frames) — research/offline only, app crate
+csv = "1"          # parse the signal-output CSV in `research` calibration — offline only
+# Heavy columnar/embedded-DB deps live ONLY in `research` (offline), never the live path:
+#   polars — journal → Parquet lake transcode + lazy scans (RESEARCH §1.4)
+#   duckdb — requester-pays S3 read for the Reservoir VPIN refit (RESEARCH §1.5)
+polars = { version = "0.51", features = ["lazy", "parquet", "partition_by"] }
+duckdb = { version = "1", features = ["bundled"] }
 
 # Workspace-wide lints, inherited by every crate via `[lints] workspace = true`.
 # Rationale lives in docs/CONVENTIONS.md §2, §3, §7.

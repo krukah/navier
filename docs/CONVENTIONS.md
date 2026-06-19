@@ -77,7 +77,7 @@ let sz  = inst.qty(raw).down()?;                 // never over-size
 ## 2. Error handling
 
 - **Library crates (`base` … `sim`) return typed errors**, `thiserror`-style, one error enum per crate (or per subsystem within a crate). No `anyhow` in a library. No stringly-typed errors crossing a crate boundary.
-- **`anyhow` is permitted only in `app`** (the composition root / binaries) for top-level startup, config loading, and CLI wiring where a human reads the context chain. It never appears in a library signature.
+- **`anyhow` is permitted only in the top-level binary crates (`app`, `research`)** — the composition root / offline tooling — for startup, config loading, file/CLI wiring where a human reads the context chain. It never appears in a library signature. (`research` is offline and never on the latency path, so its file-I/O fns use `anyhow::Result` directly.)
 - **No `unwrap`, `expect`, `panic!`, `unreachable!`, indexing-that-can-panic, or `todo!` on the hot path or on any path that touches venue input.** This is a hard rule, lint-enforced (§7). The engine spin loop and every WS/REST parse path must be panic-free.
   - Malformed, unknown, or out-of-range venue data is handled **defensively**: log + drop the event, or transition `risk` to widen/halt, never `panic`. A single bad book frame must not kill the engine.
   - The hot loop returns/propagates typed errors or applies a defined fallback (widen, skip tick, veto). It never aborts the process from inside the spin.

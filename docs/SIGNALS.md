@@ -1,7 +1,7 @@
 # Signal & Feature Substrate
 
 > Status: design pass (docs-first, per [ADR-0004](./DECISIONS.md#adr-0004)). Every Rust block here is a **SKETCH** — illustrative trait/type shape, not compiled, not binding at field level.
-> Canon: terminology is defined once in [./GLOSSARY.md](./GLOSSARY.md) and used verbatim. This document is the **single source of truth for signal/feature math** — the definitions every other doc defers to. It is **parity-critical** ([ADR-0003](./DECISIONS.md#adr-0003)): each definition below is the contract that the live Rust signal (`signal`), the [sim](./RESEARCH.md) replay, and the Python/Polars research layer must all satisfy.
+> Canon: terminology is defined once in [./GLOSSARY.md](./GLOSSARY.md) and used verbatim. This document is the **single source of truth for signal/feature math** — the definitions every other doc defers to. It is **parity-critical** ([ADR-0003](./DECISIONS.md#adr-0003)): each definition below is the one Rust contract that the live signal (`signal`), the [sim](./RESEARCH.md) replay, and the `research` crate all share.
 > Siblings: [./ARCHITECTURE.md](./ARCHITECTURE.md) (crate DAG), [./RUNTIME.md](./RUNTIME.md) (hot-path contract), [./CONVENTIONS.md](./CONVENTIONS.md) (fixed-point / float discipline), [./RISK.md](./RISK.md) (vol/toxicity consumer), [./RESEARCH.md](./RESEARCH.md) (recorder + parity harness), [./DECISIONS.md](./DECISIONS.md) (ADRs), [./OMS.md](./OMS.md), [strategy/FRAMEWORK.md](./strategy/FRAMEWORK.md) (how strategies consume the snapshot), [strategy/MARKET_MAKING.md](./strategy/MARKET_MAKING.md), [strategy/FUNDING_CARRY.md](./strategy/FUNDING_CARRY.md), [strategy/PREDICTION.md](./strategy/PREDICTION.md), [strategy/ALLOCATOR.md](./strategy/ALLOCATOR.md), [venue/HYPERLIQUID.md](./venue/HYPERLIQUID.md).
 
 ## 0. Frame
@@ -154,6 +154,10 @@ P_micro = lim_{i→∞} E[ M_{t+i} | I_t, S_t ] = M + g(I, S)
 
 Until calibrated, the substrate may serve `P_micro := P_wmid` as a documented stand-in (the `g ≡ (I−½)·S` approximation); MM consumes `P_micro` as an opaque `Price` field either way ([MARKET_MAKING §1.1](./strategy/MARKET_MAKING.md)). The exact discretization (`n_I`, `n_S`, bucket edges) and the table-vs-parametric choice are deferred to research ([Open questions](#open-questions)).
 
+![Microprice − mid vs imbalance](./figures/micro.svg)
+
+_The lean `g = P_micro − M` tracking imbalance `I` off ½ on recorded BTC — bid-heavy ⇒ lean up. This is the `P_wmid` stand-in above, not yet the calibrated `g` table. Via [`research/viz.py`](../research/viz.py)._
+
 ---
 
 ## 3. Multi-level imbalance
@@ -222,6 +226,10 @@ Contemporaneous mid change is linear in OFI:
 
 `D` = **average queue depth**, defined here as the time-weighted mean resting size at the best level (per side, then averaged) over a configured trailing window — the substrate maintains it as `D(a) = ⟨ ½(V_bid + V_ask) ⟩_window`. So impact per unit imbalance is inversely proportional to depth: thicker book ⇒ smaller `β` ⇒ each unit of net queue flow moves price less. The `β ≈ 1/(2D)` slope and the reported R² (~65–70%) are **equity-sample** estimates from CKS; the magnitude must be **recalibrated on HL crypto LOBs** before any consumer trusts it (**TODO-VERIFY**, [GLOSSARY](./GLOSSARY.md#ofi-order-flow-imbalance), [Open questions](#open-questions)). The estimator for `D` (window length, time- vs event-weighting) is part of the pinned definition so `β`'s denominator is reproducible.
 
+![OFI vs contemporaneous mid change](./figures/ofi.svg)
+
+_`ΔP_k` vs `OFI_k` at the recorded cadence; single-interval `ΔP` is mostly zero (grey band), so the gold per-bin means recover the linear slope `β`. Single-interval R² is low by nature — binning is what surfaces it. Recorded BTC (1h), via [`research/viz.py`](../research/viz.py)._
+
 ---
 
 ## 5. Trade-flow / CVD / VPIN
@@ -236,6 +244,10 @@ flow_w = CVD_t − CVD_{t−w}                                   # signed flow o
 ```
 
 `CVD` is cumulative; `flow_w` (its windowed first difference) is the tradable feature PREDICTION consumes ([PREDICTION §1.2](./strategy/PREDICTION.md)). The sum runs in event order ([§9.1](#91-determinism-rules)).
+
+![CVD vs price](./figures/cvd.svg)
+
+_`CVD_t` under mid on recorded BTC; a falling CVD beneath a held price is the order-flow divergence PREDICTION reads. Via [`research/viz.py`](../research/viz.py)._
 
 ### 5.2 Aggressor-side sourcing (the parity-critical classifier)
 
@@ -272,6 +284,10 @@ VPIN = Σ_{τ=1..n} | V_τ^S − V_τ^B | / (n · V)
 `Z` is the normal CDF; `σ_ΔP` is the standard deviation of bucket price changes over the estimation window. VPIN rises on one-sided/informed flow; it is a **defensive trigger** ([RISK §4.2](./RISK.md)) — high VPIN widens or pulls quotes, it is not a directional predictor (contrast PREDICTION, [§8](#8-cross-marketspot-lead-lag) and [PREDICTION §7](./strategy/PREDICTION.md)).
 
 **Explicit bucket sizing is part of the parity contract** and must match between live `signal` and Python research ([RISK Open questions](./RISK.md)): the **volume bucket size `V`** (and its unit — notional USDC vs base units), the **number of buckets `n`** in the rolling VPIN window, and the bulk-classification `σ_ΔP` window. The bulk-classification normal-CDF constant is canon-stated (**TODO-VERIFY**, [GLOSSARY](./GLOSSARY.md#vpin--toxicity)); `V`, `n`, `σ_ΔP` are calibrated in research ([Open questions](#open-questions)). Note the volume clock makes VPIN insensitive to wall-time gaps, which is desirable, but the bucket boundaries must be reproduced exactly on replay — a partially-filled trailing bucket is excluded from VPIN until it closes ([§9.1](#91-determinism-rules)).
+
+![VPIN over the volume clock](./figures/vpin.svg)
+
+_VPIN over equal-volume buckets on recorded BTC (mid faint behind); the lead-in is the first buckets filling, threshold crossings are the defensive widen/pull trigger. Via [`research/viz.py`](../research/viz.py)._
 
 ---
 
@@ -381,7 +397,7 @@ Beyond the replay-parity harness ([RESEARCH §4.2](./RESEARCH.md), [CONVENTIONS 
 A signal too hot-path-coupled to reimplement faithfully in Python (the stateful OFI accumulator over exact event ordering; the microprice over the exact in-place book; CVD/VPIN over the exact trade tape and aggressor classification) is **recorded** so Python consumes its output rather than forking the definition:
 
 - The transcode step ([RESEARCH §1.3, §4.3](./RESEARCH.md)) materializes the Rust-computed series into `lake/signals/sig=<name>/asset=<a>/dt=…/part-*.parquet`, timestamped with the same three clocks.
-- **Realized:** `navier signals <journal> <out.csv>` is the Rust producer — it folds a recorded session through the shared `signal::Substrate` (`sim::Replay`, the same code live uses) and emits the per-event `FeatureRow` trajectory (microprice/`I^(L)`/OFI/CVD/VPIN/σ). That CSV **is** the authoritative recorded series; `research/calibrate.py` reads it directly (stdlib) to fit the OFI impact slope `β`/R² ([§4.4](#44-price-impact-relation)). The `lake/signals/` Parquet partition is the optional heavier columnar path for multi-day scans.
+- **Realized:** `navier signals <journal> <out.csv>` is the Rust producer — it folds a recorded session through the shared `signal::Substrate` (`sim::Replay`, the same code live uses) and emits the per-event `FeatureRow` trajectory (microprice/`I^(L)`/OFI/CVD/VPIN/σ). That CSV **is** the authoritative recorded series; `navier-research calibrate` reads it directly to fit the OFI impact slope `β`/R² ([§4.4](#44-price-impact-relation)). The `lake/signals/` Parquet partition is the optional heavier columnar path for multi-day scans.
 - Python research reads that authoritative series for the hot-path-only signals; it never reimplements them. This sidesteps reduction-order drift entirely for those signals and is the only sanctioned way a Rust-only signal becomes research-usable.
 - The recorder runs **off the hot path** (control plane / dedicated low-priority thread); the engine's only cost is a non-blocking push of an already-normalized event ([RESEARCH §1](./RESEARCH.md), [ADR-0003](./DECISIONS.md#adr-0003)).
 - The promotion lifecycle (discover in Python → specify here → implement in `signal` → record output → validate parity within `ε_sig` → calibrate & gate) is owned by [RESEARCH §5](./RESEARCH.md); this doc is step 2's destination — the precise, parity-binding spec.

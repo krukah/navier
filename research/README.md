@@ -1,58 +1,47 @@
 # research
 
-Python side of the live/sim/research parity (ADR-0003). Reads the recorded journal and
-computes features over it; a feature here must equal the one computed live in Rust.
+Fixtures and capture helpers for the Rust research layer. The research **code** is the
+[`research`](../crates/research) crate (binary `navier-research`); this directory now holds only
+the committed parity fixture and the capture script.
 
-[`navier_journal.py`](./navier_journal.py) — stdlib decoder for the tier-1 journal
-(`crates/record`), matching the Rust encoding byte-for-byte. Hands rows to Polars when
-installed; runs without it.
+> **Note (2026-06-19).** This was the Python side of ADR-0003. The calibration/research tools were
+> ported to Rust for one toolchain — see [`docs/RESEARCH.md`](../docs/RESEARCH.md). `navier`
+> (live/record/replay/signals) and `navier-research` (calibrate/transcode/scan/vpin/microprice)
+> replace them. The only Python that remains is [`viz.py`](./viz.py), a standalone, stdlib-only
+> doc-figure generator (no calibration role).
 
-```sh
-cargo run -p app -- record /tmp/btc.journal 30   # capture a session
-python3 research/navier_journal.py /tmp/btc.journal
-```
+## Layout
 
-Parity is byte-level: the decoded frame counts match `navier replay`, and `microprice()`
-reproduces the closed-form anchor `navier-book` exposes (SIGNALS §2.2). Format spec:
-[`docs/RESEARCH.md`](../docs/RESEARCH.md) §1.
-
-[`test_parity.py`](./test_parity.py) — the Gate 1 #3 parity check. Decodes the committed
-[`fixtures/reference.journal`](./fixtures/) and asserts its counts + microprice equal
-`fixtures/reference.expected.json` — the same object the Rust gate
-(`crates/sim/tests/reference_journal.rs`) checks. Both read one set of bytes, so the Rust
-live path and this reader provably agree. CI runs it; regenerate the fixture from Rust with
-`REGEN_FIXTURE=1 cargo test -p sim --test reference_journal`.
-
-```sh
-python3 research/test_parity.py
-```
-
-[`transcode.py`](./transcode.py) — the journal → Parquet *lake* transcode (RESEARCH §1.3–1.4):
-reads a journal, shapes records into per-stream columnar rows (pure stdlib), and writes
-Hive-partitioned Parquet (`lake/market_data/stream=…/asset=…/dt=…/part-000.parquet`).
-[`lake.py`](./lake.py) — Polars `scan_parquet` helpers over that layout. Both need
-`pip install polars pyarrow`; the record→row shaping is stdlib and CI-tested
-([`test_transcode.py`](./test_transcode.py)).
-
-```sh
-python3 research/transcode.py /tmp/btc.journal lake --assets BTC,ETH,SOL
-```
+- [`fixtures/`](./fixtures/) — the committed reference session: `reference.journal` (byte-reproducible
+  from `crates/sim/tests/reference_journal.rs`), `reference.expected.json`, `reference.signals.csv`.
+  Read by both the Rust parity gate and the `research` crate's tests.
+- [`capture.sh`](./capture.sh) — records the public mainnet WS to a journal (wraps `navier record`;
+  no signing — inside the BUILD.md stop line).
+- [`viz.py`](./viz.py) + [`figures/`](./figures/) — stdlib SVG/GIF/MP4 figures (CVD/OFI/VPIN/microprice)
+  from a `navier signals` CSV, via `rsvg-convert` + `ffmpeg`. Documentation visuals; not part of the
+  calibration pipeline.
 
 ## Calibration workflow
 
-Fit the SIGNALS §10 dev/paper priors from real data — read-only, no account/keys:
+Read-only, no account/keys. Capture a session, then fit the SIGNALS §10 priors:
 
 ```sh
-bash research/capture.sh 600                                   # 10 min of mainnet (public WS) → data/journal/…
-python3 research/calibrate.py data/journal/<session>.journal   # → suggested priors (JSON report)
+bash research/capture.sh 600                                            # 10 min of mainnet → data/journal/…
+cargo run -p app -- signals <session>.journal /tmp/sig.csv              # recorded Rust signal output (SIGNALS §9.3)
+cargo run -p research -- calibrate <session>.journal /tmp/sig.csv       # → suggested priors (JSON report)
 ```
 
-[`capture.sh`](./capture.sh) records the public feed (no signing — inside the BUILD.md stop
-line); [`calibrate.py`](./calibrate.py) (stdlib over the journal, CI-tested via
-[`test_calibrate.py`](./test_calibrate.py)) fits the VPIN bucket `V` (ELO convention) and
-reports vol/spread/volume stats that sanity-check the σ/microprice priors. The OFI impact slope
-`β` (§4.4) and microprice `g(I,S)` (§2.3) need the recorded Rust signal outputs (SIGNALS §9.3),
-a later pass. **Calibrate on mainnet** (real flow) — testnet liquidity is too thin to fit on;
-testnet is for write-path validation, not parameters.
+`calibrate` fits the VPIN bucket `V` (ELO convention) + vol/spread stats from the journal, and the
+OFI impact slope `β`/R² (§4.4) from the signals CSV. **Calibrate on mainnet** (real flow) — testnet
+liquidity is too thin to fit on.
 
-TODO: tier-2 Parquet *lake* + Polars analysis for multi-day scans.
+Other `navier-research` subcommands:
+
+```sh
+cargo run -p research -- transcode <session>.journal data/lake --assets BTC,ETH,SOL  # journal → Parquet lake
+cargo run -p research -- scan data/lake trades BTC                                   # lazy lake scan
+cargo run -p research -- vpin 2026-05-26 2026-05-27 …                                # Reservoir S3 VPIN refit (AWS_PROFILE=…)
+cargo run -p research -- microprice /tmp/sig.csv                                     # forward-drift validation of g(I,S)
+```
+
+Format spec and the full research model: [`docs/RESEARCH.md`](../docs/RESEARCH.md).

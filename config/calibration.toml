@@ -1,9 +1,9 @@
 # Signal calibration — v4 (dev/paper).
 #
 # Both the VPIN buckets and the OFI β are now fit on a *week* of bulk historical data
-# (2026-05-26..06-01), not a short live capture. Buckets: `research/reservoir_vpin.py` over
-# Reservoir's Hyperliquid fills (~8M trades). β: `calibrate.py ofi_impact` over the HL l2Book
-# archive (below). Still dev/paper, not production-tuned: refit across weeks/regimes and
+# (2026-05-26..06-01), not a short live capture. Buckets: `navier-research vpin` over
+# Reservoir's Hyperliquid fills (~8M trades). β: `navier-research calibrate` (ofi_impact) over the
+# HL l2Book archive (below). Still dev/paper, not production-tuned: refit across weeks/regimes and
 # walk-forward validate before real sizing. This file is the calibration artifact; the loader
 # that feeds it into SubstrateConfig (via `with_vpin_bucket`) lands with the backtest/live runner.
 
@@ -32,7 +32,7 @@ vpin_buckets = 50          # n
 ofi_window_secs = 10
 
 # OFI price-impact slope β (§4.4): Δmid = β·OFI + α regressed over non-overlapping 10s windows,
-# fit by `calibrate.py ofi_impact` over a week of the HL historical archive (2026-05-26..06-01,
+# fit by `navier-research calibrate` (ofi_impact) over a week of the HL historical archive (2026-05-26..06-01,
 # ~3.27M l2Book snapshots → `navier archive-signals`, RESEARCH §1.5). n≈57.5k intervals/asset —
 # vs the 600s live fit's n≈59 (R² 0.01-0.22, drift-dominated, discarded). β is price move (USDC)
 # per unit net order flow (base-asset units), so it scales with price level across assets.
@@ -55,7 +55,7 @@ SOL = { beta = 0.0000019, r2 = 0.483, n = 57_462 }
 # Observed (the 600s session), for sanity — not config:
 #   realized vol/sample ≈ 1.6–2.8e-5 (return space); mean spread BTC ~1.11, ETH ~0.10, SOL ~0.002.
 #
-# Microprice g(I,S) (§2.3) — finding, not yet a config change. `research/microprice.py` validated the
+# Microprice g(I,S) (§2.3) — finding, not yet a config change. `navier-research microprice` validated the
 # substrate's weighted-mid adjustment (g_sub = microprice − mid) against realized forward mid drift
 # over the archive week, per imbalance bin. The SHAPE is right (corr ≈ 0.97 BTC/ETH/SOL — correctly
 # signed, monotonic, antisymmetric), but g_sub UNDERSHOOTS realized drift (ΔM(60s)/g_sub ≈ 8.5/2.5/7.9):

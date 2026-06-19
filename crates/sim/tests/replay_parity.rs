@@ -1,10 +1,10 @@
 //! Replay-parity gate over the committed reference session (RESEARCH §4, CONVENTIONS §6).
 //!
-//! Runs the `Replay` harness over the same `research/fixtures/reference.journal` the Python
-//! reader decodes, and asserts the signal-substrate trajectory reproduces the values pinned
-//! in `reference.expected.json` — the very object `research/test_parity.py` checks. So the
-//! live Rust signal paths (`book` + `signal`, via `sim`'s replay) and the Python research view
-//! agree on one set of bytes, and the determinism gate guarantees a replay never drifts.
+//! Runs the `Replay` harness over the committed `research/fixtures/reference.journal` and
+//! asserts the signal-substrate trajectory reproduces the values pinned in
+//! `reference.expected.json` — the same object the format/parity gate
+//! (`reference_journal.rs`) and the `research` crate read. The determinism gate then
+//! guarantees a replay never drifts from those values.
 
 use std::fs;
 use std::path::PathBuf;

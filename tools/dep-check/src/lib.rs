@@ -30,6 +30,11 @@ pub fn allowed_internal_deps(crate_name: &str) -> Option<&'static [&'static str]
         "sim" => &[
             "base", "venue", "book", "signal", "strategy", "risk", "oms", "record",
         ],
+        // Offline research/calibration leaf. Reads the journal via `record` directly (record
+        // fields are all `base` types), never depends on `hyperliquid`, and is not depended on
+        // by `app` — so the DAG stays acyclic and the live binary never pulls in research's
+        // heavy columnar/DB deps.
+        "research" => &["base", "record"],
         "app" => &[
             "base",
             "venue",

@@ -1,0 +1,27 @@
+[package]
+name = "research"
+description = "Offline calibration, transcode, and VPIN refit over recorded data. Rust research layer (ADR-0003); never on the live path."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "navier-research"
+path = "src/main.rs"
+
+# Offline research/calibration tooling. Reads the tier-1 journal via the canonical `record`
+# decoder (the same one `sim` uses — not a second implementation) and the signal-output CSV
+# `app` emits. Heavy columnar/DB deps (polars, duckdb) are added per-module below and are
+# deliberately absent from every live-path crate.
+[dependencies]
+base = { workspace = true }
+record = { workspace = true }
+serde_json = { workspace = true }
+csv = { workspace = true }
+anyhow = { workspace = true }
+polars = { workspace = true } # lake transcode (Parquet write) + lazy scan
+duckdb = { workspace = true } # Reservoir VPIN refit: requester-pays S3 read
+
+[lints]
+workspace = true

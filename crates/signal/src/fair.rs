@@ -4,8 +4,8 @@ use book::Book;
 
 /// The closed-form fair-value features for one instrument, materialized once per tick from
 /// its [`Book`] (SIGNALS §2). Every value is `f64` and `None` on a degenerate book, exactly
-/// as `book` reports it — so the live Rust value and the Python research value
-/// (`research/navier_journal.py`) are the same function of the same book (ADR-0003).
+/// as `book` reports it — one Rust definition shared by live, `sim` replay, and the `research`
+/// crate, so every consumer sees the same function of the same book (ADR-0003).
 ///
 /// The anchor is exposed as `f64`; rounding it to a venue-valid `Price` is the strategy's
 /// job at the intent boundary (`Instrument::price`, CONVENTIONS §1), never the substrate's.

@@ -104,32 +104,35 @@ Purity makes strategies testable in isolation and identical across live/sim/rese
 
 <a id="adr-0003"></a>
 
-## ADR-0003 — Polyglot research with enforced live/sim/research parity
+## ADR-0003 — Rust research layer with enforced live/sim/research parity
+
+> **Amended 2026-06-19.** Originally "polyglot": Rust live + recording, Python/Polars research. The Python layer was small and all batch (a journal decoder, a Parquet transcode, calibration math, a DuckDB/S3 VPIN refit) — no notebooks ever landed. It was ported to a single offline Rust crate (`research`) for **one toolchain**: no Python in dev or CI, and one definition of every signal rather than two. Parity is now preserved by shared `base` types + the all-Rust replay gate rather than a cross-language check; the byte-level format guarantee rests on the reproducible `reference.journal` fixture (`sim/tests/reference_journal.rs`). The original polyglot decision and its rationale are kept below struck-through-in-spirit by this note.
 
 ### Context
 
-Signal research iterates fastest in Python/Polars/notebooks; live execution must be Rust for determinism and latency. The standing risk in any such split is **drift** — a signal that looks profitable in a notebook but is computed differently (or on different data) by the live engine, so the backtest lies.
+Signal research iterates fast; live execution must be Rust for determinism and latency. The standing risk in any split is **drift** — a signal that looks profitable in research but is computed differently (or on different data) by the live engine, so the backtest lies. A *language* split (Python research vs. Rust live) adds a second drift surface — two implementations of every signal — that a single-language layer does not have.
 
 ### Decision
 
-Rust owns live execution and market-data recording; Python (Polars + notebooks) owns signal R&D and analysis, reading the recorded data. **The recorded on-disk format and the signal/feature definitions are the contract.** The same `base` domain types flow through live, sim, and the recorder. The event-driven simulator (`sim`) replays recorded (or synthetic) data through the **same** `signal`/`strategy`/`risk`/`oms` code paths used live, via an in-memory `venue` implementation and an injected virtual `Clock`. A **parity test harness** — replay a recorded session, assert signals/intents match — is a first-class CI artifact.
+Rust owns live execution, market-data recording, **and** research/calibration. The offline `research` crate reads recorded data (the tier-1 journal via the canonical `record` decoder, and the signal-output CSV `app` emits) and fits the parameters strategies consume. **The recorded on-disk format and the signal/feature definitions are the contract.** The same `base` domain types flow through live, sim, recorder, and research. The simulator (`sim`) replays recorded (or synthetic) data through the **same** `signal`/`strategy`/`risk`/`oms` code paths used live, via an in-memory `venue` and an injected virtual `Clock`. A **replay-parity harness** — replay a recorded session, assert signals/intents match — is a first-class CI artifact.
 
 ### Rationale
 
-The only way to _trust_ a researched signal is parity: a feature computed in a notebook must equal the feature computed live. Sharing `base` types and replaying through the real signal/strategy crates (sim feeds them exactly as live does) makes backtests faithful and structurally prevents research/live divergence. Where a signal is Rust-only on the hot path, Python reads its **recorded output** rather than reimplementing it — eliminating a whole class of reimplementation bugs.
+The only way to _trust_ a researched signal is parity: a feature used in research must equal the feature computed live. With one language there is no reimplementation to drift — research consumes the recorded Rust signal output (or recomputes through the same crates) rather than a parallel definition. Sharing `base` types and replaying through the real signal/strategy crates makes backtests faithful and structurally prevents research/live divergence.
 
 ### Consequences
 
-- The recorded format must be **versioned, self-describing**, and capture enough state to deterministically reconstruct books and signals: full L2 snapshots + diffs, trades, BBO, funding/asset-ctx, our own order/fill events, and **monotonic + wall + venue-supplied** timestamps. Spec: [./RECORDING.md](./RESEARCH.md).
-- Signal definitions must be expressible identically in Rust and validated against Python. Hot-path-only Rust signals are recorded so Python consumes their output. Spec: [./SIGNALS.md](./SIGNALS.md) and [./PARITY.md](./RESEARCH.md).
+- The recorded format must be **versioned, self-describing**, and capture enough state to deterministically reconstruct books and signals: full L2 snapshots + diffs, trades, BBO, funding/asset-ctx, our own order/fill events, and **monotonic + wall + venue-supplied** timestamps. Spec: [./RESEARCH.md](./RESEARCH.md).
+- Signal definitions live once, in Rust; research reads recorded outputs rather than forking the hot-path accumulators. Spec: [./SIGNALS.md](./SIGNALS.md) and [./RESEARCH.md](./RESEARCH.md).
+- The `research` crate carries the heavy offline deps (columnar Parquet via `polars`, the requester-pays S3 read via `duckdb`). It is a DAG leaf that `app` does **not** depend on, so the live binary never compiles them — the same discipline that keeps these deps off the latency path.
 - Cross-venue/spot lead-lag feeds (ADR-0006, prediction) are external inputs the recorder and sim must _also_ capture, or parity breaks for that signal.
 - Recording must not perturb the hot path: events drain to the recorder off the control plane / a dedicated low-priority thread, never inside the spin loop.
 
 ### Alternatives considered
 
-- **Rust-only research (reimplement notebooks in Rust).** Rejected: kills iteration speed for signal R&D; Polars + notebooks are the right tool for exploration.
-- **Python-only backtester decoupled from live code.** Rejected: this is precisely the drift trap — two implementations of every signal that silently diverge.
-- **Reimplement hot-path signals in Python for backtests.** Rejected: two implementations again. Python reads the recorded Rust output instead.
+- **Polyglot Python/Polars research (the original decision).** Reversed: the Python layer never grew past batch tooling and no notebooks landed, so its iteration-speed benefit went unrealized while it cost a second toolchain in CI and a second definition of each signal. A single Rust crate removes both.
+- **Python-only backtester decoupled from live code.** Rejected: the drift trap — two implementations of every signal that silently diverge.
+- **Reimplement hot-path signals for backtests.** Rejected: two implementations again. Research reads the recorded Rust output instead.
 
 ---
 

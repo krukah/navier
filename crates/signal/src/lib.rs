@@ -2,9 +2,9 @@
 //!
 //! Composable feature computation over book/trade/funding streams (microprice, multi-
 //! level OFI, CVD, VPIN toxicity, funding/carry context, lead-lag), producing the
-//! read-only `FeatureSnapshot`. **Signal definitions are the parity contract** —
-//! identical in live Rust and Python/Polars research (ADR-0003). Allocation-free on the
-//! hot path.
+//! read-only `FeatureSnapshot`. **Signal definitions are the parity contract** — one Rust
+//! definition shared by live, `sim` replay, and the `research` crate (ADR-0003).
+//! Allocation-free on the hot path.
 //!
 //! Phase-2: the closed-form fair value of SIGNALS §2 — mid, spread, best-level imbalance,
 //! the weighted-mid identity `P_wmid`, and the microprice anchor `P_micro` (served as the

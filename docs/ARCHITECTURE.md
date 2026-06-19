@@ -97,6 +97,7 @@ programs against `venue` traits so the engine and sim stay venue-agnostic.
 | **engine**      | The hybrid runtime. Spawns and pins the busy-spin engine thread(s), owns the spin-loop wiring (book→signal→strategy→allocator→risk→oms→plan), constructs and owns the ingress/egress SPSC rings, wires the tokio control plane (venue tasks, liveness/scheduleCancel, reconnect/resync supervisor, rate-limit governor, telemetry), owns the engine `Clock`, backpressure policy, graceful/emergency shutdown. **Programs against `venue`, not `hyperliquid`.** | base, venue, book, signal, strategy, risk, oms         |
 | **record**      | Market-data + own-order-event recorder and the versioned, self-describing on-disk format. Captures L2 snapshots+diffs, BBO, trades, funding/asset-ctx, our order/fill events, with monotonic + wall + venue timestamps. The format is the research contract. Records off the control plane / dedicated low-priority drain — never in the spin loop.                                                                                                                           | base, venue                                            |
 | **sim**         | Event-driven simulator. Replays recorded (or synthetic) data through the SAME signal/strategy/risk/oms code paths used live, via an in-memory `venue` impl and a virtual `Clock`. Models fills, fees (maker rebate/taker), funding accrual, latency. Hosts the replay-parity test harness.                                                                                                                                                                             | base, venue, book, signal, strategy, risk, oms, record |
+| **research**    | Offline research/calibration (ADR-0003), binary `navier-research`: reads the journal via `record` + the signal-output CSV, fits the SIGNALS §10 priors (VPIN bucket, OFI β, microprice drift), transcodes the Parquet lake, refits VPIN from Reservoir S3. Carries the heavy offline deps (`polars`, `duckdb`); a DAG leaf `app` does not depend on, so the live binary never compiles them. Never on the latency path.                                                  | base, record                                           |
 | **app**         | Binaries + composition root: live trader (injects `hyperliquid` into `engine`), recorder, replay/backtest runner (drives `sim`). Owns config loading/validation (universe from HL meta, per-instrument params, core pinning/isolation, agent-wallet/credentials), CLI, process lifecycle. **The only crate that depends on `hyperliquid`.**                                                                                                       | all                                                    |
 
 ### Dependency DAG
@@ -114,6 +115,7 @@ flowchart TD
     engine["engine<br/>(programs against venue —<br/>does NOT depend on hyperliquid)"]
     hl["hyperliquid<br/>(impl of venue)"]
     sim["sim<br/>(impl of venue)"]
+    research["research<br/>(offline; polars + duckdb —<br/>app does NOT depend on it)"]
     app["app<br/>(composition root —<br/>names hyperliquid + sim)"]
 
     book --> base
@@ -126,6 +128,7 @@ flowchart TD
     engine --> book & venue & signal & strategy & risk & oms
     hl --> book & venue
     sim --> book & venue & signal & strategy & risk & oms & record
+    research --> base & record
     app --> engine & hl & sim
 ```
 

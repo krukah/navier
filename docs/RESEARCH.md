@@ -1,11 +1,14 @@
 # Research & Backtesting (Polyglot)
 
-> Status: design pass (docs-first, per ADR-0004). Rust shown here is **SKETCH** only — trait/type shapes, not compiled, not binding at field level.
 > Canon: see the design canon and [../GLOSSARY.md](./GLOSSARY.md). Siblings: [./RUNTIME.md](./RUNTIME.md), [./HYPERLIQUID.md](./venue/HYPERLIQUID.md), [./FRAMEWORK.md](./strategy/FRAMEWORK.md), [./MARKET_MAKING.md](./strategy/MARKET_MAKING.md), [./SIGNALS.md](./SIGNALS.md), [./RISK.md](./RISK.md), [./OMS.md](./OMS.md).
+>
+> **Amended 2026-06-19 (ADR-0003).** Research was originally polyglot (Python/Polars). It is now a single offline Rust crate, `research` — one toolchain, one definition per signal. References to "Python/Polars research" below are historical; the mechanism is the same (read the recorded format + signal definitions), only the language changed.
 
 ## 0. Thesis
 
-Research is polyglot by decision (ADR-0003), not by accident. Rust owns live execution and market-data recording because the live decision path must be deterministic and low-jitter; Python/Polars owns signal R&D and analysis because that loop iterates fastest in a notebook. The seam between them is **the recorded on-disk format plus the signal/feature definitions** — those two artifacts are the contract, and **live/sim/research parity** is the invariant that contract exists to enforce.
+Rust owns live execution, market-data recording, **and** research/calibration. The live decision path must be deterministic and low-jitter; the research path must be faithful to it. Keeping both in one language removes the second drift surface a language split would add — there is one definition of every signal, not two. The seam is **the recorded on-disk format plus the signal/feature definitions** — those two artifacts are the contract, and **live/sim/research parity** is the invariant that contract exists to enforce.
+
+The `research` crate is a DAG leaf (`base`, `record`) carrying the heavy offline deps (`polars` for the Parquet lake, `duckdb` for the requester-pays S3 read). `app` does not depend on it, so the live binary never compiles them — the same discipline that keeps columnar/DB code off the latency path. Its binary is `navier-research` (`calibrate`, `transcode`, `scan`, `vpin`, `microprice`).
 
 The framing from the canon holds throughout: the venue is reached over WebSocket/REST across the public internet, so RTT to the matching engine dominates the wire. Research therefore does not chase nanoseconds. It chases **faithfulness** — a signal computed in a notebook on recorded data must equal the same signal computed live in the engine spin loop, bit-for-bit where the type system allows, and within a documented tolerance where floating-point reduction order does not. A backtest that is not faithful is a number generator, not a research tool.
 
@@ -21,8 +24,8 @@ flowchart TB
     subgraph SIM["SIM (Rust)"]
         sim["sim replays recorded/synthetic data<br/>through the SAME signal/strategy/risk/oms paths"]
     end
-    subgraph RES["RESEARCH (Python / Polars)"]
-        res["reads recorded format · computes features on Polars<br/>validates against recorded Rust signal output"]
+    subgraph RES["RESEARCH (Rust · research crate)"]
+        res["reads recorded format · calibrates over recorded Rust signal output<br/>polars lake + duckdb S3, offline only"]
     end
 
     types --> live & sim & res
@@ -40,7 +43,7 @@ The recorder is the hinge. Everything downstream — sim fidelity, research vali
 `record` owns the market-data + own-order-event recorder and the versioned, self-describing on-disk format. It depends only on `base` and `venue` (it records normalized, venue-agnostic events in core vocabulary, not raw Hyperliquid wire frames). Two hard constraints from the canon shape every decision here:
 
 1. **Recording must not perturb the hot path.** Events are drained to disk off the control plane / a dedicated low-priority thread — never inside the engine spin loop. The engine's only recording cost is a non-blocking push of an already-normalized event onto a ring it was going to push anyway (the ingress fan-out), or a tee at the control-plane normalization stage. The recorder is a _consumer_, never a producer of back-pressure into the engine.
-2. **The format is the research contract.** Versioned, self-describing, forward/backward compatible, readable by Python/Polars. If the format drifts silently, every backtest and parity claim built on older data is quietly invalidated.
+2. **The format is the research contract.** Versioned, self-describing, forward/backward compatible, read by the `research` crate (journal via `record`, lake via `polars`). If the format drifts silently, every backtest and parity claim built on older data is quietly invalidated.
 
 ### 1.1 What is captured
 
@@ -82,7 +85,7 @@ Why not pick one:
 - _Parquet-only_ would force a columnar encoder onto (or near) the live drain — row-group buffering, compression, and dictionary building add jitter and memory pressure exactly where we promised not to, and a crash mid-row-group risks losing a buffered group. Parquet is a _batch_ format, wrong for low-latency append.
 - _Binary-journal-only_ would make the research layer reimplement framing, schema versioning, and columnar projection in Python — slow, brittle, and a parity hazard (two decoders of the same bytes drift).
 
-The transcode (journal → Parquet) is a deterministic, replayable, idempotent offline job. It is also the natural place to _derive and materialize the reconstructed book state and the Rust-computed signal outputs_ (§4.3) so Python reads signal outputs rather than reimplementing hot-path-only signals.
+The transcode (journal → Parquet) is a deterministic, replayable, idempotent offline job. It is also the natural place to _derive and materialize the reconstructed book state and the Rust-computed signal outputs_ (§4.3) so research reads signal outputs rather than reimplementing hot-path-only signals.
 
 > **SKETCH** — recorder surface and frame shape (illustrative, not binding):
 >
@@ -181,16 +184,16 @@ The signal that motivated this (`β`) is the one most resolution-sensitive — t
   - fills `…/fills/perp/all/date=YYYY-MM-DD/` — cols `coin`, `price`, `size`, `side` (buy/sell), `direction`, `timestamp(ms)`, `is_liquidation`, `twap_id`, `builder`. Updated daily. **This is the CVD/VPIN source.**
   - candles `…/candles/1s/…` — 1s OHLCV (realized-σ sanity).
 
-**Transcoder design (parity-preserving).** Calibration must run through the **same** `signal::Substrate`, never a Python reimplementation of the accumulators (the §4.3 contract, the whole point of §1.5 existing alongside `lake/signals`). So the pipeline is **archive → `MarketEvent` stream → `sim::Replay` → signals CSV → `calibrate.py`**, identical to the self-recorded path — only the source differs:
+**Transcoder design (parity-preserving).** Calibration must run through the **same** `signal::Substrate`, never a reimplementation of the accumulators (the §4.3 contract, the whole point of §1.5 existing alongside `lake/signals`). So the pipeline is **archive → `MarketEvent` stream → `sim::Replay` → signals CSV → `navier-research calibrate`**, identical to the self-recorded path — only the source differs:
 
 - L2 snapshot record → `MarketEvent::L2Snapshot` (px/sz decimal strings → `Price`/`Qty` fixed-point newtypes at the seam; reject on tick/lot violation).
 - fill record → `MarketEvent::Trade` (side→aggressor); funding from `fundingHistory` REST → `MarketEvent::FundingCtx`.
 - The reader slots in beside `JournalSource` as another `MarketDataSource`, merging the two streams in `t_mono`/`time` order.
 
-**Built (shape (a)):** `hyperliquid::archive_book_event(line, asset)` decodes one archive line (`raw.data` → `WsBook`) through the **same** `normalize_book` the live feed uses — one normalization, not a parallel decoder. `navier archive-signals <dir> <out.csv>` (in `app`, `lz4_flex` frame-decodes the `.lz4`, *not* a live-path dep) walks `dir/{date}/{hour}/l2Book/{coin}.lz4` per coin in chronological order and folds each snapshot through `sim::Replay` in **`SnapshotFold::Update`** mode — consecutive snapshots are diffed so multi-level OFI (§4.2) accumulates (an archive is a snapshot stream with no separate BBO/diff feed, so the live `Reseed` fold would read zero flow). Output is the identical signal-output CSV schema `navier signals` emits, so `calibrate.py ofi_impact` consumes both. OFI/microprice need only the `l2Book` files; Reservoir's Parquet supplies the trade tape (CVD/VPIN). First fits, both on the week 2026-05-26..06-01:
+**Built (shape (a)):** `hyperliquid::archive_book_event(line, asset)` decodes one archive line (`raw.data` → `WsBook`) through the **same** `normalize_book` the live feed uses — one normalization, not a parallel decoder. `navier archive-signals <dir> <out.csv>` (in `app`, `lz4_flex` frame-decodes the `.lz4`, *not* a live-path dep) walks `dir/{date}/{hour}/l2Book/{coin}.lz4` per coin in chronological order and folds each snapshot through `sim::Replay` in **`SnapshotFold::Update`** mode — consecutive snapshots are diffed so multi-level OFI (§4.2) accumulates (an archive is a snapshot stream with no separate BBO/diff feed, so the live `Reseed` fold would read zero flow). Output is the identical signal-output CSV schema `navier signals` emits, so `navier-research calibrate` (the `ofi_impact` fit) consumes both. OFI/microprice need only the `l2Book` files; Reservoir's Parquet supplies the trade tape (CVD/VPIN). First fits, both on the week 2026-05-26..06-01:
 
-- **OFI `β`** — `archive-signals` → `calibrate.py ofi_impact` over ~3.27M `l2Book` snapshots: R² 0.40/0.53/0.48 (BTC/ETH/SOL), n≈57.5k intervals/asset. Recorded with the fold caveat (a β fit on snapshot-diff OFI must run live against the same fold).
-- **VPIN bucket `V`** — `research/reservoir_vpin.py` over Reservoir's `by_dex/hyperliquid/fills/perp/all` (~8M fills), read with **DuckDB directly over requester-pays S3** (`SET s3_requester_pays=true`, region auto-detects to `ap-northeast-1`), projected/ranged so it transfers ~hundreds of MB not the ~2.5 GB of full daily files. `all` fills record **both** counterparties (buy fill + sell fill per trade), so `sum(price·size)` is 2× traded volume → halved for the one-sided ELO volume; `V = one-sided daily / 50`. The week put BTC at $46.4M vs the 600s live estimate's $88.2M — that 10-minute slice ran ~1.9× hot; ETH/SOL barely moved. Recorded in `config/calibration.toml` v4.
+- **OFI `β`** — `archive-signals` → `navier-research calibrate` `ofi_impact` over ~3.27M `l2Book` snapshots: R² 0.40/0.53/0.48 (BTC/ETH/SOL), n≈57.5k intervals/asset. Recorded with the fold caveat (a β fit on snapshot-diff OFI must run live against the same fold).
+- **VPIN bucket `V`** — `navier-research vpin` (`research::reservoir`) over Reservoir's `by_dex/hyperliquid/fills/perp/all` (~8M fills), read with **DuckDB directly over requester-pays S3** (`SET s3_requester_pays=true`, region auto-detects to `ap-northeast-1`), projected/ranged so it transfers ~hundreds of MB not the ~2.5 GB of full daily files. `all` fills record **both** counterparties (buy fill + sell fill per trade), so `sum(price·size)` is 2× traded volume → halved for the one-sided ELO volume; `V = one-sided daily / 50`. The week put BTC at $46.4M vs the 600s live estimate's $88.2M — that 10-minute slice ran ~1.9× hot; ETH/SOL barely moved. Recorded in `config/calibration.toml` v4.
 
 The funding/carry history (`/info` `fundingHistory` REST) is the remaining source, to wire when CARRY is built.
 
@@ -202,25 +205,24 @@ The funding/carry history (`/info` `fundingHistory` REST) is the remaining sourc
 **Remaining for the build pass (TODO-VERIFY):**
 
 - **Field encodings** — string px/sz → `Price`/`Qty` newtype rounding at the seam; HL `raw.data.time` (event ms) is the `t_mono`/`t_wall` source for the archive (no engine mono clock exists historically — acceptable for calibration, not for parity); Reservoir `block_time_ms` and coin-in-filename mapping → `AssetId`.
-- **Build go-ahead + placement** — leaning (a): a Rust `.lz4`-NDJSON archive source feeding `sim::Replay`, Reservoir parquet via a Python pre-step. Confirm before building.
+- **Build go-ahead + placement** — RESOLVED: the `.lz4`-NDJSON archive source feeds `sim::Replay` in `app` (`archive-signals`); the Reservoir Parquet read is `duckdb` in the `research` crate (`vpin`). One toolchain, no Python pre-step.
 
 ---
 
-## 2. Python / Polars research layer
+## 2. The `research` crate
 
-The research layer reads `lake/` Parquet with Polars (lazy, out-of-core), and exists to do three things the Rust live path deliberately does not: _explore_, _calibrate_, and _validate_.
+The research layer is the offline `research` crate (binary `navier-research`). It reads the recorded format — the tier-1 journal via the canonical `record` decoder, the `lake/` Parquet via `polars`, and the signal-output CSV `app` emits — and exists to _calibrate_ and _validate_:
 
-- **Explore.** Interactive feature engineering, hypothesis testing, plotting. Reconstruct books from `stream=l2`, compute candidate signals, regress short-horizon returns on OFI/CVD/lead-lag, eyeball microstructure. This is where new edge is _discovered_ before it is ever a Rust signal.
-- **Calibrate.** Fit the parameters the strategies in [./MARKET_MAKING.md](./strategy/MARKET_MAKING.md) and [./SIGNALS.md](./SIGNALS.md) consume: AS/GLFT `gamma`, `sigma`, `A`, `kappa`; OFI/lead-lag betas and horizons; VPIN bucket size; funding/carry weighting. Calibration is **walk-forward** with strict train/validate/test separation — no in-sample parameter selection reported as live-expected edge.
-- **Validate.** Compute a feature in Polars and assert it equals the recorded Rust signal output for the same session (§4.3). This is the parity check that makes a researched signal trustworthy enough to promote to live.
+- **Calibrate.** Fit the parameters the strategies in [./MARKET_MAKING.md](./strategy/MARKET_MAKING.md) and [./SIGNALS.md](./SIGNALS.md) consume: AS/GLFT `gamma`, `sigma`, `A`, `kappa`; OFI/lead-lag betas and horizons; VPIN bucket size; funding/carry weighting. Calibration is **walk-forward** with strict train/validate/test separation — no in-sample parameter selection reported as live-expected edge. Subcommands: `calibrate` (VPIN bucket + vol/spread + OFI β over a journal/signals CSV), `vpin` (Reservoir S3 refit), `microprice` (forward-drift validation of `g(I,S)`, §2.3).
+- **Validate.** Recompute or read the recorded Rust signal output for a session and check it — the parity check that makes a researched parameter trustworthy enough to promote to live (§4.3). Because research and live share the one Rust definition, "validate" is a read-and-check, not a reimplementation.
 
-Polars idioms that matter here:
+Tooling that matters here:
 
-- `pl.scan_parquet("lake/market_data/stream=trades/asset=SOL/**/*.parquet")` with predicate/projection pushdown so a day-scale scan touches only the needed columns and row groups.
-- Reconstruct the book by scanning `stream=l2` ordered by the **monotonic** timestamp, folding diffs onto the opening snapshot. The fold logic must match `book`'s reconstruction exactly (same tie-breaking, same handling of zero-size level deletes) — this is itself a parity surface.
+- `transcode` (journal → Hive-partitioned Parquet *lake*) + `scan` (lazy `polars` `LazyFrame` over the lake) — predicate/projection pushdown so a day-scale scan touches only the needed columns/row groups.
+- Reconstruct the book by replaying `stream=l2` ordered by the **monotonic** timestamp through `sim`/`book`, so the fold logic is the live one by construction — not a re-derivation that could drift.
 - Compute returns and signal-vs-future-return relationships on the wall/monotonic grid; for asynchronous cross-venue ticks use **Hayashi–Yoshida** covariance estimation (async-tick-correct) rather than naive resampling, per the signal model.
 
-The research layer **does not** place orders, talk to the venue, or run the live engine. Its output is two things: calibrated parameter sets (committed as versioned config, consumed by `strategy`/`risk`) and validated signal definitions (promoted to Rust per §5).
+The research layer **does not** place orders, talk to the venue, or run the live engine. Its output is two things: calibrated parameter sets (committed as versioned config, consumed by `strategy`/`risk`) and validated signal definitions (already Rust; promoted to the hot path per §5).
 
 ---
 
@@ -302,12 +304,13 @@ Because the recorder captures our own `OrderPlan`s and the exact `MarketEvent` s
 
 This harness lives in `sim` (per the crate map: "Parity test harness (replay → assert signals/intents match live) lives here"). It is the regression gate that catches the day someone changes a signal and forgets the live/replay paths diverge.
 
-### 4.3 Research parity (Rust signal vs. Python signal)
+### 4.3 Research parity (collapsed to one definition)
 
-The softest layer, and the one the polyglot split exists to manage. A feature computed in a Polars notebook must equal the feature `signal` computes live. Two regimes:
+The softest layer in the original polyglot split — and the one a single language largely removes. Research and live now share the one Rust `signal` definition, so there is no second implementation to reconcile. What remains:
 
-- **Signal is defined in both Rust and Python (parity-checkable).** Compute it in Python/Polars on `lake/market_data`, compute it in Rust on the same session (or read the recorded Rust output, §1.3 `lake/signals/`), and assert agreement within `ε_sig`. This validates that the Python research model and the Rust live model are the same function. The canon is explicit: "Signal definitions must be expressible identically in Rust and validated against Python."
-- **Signal is Rust-only on the hot path.** Some signals are too hot-path-coupled to reimplement faithfully in Python (stateful OFI accumulators over the exact event ordering, microprice with the exact in-place book). For these, the canon's rule is: **Python reads the recorded Rust output rather than reimplementing it.** That is why the transcode step materializes `lake/signals/sig=*/` — Python consumes the authoritative Rust-computed series and never forks the definition. This sidesteps reduction-order drift entirely for hot-path-only signals and makes them research-usable without a parity hazard.
+- **Research reads the recorded Rust signal output** (the signal-output CSV `app` emits, or `lake/signals/sig=*/`) and calibrates over it — it never recomputes the hot-path accumulators. So the calibration input *is* the live series by construction; there is no Rust-vs-Python agreement to assert.
+- **The byte-level format guarantee** that the original cross-language check provided (an independent decoder of the same bytes) is now the reproducible `reference.journal` fixture + `reference.expected.json`, checked from Rust by `sim/tests/reference_journal.rs` (counts, microprice, depth-imbalance, asset-ctx). The fixture is regenerated from code and the format pinned to `_schemas/format_vN.json`, so the codec cannot round-trip a bug silently.
+- `ε_sig` still applies where research recomputes an `f64` reduction (e.g. an OLS over recorded OFI) and compares to the live series — float reduction-order tolerance only; `base` fixed-point quantities stay exact.
 
 ```
 ε_sig: documented per-signal float tolerance for parity asserts.
@@ -319,16 +322,16 @@ The softest layer, and the one the polyglot split exists to manage. A feature co
 
 ---
 
-## 5. The handoff: research signal → Rust signal impl
+## 5. The handoff: candidate signal → hot-path signal
 
-A signal earns its way onto the hot path. The lifecycle:
+A signal earns its way onto the hot path. The lifecycle (one language throughout):
 
-1. **Discover in Python.** Express the candidate in Polars on `lake/` data. Measure predictive content (e.g. OFI→Δmid regression `ΔP ≈ β·OFI`, lead-lag cross-correlation, CVD vs. forward return) with walk-forward validation.
-2. **Specify.** Write the definition down precisely enough to implement identically in Rust: inputs (which streams, which book levels), state (accumulator windows, decay, volume-clock buckets), output type, and the exact reduction. This spec is the parity contract for the signal and belongs in [./SIGNALS.md](./SIGNALS.md).
-3. **Implement in `signal`.** Allocation-free, runs in the engine spin loop, writes into the `FeatureSnapshot`. The implementation must match the Python spec — same windows, same tie-breaks, same handling of gaps/resyncs.
-4. **Record the Rust output.** Add the signal to `lake/signals/` via the transcode so it becomes the authoritative series Python consumes thereafter (resolving the Rust-only case of §4.3).
-5. **Validate parity (§4.3).** Assert Rust-computed = Python-computed within `ε_sig` on a held-out session. Only after this passes is the signal trusted live.
-6. **Calibrate and gate.** Fit consuming-strategy params (gamma/kappa/beta/...) in research, commit as versioned config, and let the replay-parity harness (§4.2) guard against future drift.
+1. **Prototype in `research`.** Express the candidate over recorded data — a `navier-research` subcommand or a throwaway helper in the crate. Measure predictive content (OFI→Δmid `ΔP ≈ β·OFI`, lead-lag cross-correlation, CVD vs. forward return) with walk-forward validation.
+2. **Specify.** Write the definition down precisely: inputs (which streams, which book levels), state (accumulator windows, decay, volume-clock buckets), output type, and the exact reduction. The spec belongs in [./SIGNALS.md](./SIGNALS.md).
+3. **Implement in `signal`.** Allocation-free, runs in the engine spin loop, writes into the `FeatureSnapshot`. This is the single definition — `research` consumes its recorded output rather than carrying its own.
+4. **Record the output.** Add the signal to the signal-output CSV / `lake/signals/` via the transcode so it becomes the authoritative series research calibrates against.
+5. **Validate (§4.3).** Confirm the recorded series behaves as the prototype expected on a held-out session; where research recomputes an `f64` reduction, agree within `ε_sig`.
+6. **Calibrate and gate.** Fit consuming-strategy params (gamma/kappa/beta/...) in `research`, commit as versioned config, and let the replay-parity harness (§4.2) guard against future drift.
 
 The same lifecycle in reverse is forbidden: a signal must never be tuned to fit a backtest's fills and then shipped without (a) the fill model being defensible (§3.1) and (b) walk-forward out-of-sample confirmation. The fill model is conservative by design precisely so this handoff cannot launder over-fit edge into production.
 

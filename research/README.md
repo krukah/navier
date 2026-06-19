@@ -27,4 +27,13 @@ live path and this reader provably agree. CI runs it; regenerate the fixture fro
 python3 research/test_parity.py
 ```
 
-TODO: tier-2 Parquet *lake* + Polars analysis.
+[`transcode.py`](./transcode.py) — the journal → Parquet *lake* transcode (RESEARCH §1.3–1.4):
+reads a journal, shapes records into per-stream columnar rows (pure stdlib), and writes
+Hive-partitioned Parquet (`lake/market_data/stream=…/asset=…/dt=…/part-000.parquet`).
+[`lake.py`](./lake.py) — Polars `scan_parquet` helpers over that layout. Both need
+`pip install polars pyarrow`; the record→row shaping is stdlib and CI-tested
+([`test_transcode.py`](./test_transcode.py)).
+
+```sh
+python3 research/transcode.py /tmp/btc.journal lake --assets BTC,ETH,SOL
+```

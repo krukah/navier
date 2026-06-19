@@ -50,3 +50,7 @@ jobs:
       # Rust gate checks (RESEARCH §4.3). Pure stdlib — no install step.
       - name: Journal parity
         run: python3 research/test_parity.py
+      # Transcode record→row shaping (RESEARCH §1.3–1.4); the Parquet round-trip self-skips
+      # when Polars is absent, so this stays pure stdlib in CI.
+      - name: Transcode shaping
+        run: python3 research/test_transcode.py

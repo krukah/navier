@@ -32,7 +32,7 @@ strategy implementation can start on a sim-backed platform.
 - [x] `sim`: in-memory `venue` (`MarketDataSource` replaying a journal) + virtual `Clock`. — RESEARCH.md §2
 - [x] `sim`: fill model (maker fill when book trades through a resting level), fees (maker/taker), funding accrual on oracle px, latency. — RESEARCH.md §2
 - [x] Replay-parity harness: replay a recorded session through the same `signal` paths, assert `FeatureSnapshot` equality (exact fixed-point / tolerance for floats); wire as a gate. — RESEARCH.md §4, CONVENTIONS.md §6
-- [ ] Journal → Parquet transcode (offline tool) + `research/` Polars load helpers. — RESEARCH.md §1.3–1.4
+- [x] Journal → Parquet transcode (offline tool) + `research/` Polars load helpers. — RESEARCH.md §1.3–1.4
 
 ### Phase 3 — engine infra (sim-only; no signing/live)
 - [ ] `strategy`: `Strategy` trait, `QuoteIntent`, `IntentBuf`. — FRAMEWORK.md §1–3

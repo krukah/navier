@@ -57,7 +57,7 @@ Draw clean, idiomatic trait seams where a concrete type is really a *policy/deci
 - [x] `sim`: `FillModel` trait (the RESEARCH §3 sketch) — `MakerFill`'s FIFO-back queue becomes one impl; `ImmediateFill` (optimistic upper bound) is a drop-in; L4-aware models likewise. — RESEARCH.md §3
 - [x] `sim`: `FeeModel` + `LatencyModel` traits — `Fees` (flat) and `Latency` (constant) are the default impls; tiered fees / sampled-distribution latency (§3.1) drop in behind the interfaces. — RESEARCH.md §3.1
 - [x] `strategy`: `Allocator` is now a trait (the ALLOCATOR sketch); `Portfolio` is the default fold impl, and the §4.2 priority/weighting policy lives behind a `ConflictPolicy` seam (default `SumMerge`). — ALLOCATOR.md §4.2
-- [ ] `signal`: a `Reseed` (and, if it stays clean, windowed-`Accumulator`) trait shared by `Cvd`/`Ofi` — only if it reduces to essence without contorting the heterogeneous update signatures (SIGNALS §9.4); skip + document if forced. — SIGNALS.md §9.4
+- [x] `signal`: evaluated a shared `Reseed`/`Accumulator` trait over `Cvd`/`Ofi`/… — **deliberately not introduced** (heterogeneous update/reseed signatures, no polymorphic consumer; trait-for-trait's-sake). Documented in SIGNALS §10; the policy seams inside (`Cdf`/`LevelWeights`/`VolEstimator`) are where traits earn their keep. — SIGNALS.md §9.4, §10
 - [ ] Sweep for any remaining seam: a `Cdf` (BVC) and σ-estimator trait land with their Phase-4 signals; confirm `Clock`/`venue`/`Strategy`/`MarketDataSource`/`ExecutionSink` already cover their seams (they do) and note types deliberately left concrete.
 
 ### Stop

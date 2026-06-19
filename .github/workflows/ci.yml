@@ -61,3 +61,6 @@ jobs:
       # VPIN-bucket arithmetic (stdlib; the real fit hits requester-pays S3 via DuckDB, offline).
       - name: Reservoir VPIN smoke
         run: python3 research/test_reservoir.py
+      # Microprice forward-drift sweep mechanics (stdlib; the real fit runs over recorded CSVs).
+      - name: Microprice smoke
+        run: python3 research/test_microprice.py

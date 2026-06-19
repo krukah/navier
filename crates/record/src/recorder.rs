@@ -66,6 +66,26 @@ impl<W: Write> Recorder<W> {
                 self.journal
                     .append(kind::TRADE, TradeRecord::SCHEMA_VERSION, &rec.encode())
             }
+            MarketEvent::FundingCtx {
+                asset,
+                oracle,
+                mark,
+                funding,
+                t_mono,
+            } => {
+                let rec = AssetCtxRecord::new(
+                    Stamps::new(*t_mono, now, None),
+                    *asset,
+                    *oracle,
+                    *mark,
+                    *funding,
+                );
+                self.journal.append(
+                    kind::ASSET_CTX,
+                    AssetCtxRecord::SCHEMA_VERSION,
+                    &rec.encode(),
+                )
+            }
             _ => Ok(()),
         }
     }

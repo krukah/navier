@@ -1,5 +1,6 @@
 //! A decoded inbound WS message, dispatched on the `channel` field.
 
+use crate::ws_asset_ctx::WsAssetCtx;
 use crate::ws_bbo::WsBbo;
 use crate::ws_book::WsBook;
 use crate::ws_trade::WsTrade;
@@ -14,6 +15,8 @@ pub enum Inbound {
     Bbo(WsBbo),
     /// A `trades` batch.
     Trades(Vec<WsTrade>),
+    /// An `activeAssetCtx` update (funding/oracle/mark).
+    AssetCtx(WsAssetCtx),
     /// Any other channel (subscriptionResponse, pong, user channels, ...).
     Other,
 }

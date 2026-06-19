@@ -43,11 +43,17 @@ pub enum MarketEvent {
         /// Engine monotonic receive time.
         t_mono: MonoInstant,
     },
-    /// Funding / asset-context update (rate, oracle/mark price, next-funding time).
-    /// Funding is hourly on the oracle price (CLAUDE.md §5.5); fields are sketched.
+    /// Funding / asset-context update. Mark, oracle, and funding kept distinct — never
+    /// conflated (CLAUDE.md §5.5). Funding is the hourly rate on the oracle price.
     FundingCtx {
         /// Instrument.
         asset: AssetId,
+        /// Oracle price (drives funding).
+        oracle: Price,
+        /// Mark price (drives margin/liquidation/PnL).
+        mark: Price,
+        /// Hourly funding rate, signed mantissa scaled by `10^SCALE_DECIMALS`.
+        funding: i64,
         /// Engine monotonic receive time.
         t_mono: MonoInstant,
     },

@@ -15,7 +15,8 @@ use anyhow::{Result, anyhow, bail};
 use base::{AssetId, Clock, Universe, WallClock};
 use engine::{Engine, ingress};
 use record::{
-    BboRecord, JournalReader, L2SnapshotRecord, Recorder, SegmentHeader, TradeRecord, kind,
+    AssetCtxRecord, BboRecord, JournalReader, L2SnapshotRecord, Recorder, SegmentHeader,
+    TradeRecord, kind,
 };
 use venue::MarketEvent;
 
@@ -41,6 +42,10 @@ async fn main() -> Result<()> {
         Some("replay") => match args.next() {
             Some(path) => replay(path),
             None => usage(),
+        },
+        Some("probe") => match (args.next(), args.next()) {
+            (Some(channel), Some(coin)) => probe(channel, coin).await,
+            _ => usage(),
         },
         _ => usage(),
     }
@@ -85,11 +90,20 @@ where
     });
 }
 
+/// Dump the first few raw frames of a WS `channel` for `coin` — for verifying wire shapes
+/// against the live venue.
+async fn probe(channel: String, coin: String) -> Result<()> {
+    for frame in hyperliquid::probe_frames(HL_WS, &channel, &coin, 3).await? {
+        println!("{frame}");
+    }
+    Ok(())
+}
+
 /// Read a journal back, decoding every frame to confirm it round-trips, and print a
 /// per-kind tally. The read half of the record→read loop (and the seed of sim replay).
 fn replay(path: String) -> Result<()> {
     let (header, mut reader) = JournalReader::open(BufReader::new(std::fs::File::open(&path)?))?;
-    let (mut snapshots, mut bbos, mut trades, mut other) = (0u64, 0u64, 0u64, 0u64);
+    let (mut snapshots, mut bbos, mut trades, mut ctxs, mut other) = (0u64, 0u64, 0u64, 0u64, 0u64);
     while let Some(frame) = reader.next_frame()? {
         let ok = match frame.tag() {
             kind::L2_SNAPSHOT => {
@@ -104,6 +118,10 @@ fn replay(path: String) -> Result<()> {
                 trades += 1;
                 TradeRecord::decode(frame.payload()).is_some()
             }
+            kind::ASSET_CTX => {
+                ctxs += 1;
+                AssetCtxRecord::decode(frame.payload()).is_some()
+            }
             _ => {
                 other += 1;
                 true
@@ -117,7 +135,7 @@ fn replay(path: String) -> Result<()> {
         }
     }
     println!(
-        "journal v{} — {snapshots} snapshots, {bbos} bbo, {trades} trades, {other} other (all decoded)",
+        "journal v{} — {snapshots} snapshots, {bbos} bbo, {trades} trades, {ctxs} asset-ctx, {other} other (all decoded)",
         header.version()
     );
     Ok(())

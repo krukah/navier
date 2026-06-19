@@ -20,6 +20,7 @@ pub fn parse_message(text: &str) -> Result<Inbound, ParseError> {
         "l2Book" => Inbound::Book(serde_json::from_value(envelope.data)?),
         "bbo" => Inbound::Bbo(serde_json::from_value(envelope.data)?),
         "trades" => Inbound::Trades(serde_json::from_value(envelope.data)?),
+        "activeAssetCtx" => Inbound::AssetCtx(serde_json::from_value(envelope.data)?),
         _ => Inbound::Other,
     })
 }
@@ -61,6 +62,17 @@ mod tests {
         };
         assert_eq!(trades.len(), 2);
         assert_eq!(trades[1].side, "A");
+    }
+
+    #[test]
+    fn parses_an_asset_ctx_frame() {
+        let text = r#"{"channel":"activeAssetCtx","data":{"coin":"BTC",
+            "ctx":{"funding":"0.0000125","oraclePx":"62500.0","markPx":"62501.0","openInterest":"1000.0"}}}"#;
+        let Inbound::AssetCtx(ctx) = parse_message(text).unwrap() else {
+            panic!("expected an asset-ctx frame");
+        };
+        assert_eq!(ctx.coin, "BTC");
+        assert_eq!(ctx.ctx.oracle_px, "62500.0");
     }
 
     #[test]

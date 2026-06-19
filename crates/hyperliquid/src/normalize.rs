@@ -5,6 +5,7 @@
 use base::{AssetId, CoreError, Exec, Level, MonoInstant, Price, Qty, Side, WallMs};
 use venue::{MarketEvent, Trade};
 
+use crate::ws_asset_ctx::WsAssetCtx;
 use crate::ws_bbo::WsBbo;
 use crate::ws_book::WsBook;
 use crate::ws_level::WsLevel;
@@ -20,6 +21,10 @@ pub enum NormalizeError {
     /// A trade `side` was neither `"B"` nor `"A"`.
     #[error("unknown trade side {0:?}")]
     UnknownSide(String),
+
+    /// A funding rate was not a parseable number.
+    #[error("malformed funding rate {0:?}")]
+    Funding(String),
 }
 
 fn level(raw: &WsLevel) -> Result<Level, NormalizeError> {
@@ -95,6 +100,28 @@ pub fn normalize_trades(
         .collect()
 }
 
+/// Normalize an `activeAssetCtx` update: mark, oracle, and funding kept distinct. The
+/// funding rate is scaled to a `10^SCALE_DECIMALS` mantissa (a recorded context value, so
+/// the `f64` parse is acceptable; prices stay exact).
+pub fn normalize_asset_ctx(
+    ctx: &WsAssetCtx,
+    asset: AssetId,
+    t_mono: MonoInstant,
+) -> Result<MarketEvent, NormalizeError> {
+    let rate = ctx
+        .ctx
+        .funding
+        .parse::<f64>()
+        .map_err(|_| NormalizeError::Funding(ctx.ctx.funding.clone()))?;
+    Ok(MarketEvent::FundingCtx {
+        asset,
+        oracle: Price::from_decimal_str(&ctx.ctx.oracle_px)?,
+        mark: Price::from_decimal_str(&ctx.ctx.mark_px)?,
+        funding: (rate * 1e8) as i64, // 10^SCALE_DECIMALS
+        t_mono,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -154,6 +181,28 @@ mod tests {
             })
             .collect();
         assert_eq!(sides, vec![Side::Bid, Side::Ask]);
+    }
+
+    #[test]
+    fn asset_ctx_normalizes_mark_oracle_funding() {
+        let text = r#"{"channel":"activeAssetCtx","data":{"coin":"BTC",
+            "ctx":{"funding":"0.0000125","oraclePx":"62500.0","markPx":"62501.0"}}}"#;
+        let Inbound::AssetCtx(ctx) = parse_message(text).unwrap() else {
+            panic!("asset ctx")
+        };
+        let event = normalize_asset_ctx(&ctx, AssetId::new(0), MonoInstant(3)).unwrap();
+        let MarketEvent::FundingCtx {
+            oracle,
+            mark,
+            funding,
+            ..
+        } = event
+        else {
+            panic!("funding")
+        };
+        assert_eq!(oracle, Price::from_decimal_str("62500.0").unwrap());
+        assert_eq!(mark, Price::from_decimal_str("62501.0").unwrap());
+        assert_eq!(funding, 1250); // 0.0000125 * 1e8
     }
 
     #[test]

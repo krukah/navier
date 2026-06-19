@@ -34,6 +34,11 @@ pub fn subscribe_trades(coin: &str) -> String {
     subscribe("trades", coin)
 }
 
+/// Subscribe to the perp asset context (funding/oracle/mark) for `coin`.
+pub fn subscribe_asset_ctx(coin: &str) -> String {
+    subscribe("activeAssetCtx", coin)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

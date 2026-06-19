@@ -56,6 +56,11 @@ where
                     .for_each(sink);
             }
         }
+        Inbound::AssetCtx(ctx) => {
+            if let Some(asset) = resolve(&ctx.coin) {
+                sink(normalize_asset_ctx(&ctx, asset, t_mono)?);
+            }
+        }
         Inbound::Other => {}
     }
     Ok(())
@@ -134,6 +139,7 @@ where
                 subscribe_l2book(coin),
                 subscribe_bbo(coin),
                 subscribe_trades(coin),
+                subscribe_asset_ctx(coin),
             ] {
                 ws.send(Message::Text(sub))
                     .await

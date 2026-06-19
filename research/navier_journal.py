@@ -62,6 +62,15 @@ class L2Snapshot:
     asks: list[tuple[float, float]]
 
 
+@dataclass
+class AssetCtx:
+    stamps: Stamps
+    asset: int
+    oracle: float
+    mark: float
+    funding: float  # hourly rate
+
+
 class _Cursor:
     """Forward-only reader over one payload body, mirroring crates/record/src/reader.rs."""
 
@@ -127,6 +136,8 @@ def decode(tag: int, payload: bytes):
         bids = [c.level() for _ in range(c.u16())]
         asks = [c.level() for _ in range(c.u16())]
         return L2Snapshot(stamps, asset, bids, asks)
+    if tag == ASSET_CTX:
+        return AssetCtx(c.stamps(), c.u32(), c.price_or_qty(), c.price_or_qty(), c.price_or_qty())
     return None
 
 
@@ -155,7 +166,11 @@ def main(path: str) -> None:
     snaps = [r for r in records if isinstance(r, L2Snapshot)]
     bbos = [r for r in records if isinstance(r, Bbo)]
     trades = [r for r in records if isinstance(r, Trade)]
-    print(f"{path}: {len(snaps)} snapshots, {len(bbos)} bbo, {len(trades)} trades")
+    ctxs = [r for r in records if isinstance(r, AssetCtx)]
+    print(f"{path}: {len(snaps)} snapshots, {len(bbos)} bbo, {len(trades)} trades, {len(ctxs)} asset-ctx")
+    if ctxs:
+        c = ctxs[-1]
+        print(f"  last ctx: oracle {c.oracle:.1f}  mark {c.mark:.1f}  funding {c.funding:.7f}/hr")
     if snaps:
         s = snaps[0]
         (pb, _), (pa, _) = max(s.bids), min(s.asks)

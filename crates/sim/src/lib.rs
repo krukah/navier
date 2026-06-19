@@ -25,7 +25,9 @@
 
 mod feature_row;
 mod fees;
+mod fill_model;
 mod funding;
+mod immediate_fill;
 mod journal_source;
 mod latency;
 mod maker_fill;
@@ -34,7 +36,9 @@ mod virtual_clock;
 
 pub use feature_row::FeatureRow;
 pub use fees::Fees;
+pub use fill_model::FillModel;
 pub use funding::Funding;
+pub use immediate_fill::ImmediateFill;
 pub use journal_source::JournalSource;
 pub use latency::Latency;
 pub use maker_fill::MakerFill;

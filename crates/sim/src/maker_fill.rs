@@ -2,6 +2,8 @@
 
 use base::{Exec, Price, Qty, Side};
 
+use crate::fill_model::{FillModel, reaches};
+
 /// Tracks the fill state of one resting maker (`Alo`) order against the replayed public
 /// trade stream (RESEARCH §3.1). The model is deliberately a **lower bound** on fill
 /// probability: with no L4 queue data, we assume we join the **back** of the queue at our
@@ -31,21 +33,13 @@ impl MakerFill {
             remaining: size.mantissa(),
         }
     }
+}
 
-    /// Whether `trade` removes liquidity at or through our resting level: a sell-aggressor
-    /// trade at/below a resting bid, or a buy-aggressor trade at/above a resting ask. A print
-    /// *through* our price means our level was reached, so it counts (RESEARCH §3.1).
-    fn reaches(&self, aggressor: Side, px: Price) -> bool {
-        match self.side {
-            Side::Bid => aggressor == Side::Ask && px <= self.price,
-            Side::Ask => aggressor == Side::Bid && px >= self.price,
-        }
-    }
-
+impl FillModel for MakerFill {
     /// Apply one public trade; returns how much of our order newly fills. Volume first clears
     /// the queue ahead of us (FIFO), and only the remainder fills us.
-    pub fn on_trade(&mut self, aggressor: Side, exec: Exec) -> Qty {
-        if self.remaining == 0 || !self.reaches(aggressor, exec.price()) {
+    fn on_trade(&mut self, aggressor: Side, exec: Exec) -> Qty {
+        if self.remaining == 0 || !reaches(self.side, self.price, aggressor, exec.price()) {
             return Qty::from_mantissa(0);
         }
         let executed = exec.qty().mantissa();
@@ -57,13 +51,8 @@ impl MakerFill {
     }
 
     /// Unfilled size remaining.
-    pub fn remaining(&self) -> Qty {
+    fn remaining(&self) -> Qty {
         Qty::from_mantissa(self.remaining)
-    }
-
-    /// Whether the order is fully filled.
-    pub fn is_filled(&self) -> bool {
-        self.remaining == 0
     }
 }
 

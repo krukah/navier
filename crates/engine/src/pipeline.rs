@@ -73,9 +73,9 @@ impl<S, A, W, C, E> Pipeline<S, A, W, C, E>
 where
     S: Strategy,
     A: Allocator,
-    W: LevelWeights + Clone,
-    C: Cdf + Clone,
-    E: VolEstimator + Clone,
+    C: Clone + Cdf,
+    W: Clone + LevelWeights,
+    E: Clone + VolEstimator,
 {
     /// As [`Pipeline::with_config`], but over explicit seams — the [`Allocator`] `A` and a
     /// pre-built signal [`Substrate`] (its depth-weight / σ-estimator / VPIN-distribution
@@ -213,11 +213,11 @@ where
         let mut approved: Vec<(AssetId, TargetBook)> = Vec::new();
         for asset in assets {
             let mut target = targets.get(&asset).cloned().unwrap_or_default();
-            let mark = features
+            match features
                 .get(asset.index() as usize)
                 .and_then(Features::funding)
-                .map(|f| f.mark());
-            match mark {
+                .map(|f| f.mark())
+            {
                 Some(mark) => {
                     self.risk
                         .admit(&mut target, self.position(asset), mark, &self.limits);

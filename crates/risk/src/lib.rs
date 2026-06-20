@@ -19,6 +19,7 @@
 
 mod checks;
 mod limits;
+mod posture;
 mod risk_check;
 mod risk_context;
 mod risk_gate;
@@ -29,6 +30,7 @@ mod tests;
 
 pub use checks::{FatFinger, InventoryCap, MinNotional, PriceBand, ReduceOnly};
 pub use limits::Limits;
+pub use posture::Posture;
 pub use risk_check::RiskCheck;
 pub use risk_context::RiskContext;
 pub use risk_gate::RiskGate;

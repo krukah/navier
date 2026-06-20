@@ -43,8 +43,21 @@ const HL_WS: &str = "wss://api.hyperliquid.xyz/ws";
 const HL_INFO: &str = "https://api.hyperliquid.xyz/info";
 const COINS: [&str; 3] = ["BTC", "ETH", "SOL"];
 
+/// The Prometheus scrape address the live subcommands serve `/metrics` on:
+/// `NAVIER_METRICS_ADDR` (host:port) or the default `127.0.0.1:9100`.
+fn metrics_addr() -> std::net::SocketAddr {
+    std::env::var("NAVIER_METRICS_ADDR")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or_else(|| std::net::SocketAddr::from(([127, 0, 0, 1], 9100)))
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
+    // Structured logging for every subcommand (to stderr, so stdout stays clean for data
+    // output). Live subcommands additionally serve the Prometheus endpoint (CONVENTIONS §5,
+    // docs/OBSERVABILITY.md). The guard is held for the process lifetime.
+    let _telemetry = vitals::init(vitals::Config::logs_only());
     let mut args = std::env::args().skip(1);
     match args.next().as_deref() {
         Some("tape") => tape(args.next().and_then(|s| s.parse().ok())).await,
@@ -464,16 +477,16 @@ fn archive_signals(dir: String, out: String) -> Result<()> {
 /// Record the live feed to a versioned journal at `path`. The reader pushes onto a
 /// channel; this task drains it and writes frames — off the engine path (RESEARCH §1).
 async fn record(path: String, secs: Option<u64>) -> Result<()> {
+    vitals::serve(metrics_addr());
     let universe = configured_universe().await?;
-    println!("universe: {:?}", universe.coins());
     let wall = SystemWall;
     let header = SegmentHeader::new(MonoClock::new().now_mono(), wall.now_unix_ms());
     let mut recorder = Recorder::new(BufWriter::new(std::fs::File::create(&path)?), header)?;
     let (tx, mut rx) = tokio::sync::mpsc::channel::<MarketEvent>(8192);
-    spawn_reader(universe, move |event| {
+    spawn_reader(universe.clone(), move |event| {
         let _ = tx.try_send(event);
     });
-    println!("recording {HL_WS} → {path} … Ctrl-C to stop");
+    tracing::info!(endpoint = HL_WS, path, coins = ?universe.coins(), "recording to journal; Ctrl-C to stop");
     let deadline = secs.map(|s| Instant::now() + Duration::from_secs(s));
     let mut tick = tokio::time::interval(Duration::from_millis(200));
     let mut recorded = 0u64;
@@ -482,9 +495,10 @@ async fn record(path: String, secs: Option<u64>) -> Result<()> {
             event = rx.recv() => match event {
                 Some(event) => {
                     recorder.record(&event, wall.now_unix_ms())?;
+                    vitals::metrics::recorded_event();
                     recorded += 1;
                     if recorded.is_multiple_of(1000) {
-                        println!("  {recorded} events");
+                        tracing::info!(recorded, "recording progress");
                     }
                 }
                 None => break,
@@ -497,27 +511,48 @@ async fn record(path: String, secs: Option<u64>) -> Result<()> {
         }
     }
     recorder.flush()?;
-    println!("recorded {recorded} events to {path}");
+    tracing::info!(recorded, path, "recording complete");
     Ok(())
 }
 
 /// Run the full pipeline against the live feed and print each instrument's reconstructed
 /// top-of-book whenever its touch price moves.
 async fn tape(secs: Option<u64>) -> Result<()> {
+    vitals::serve(metrics_addr());
     let universe = configured_universe().await?;
     let (mut tx, mut rx) = ingress(8192);
     spawn_reader(universe.clone(), move |event| {
         let _ = tx.push(event);
     });
-    println!(
-        "connecting to {HL_WS} for {:?} … Ctrl-C to stop",
-        universe.coins()
-    );
+    tracing::info!(endpoint = HL_WS, coins = ?universe.coins(), "tape connecting; Ctrl-C to stop");
+
+    // Hot-path telemetry (RUNTIME §10): the loop measures each batched drain and pushes a
+    // fixed-size IterSample onto an SPSC ring; a low-priority drain task folds them into HDR
+    // histograms and publishes p50/p99/p999 + ring occupancy through the metrics facade. This
+    // is the read-only Phase-1 stand-in for the pinned spin loop's in-loop sample push.
+    let clock = MonoClock::new();
+    let (mut samples, sample_rx) = vitals::telemetry_ring(4096);
+    tokio::spawn(async move {
+        let mut drain = vitals::Drain::new(sample_rx);
+        let mut collect = tokio::time::interval(Duration::from_millis(50));
+        let mut publish = tokio::time::interval(Duration::from_secs(5));
+        loop {
+            tokio::select! {
+                _ = collect.tick() => { drain.collect(); }
+                _ = publish.tick() => { drain.collect(); drain.publish(); }
+            }
+        }
+    });
+
     let mut engine = Engine::new();
     let mut last: HashMap<AssetId, (i64, i64)> = HashMap::new();
     let deadline = secs.map(|s| Instant::now() + Duration::from_secs(s));
     loop {
-        engine.drain(&mut rx);
+        let occupancy = rx.occupancy() as u16;
+        let t0 = clock.now_mono();
+        let batch = engine.drain(&mut rx);
+        let t1 = clock.now_mono();
+        samples.push(vitals::IterSample::new(t0, t1, batch as u16, occupancy, 0));
         for inst in universe.instruments() {
             let Some((bid, ask)) = engine
                 .book(inst.asset())

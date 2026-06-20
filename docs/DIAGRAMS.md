@@ -13,12 +13,12 @@ Every diagram below speaks the same three-channel language. Each channel carries
 so the diagrams read richly alone and cohere when read together — a crate keeps its colour from
 the DAG through the spin loop, the substrate, and the parity gate.
 
-| channel         | encodes             | values                                                                                                            |
-| --------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| **fill colour** | owning crate family | `base` · `book`/`signal` · `venue`/`hyperliquid` · `strategy`/`risk` · `oms`/`record` · `engine` · `sim` · `app` · `research`  |
-| **shape**       | node role           | hexagon = trait/seam · rounded = impl · stadium = data/buffer · rectangle = module/stage · parallelogram = boundary/ring |
-| **border**      | lifecycle           | thick = hot path (engine thread) · dashed = future/placeholder · plain = live & built                             |
-| **dashed edge** | *not* data flow     | a parity / equivalence assertion                                                                                  |
+| channel         | encodes             | values                                                                                                                        |
+| --------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| **fill colour** | owning crate family | `base` · `book`/`signal` · `venue`/`hyperliquid` · `strategy`/`risk` · `oms`/`record` · `engine` · `sim` · `app` · `research` |
+| **shape**       | node role           | hexagon = trait/seam · rounded = impl · stadium = data/buffer · rectangle = module/stage · parallelogram = boundary/ring      |
+| **border**      | lifecycle           | thick = hot path (engine thread) · dashed = future/placeholder · plain = live & built                                         |
+| **dashed edge** | _not_ data flow     | a parity / equivalence assertion                                                                                              |
 
 So: all traits share the hexagon shape; all spin-loop stages share the thick hot-path border;
 colour tells you which crate owns the thing in every diagram.
@@ -64,7 +64,7 @@ Acyclic, rooted at `base`; the engine/sim program against `venue` traits, never 
 (the root); those edges are omitted for clarity, as are `app`'s edges to the mid-layer crates
 (`app` depends on **all** of them — it is the only crate that may name `hyperliquid`).
 `research` is an **offline leaf** (`base` + `record`): nothing depends on it — note no arrow
-points *to* it — so its heavy `polars`/`duckdb` deps never reach the live binary (ADR-0003).
+points _to_ it — so its heavy `polars`/`duckdb` deps never reach the live binary (ADR-0003).
 
 Colour = crate family; the same families recur in every diagram below.
 
@@ -81,7 +81,7 @@ graph TD
     risk:::kDecide
     oms:::kExec
     record:::kExec
-    research["research<br/>(offline · polars + duckdb)"]:::kResearch
+    research["research"]:::kResearch
     base["base"]:::kBase
 
     app --> engine & sim & hyperliquid
@@ -112,59 +112,54 @@ graph TD
 
 ## 2. The engine spin loop (hot path)
 
-One tick, on the core-pinned engine thread, allocation-free in steady state (RUNTIME §3). A vertical
-rectangle: the `ingress ring` feeds in at the top, the eight stages run down a 4×2 grid (read each
-row left→right, the down-arrows mark the wrap), and the `egress ring` publishes at the bottom. Each
-stage's owning crate is in parentheses **and** in its fill colour; `engine::Pipeline` orchestrates.
-The **thick border** marks the hot path — every stage (1–8) runs on the pinned thread. The
-ingress/egress **rings** (parallelograms) are the async↔sync boundary; the control plane past the
-egress ring is `engine` code on the tokio side, plain-bordered.
+One tick, on the core-pinned engine thread, allocation-free in steady state (RUNTIME §3). Drawn as a
+clock, because the loop *is* a ring. The two SPSC **rings** (parallelograms) sit adjacent at the top —
+`egress ring` at 11:59, `ingress ring` at 12:01 — since both mark the *same* async↔sync boundary. The
+eight hot stages run **clockwise** from `ingress` round to `egress` (read 1→8); the control plane
+closes the top arc — `egress → sign + send → ingress`, one venue round-trip (RTT). Two arcs, one
+boundary: the long arc (stages 1–8, **thick border**) is the pinned engine thread; the short arc through
+the control plane is `engine` code on the tokio side, plain-bordered. Each stage names its owning crate
+in parentheses **and** in its fill colour; `engine::Pipeline` orchestrates.
 
 ```mermaid
-flowchart TB
-    subgraph rTop[" "]
-        direction LR
-        ing[/"ingress ring"/]:::kEngine
-    end
-    subgraph r1[" "]
-        direction LR
-        s1["1 · drain ingress<br/>(engine)"]:::kEngine --> s2["2 · apply to book<br/>(book)"]:::kSub
-    end
-    subgraph r2[" "]
-        direction LR
-        s3["3 · signals →<br/>FeatureSnapshot (signal)"]:::kSub --> s4["4 · inventory ←<br/>own fills (engine)"]:::kEngine
-    end
-    subgraph r3[" "]
-        direction LR
-        s5["5 · strategies →<br/>IntentBuf (strategy)"]:::kDecide --> s6["6 · Allocator →<br/>TargetBook (strategy)"]:::kDecide
-    end
-    subgraph r4[" "]
-        direction LR
-        s7["7 · RiskGate →<br/>approved book (risk)"]:::kDecide --> s8["8 · OMS diff →<br/>OrderPlan (oms)"]:::kExec
-    end
-    subgraph rEgr[" "]
-        direction LR
-        egr[/"egress ring"/]:::kEngine
-    end
-    subgraph rCP[" "]
-        direction LR
-        cp["sign + send (control plane)"]:::kEngine
-    end
-    rTop --> r1
-    r1 --> r2
-    r2 --> r3
-    r3 --> r4
-    r4 --> rEgr
-    rEgr --> rCP
+block-beta
+    columns 7
+    space space egr cp ing space space
+    space s8 space:3 s1 space
+    s7 space:5 s2
+    space s6 space:3 s3 space
+    space space s5 space s4 space space
 
-    class s1,s2,s3,s4,s5,s6,s7,s8 kHot;
-    style rTop fill:none,stroke:none;
-    style r1 fill:none,stroke:none;
-    style r2 fill:none,stroke:none;
-    style r3 fill:none,stroke:none;
-    style r4 fill:none,stroke:none;
-    style rEgr fill:none,stroke:none;
-    style rCP fill:none,stroke:none;
+    ing[/"ingress ring"/]
+    egr[/"egress ring"/]
+    cp["sign + send<br/>(control plane)"]
+    s1["1 · drain ingress<br/>(engine)"]
+    s2["2 · apply to book<br/>(book)"]
+    s3["3 · signals →<br/>FeatureSnapshot (signal)"]
+    s4["4 · inventory ←<br/>own fills (engine)"]
+    s5["5 · strategies →<br/>IntentBuf (strategy)"]
+    s6["6 · Allocator →<br/>TargetBook (strategy)"]
+    s7["7 · RiskGate →<br/>approved book (risk)"]
+    s8["8 · OMS diff →<br/>OrderPlan (oms)"]
+
+    ing --> s1
+    s1 --> s2
+    s2 --> s3
+    s3 --> s4
+    s4 --> s5
+    s5 --> s6
+    s6 --> s7
+    s7 --> s8
+    s8 --> egr
+    egr --> cp
+    cp -- "venue RTT" --> ing
+
+    class ing,egr,cp kEngine
+    class s1,s4 kEngine
+    class s2,s3 kSub
+    class s5,s6,s7 kDecide
+    class s8 kExec
+    class s1,s2,s3,s4,s5,s6,s7,s8 kHot
 
     classDef kBase fill:#e3e6ea,stroke:#5f6368,color:#102a43;
     classDef kSub fill:#b2dfdb,stroke:#00897b,color:#102a43;
@@ -186,7 +181,7 @@ flowchart TB
 Every pluggable policy/decision/dependency is a trait with a default impl (CONVENTIONS §11);
 plain data stays concrete. **Traits are hexagons; impls are rounded** — the same shapes as the
 substrate seams in §4. Each crate is a **band**: trait → its impls, left to right. Colour shows the
-owning crate (trait) or the *providing* crate (impl) — e.g. `base`'s `Clock` is grey but its
+owning crate (trait) or the _providing_ crate (impl) — e.g. `base`'s `Clock` is grey but its
 `VirtualClock` impl is `sim`-rose. Dashed = not yet built. Top row: infrastructure & `sim` seams.
 Bottom row: the hot-path seams in spin-loop order (`signal` → `strategy` → `risk`), mirroring §2.
 
@@ -362,7 +357,7 @@ flowchart TD
 
 ## 6. The backtest loop (closed loop, P&L)
 
-Where §5 shows *signals* are identical live vs replay, this shows the full **money path** in `sim`:
+Where §5 shows _signals_ are identical live vs replay, this shows the full **money path** in `sim`:
 the same `engine::Pipeline` drives orders into an in-memory venue, fills come back, and a ledger
 marks P&L (RESEARCH §3). `app`'s `backtest` subcommand clocks it — the only crate that sees both
 `engine::Pipeline` and `sim`. `Pipeline` carries the **thick hot-path border** (it is the live
@@ -370,7 +365,7 @@ folding code, reused unchanged). The seams from §3 (`FillModel`/`FeeModel`/`Lat
 the venue and ledger.
 
 The one edge that matters most is the **loop-back** `OwnFill → Pipeline`: fills are fed on the
-*next* tick, and a placement goes live at `acts_at(t)` so the **strict `live_at < t` gate** means an
+_next_ tick, and a placement goes live at `acts_at(t)` so the **strict `live_at < t` gate** means an
 order can never fill the trade it reacted to (the no-self-trade invariant). v1 runs over a recorded
 **WS journal** (it has the trade tape `MakerFill` needs); the `l2Book` archive has no trades, so
 week-long runs await an archive+fills merge.
@@ -387,13 +382,13 @@ flowchart TD
     report(["Report<br/>PnL · fills · drawdown · Sharpe"]):::kSim
 
     journal --> src
-    src -->|"market events @ t"| pipe
+    src -->|"events @ t"| pipe
     pipe -->|"OrderPlan"| plan
     plan -->|"apply @ acts_at(t)"| venue
-    venue -->|"OwnFill @ a crossing trade"| fill
-    fill -->|"fed next tick · live_at &lt; t ⇒ no self-trade"| pipe
-    fill -->|"fill px/qty + maker fee"| ledger
-    src -->|"FundingCtx: hourly funding + mark"| ledger
+    venue -->|"OwnFill"| fill
+    fill -->|"fed next tick"| pipe
+    fill -->|"fill + maker fee"| ledger
+    src -->|"funding"| ledger
     ledger --> report
 
     class pipe kHot;
@@ -417,7 +412,7 @@ flowchart TD
 
 The offline `research` crate (binary `navier-research`, taupe) turns recorded data into the
 calibrated parameters the live `Substrate` consumes. It reads two contracts — the **tier-1 journal**
-(via `record`) and the **signal-output CSV** `app` emits from the *same* `Substrate` (§5), never a
+(via `record`) and the **signal-output CSV** `app` emits from the _same_ `Substrate` (§5), never a
 second signal definition. `polars` (Parquet lake) and `duckdb` (requester-pays S3) stay in this leaf,
 off the live path.
 

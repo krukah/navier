@@ -1,5 +1,5 @@
 //! Little-endian encode helper for journal payloads. Internal (`pub(crate)`); chains so a
-//! payload's `encode` reads as one statement. The matching decoder is [`Reader`](crate::reader::Reader).
+//! payload's `encode` reads as one statement. The matching decoder is [`Reader`](crate::journal::Reader).
 
 use base::{AssetId, Cloid, Exec, Level, Oid, Pxx, Qty, Side, WallMs};
 

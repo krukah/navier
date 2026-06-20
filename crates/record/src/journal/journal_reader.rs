@@ -2,8 +2,8 @@
 
 use std::io::Read;
 
-use crate::frame::Frame;
-use crate::framing::read_exact_opt;
+use crate::journal::Frame;
+use crate::journal::read_exact_opt;
 use crate::record_error::RecordError;
 use crate::segment_header::SegmentHeader;
 
@@ -49,8 +49,8 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::framing::kind;
-    use crate::journal_writer::JournalWriter;
+    use crate::journal::JournalWriter;
+    use crate::journal::kind;
     use base::{MonoInstant, WallMs};
 
     fn header() -> SegmentHeader {

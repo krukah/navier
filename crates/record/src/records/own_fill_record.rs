@@ -1,47 +1,47 @@
-//! A recorded update to one of our own orders ([`kind::OWN_ORDER`](crate::kind::OWN_ORDER)).
+//! A recorded fill of one of our orders ([`kind::OWN_FILL`](crate::kind::OWN_FILL)).
 
-use base::{AssetId, Cloid, Exec, Oid, Side};
+use base::{AssetId, Cloid, Exec, Side};
 
-use crate::order_status::OrderStatus;
-use crate::reader::Reader;
+use crate::journal::Reader;
+use crate::journal::Writer;
 use crate::stamps::Stamps;
-use crate::writer::Writer;
 
-/// A recorded update to one of our own orders ([`kind::OWN_ORDER`](crate::kind::OWN_ORDER)),
-/// from `orderUpdates` or our own emission.
+/// A recorded fill of one of our orders ([`kind::OWN_FILL`](crate::kind::OWN_FILL)), from
+/// `userFills`. `fee` is a signed mantissa scaled by `10^SCALE_DECIMALS` (sign convention
+/// — maker rebate vs fee — is TODO-VERIFY, HYPERLIQUID §7).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct OwnOrderRecord {
+pub struct OwnFillRecord {
     stamps: Stamps,
     asset: AssetId,
     cloid: Cloid,
-    oid: Option<Oid>,
-    status: OrderStatus,
     side: Side,
     exec: Exec,
+    fee: i64,
+    maker: bool,
 }
 
-impl OwnOrderRecord {
+impl OwnFillRecord {
     /// Payload schema version.
     pub const SCHEMA_VERSION: u8 = 1;
 
-    /// An own-order record.
+    /// An own-fill record.
     pub fn new(
         stamps: Stamps,
         asset: AssetId,
         cloid: Cloid,
-        oid: Option<Oid>,
-        status: OrderStatus,
         side: Side,
         exec: Exec,
+        fee: i64,
+        maker: bool,
     ) -> Self {
         Self {
             stamps,
             asset,
             cloid,
-            oid,
-            status,
             side,
             exec,
+            fee,
+            maker,
         }
     }
 
@@ -55,29 +55,29 @@ impl OwnOrderRecord {
         self.asset
     }
 
-    /// Our client order id.
+    /// The filled order's client order id.
     pub fn cloid(&self) -> Cloid {
         self.cloid
     }
 
-    /// The venue order id, once assigned.
-    pub fn oid(&self) -> Option<Oid> {
-        self.oid
-    }
-
-    /// The order's lifecycle status.
-    pub fn status(&self) -> OrderStatus {
-        self.status
-    }
-
-    /// The order side.
+    /// The fill side.
     pub fn side(&self) -> Side {
         self.side
     }
 
-    /// The order price and size.
+    /// The fill price and size.
     pub fn exec(&self) -> Exec {
         self.exec
+    }
+
+    /// The fee paid (signed mantissa; sign convention TODO-VERIFY).
+    pub fn fee(&self) -> i64 {
+        self.fee
+    }
+
+    /// Whether we were the maker on this fill.
+    pub fn maker(&self) -> bool {
+        self.maker
     }
 
     /// Encode to the payload body.
@@ -87,10 +87,10 @@ impl OwnOrderRecord {
             .stamps(self.stamps())
             .asset(self.asset())
             .cloid(self.cloid())
-            .opt_oid(self.oid())
-            .u8(self.status().code())
             .side(self.side())
-            .exec(self.exec());
+            .exec(self.exec())
+            .i64(self.fee())
+            .bool(self.maker());
         buf
     }
 
@@ -101,10 +101,10 @@ impl OwnOrderRecord {
             stamps: r.stamps()?,
             asset: r.asset()?,
             cloid: r.cloid()?,
-            oid: r.opt_oid()?,
-            status: OrderStatus::from_code(r.u8()?)?,
             side: r.side()?,
             exec: r.exec()?,
+            fee: r.i64()?,
+            maker: r.bool()?,
         })
     }
 }
@@ -127,16 +127,16 @@ mod tests {
     }
 
     #[test]
-    fn own_order_round_trips() {
-        let r = OwnOrderRecord::new(
+    fn own_fill_round_trips() {
+        let r = OwnFillRecord::new(
             stamps(),
             AssetId::new(0),
-            Cloid::new(0xdead_beef),
-            Some(Oid::new(99)),
-            OrderStatus::Resting,
-            Side::Bid,
-            lvl(100, 3),
+            Cloid::new(7),
+            Side::Ask,
+            lvl(100, 2),
+            -5,
+            true,
         );
-        assert_eq!(OwnOrderRecord::decode(&r.encode()), Some(r));
+        assert_eq!(OwnFillRecord::decode(&r.encode()), Some(r));
     }
 }

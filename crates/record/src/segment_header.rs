@@ -4,7 +4,7 @@ use std::io::{Read, Write};
 
 use base::{MonoInstant, WallMs};
 
-use crate::framing::{FORMAT_VERSION, MAGIC, read_array};
+use crate::journal::{FORMAT_VERSION, MAGIC, read_array};
 use crate::record_error::RecordError;
 
 /// The opener of every journal segment: format version plus the monotonic/wall anchor

@@ -2,9 +2,9 @@
 
 use base::{AssetId, Level};
 
-use crate::reader::Reader;
+use crate::journal::Reader;
+use crate::journal::Writer;
 use crate::stamps::Stamps;
-use crate::writer::Writer;
 
 /// A recorded best-bid/offer update ([`kind::BBO`](crate::kind::BBO)); either side may be
 /// absent.
@@ -76,9 +76,9 @@ impl BboRecord {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::framing::kind;
-    use crate::journal_reader::JournalReader;
-    use crate::journal_writer::JournalWriter;
+    use crate::journal::JournalReader;
+    use crate::journal::JournalWriter;
+    use crate::journal::kind;
     use crate::segment_header::SegmentHeader;
     use base::{MonoInstant, Pxx, Qty, WallMs};
 

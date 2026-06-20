@@ -1,6 +1,6 @@
 //! Little-endian decode helper for journal payloads. Internal (`pub(crate)`); a forward-
 //! only cursor returning `Option`, so a short/garbled body decodes to `None` rather than
-//! panicking. The matching encoder is [`Writer`](crate::writer::Writer).
+//! panicking. The matching encoder is [`Writer`](crate::journal::Writer).
 
 use base::{AssetId, Cloid, Exec, Level, MonoInstant, Oid, Pxx, Qty, Side, WallMs};
 

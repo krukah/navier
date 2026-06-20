@@ -2,9 +2,9 @@
 
 use base::{AssetId, Level};
 
-use crate::reader::Reader;
+use crate::journal::Reader;
+use crate::journal::Writer;
 use crate::stamps::Stamps;
-use crate::writer::Writer;
 
 /// A recorded full L2 snapshot ([`kind::L2_SNAPSHOT`](crate::kind::L2_SNAPSHOT)); the
 /// mandatory segment opener / resync seed.

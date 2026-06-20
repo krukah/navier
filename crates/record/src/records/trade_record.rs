@@ -2,9 +2,9 @@
 
 use base::{AssetId, Exec, Side};
 
-use crate::reader::Reader;
+use crate::journal::Reader;
+use crate::journal::Writer;
 use crate::stamps::Stamps;
-use crate::writer::Writer;
 
 /// A recorded public trade ([`kind::TRADE`](crate::kind::TRADE)).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

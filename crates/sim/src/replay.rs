@@ -179,14 +179,14 @@ mod tests {
     }
 
     fn stamps(mono: u64) -> Stamps {
-        Stamps::new(MonoInstant::new(mono), WallMs(mono), None)
+        Stamps::new(MonoInstant::new(mono), WallMs::new(mono), None)
     }
 
     fn journal() -> Vec<u8> {
         let mut buf = Vec::new();
         let mut w = JournalWriter::create(
             &mut buf,
-            SegmentHeader::new(MonoInstant::new(1_000), WallMs(0)),
+            SegmentHeader::new(MonoInstant::new(1_000), WallMs::new(0)),
         )
         .unwrap();
         let snap = L2SnapshotRecord::new(
@@ -248,7 +248,7 @@ mod tests {
         let mut buf = Vec::new();
         let mut w = JournalWriter::create(
             &mut buf,
-            SegmentHeader::new(MonoInstant::new(1_000), WallMs(0)),
+            SegmentHeader::new(MonoInstant::new(1_000), WallMs::new(0)),
         )
         .unwrap();
         for (t, bid_sz) in [(1_001, 300_000_000), (1_002, 800_000_000)] {

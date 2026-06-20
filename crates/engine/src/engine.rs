@@ -101,7 +101,7 @@ mod tests {
             bids: vec![lvl(bid, 1.0)],
             asks: vec![lvl(ask, 1.0)],
             t_mono: MonoInstant::new(0),
-            t_wall: WallMs(0),
+            t_wall: WallMs::new(0),
         }
     }
 

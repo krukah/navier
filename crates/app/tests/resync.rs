@@ -34,7 +34,7 @@ struct FixedWall;
 
 impl WallClock for FixedWall {
     fn now_unix_ms(&self) -> WallMs {
-        WallMs(0)
+        WallMs::new(0)
     }
 }
 

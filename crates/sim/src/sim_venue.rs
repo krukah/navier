@@ -266,7 +266,7 @@ mod tests {
             bids: vec![lvl(100.0, 5.0)],
             asks: vec![lvl(101.0, 5.0)],
             t_mono: MonoInstant::new(1),
-            t_wall: base::WallMs(1),
+            t_wall: base::WallMs::new(1),
         }
     }
 

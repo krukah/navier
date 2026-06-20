@@ -40,7 +40,7 @@ pub enum ArchiveError {
 pub fn archive_book_event(line: &str, asset: AssetId) -> Result<MarketEvent, ArchiveError> {
     let book = serde_json::from_str::<ArchiveLine>(line)?.raw.data;
     let t_mono = MonoInstant::new(book.time.saturating_mul(1_000_000));
-    let t_wall = WallMs(book.time);
+    let t_wall = WallMs::new(book.time);
     Ok(normalize_book(&book, asset, t_mono, t_wall)?)
 }
 

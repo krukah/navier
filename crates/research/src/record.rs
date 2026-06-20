@@ -40,10 +40,10 @@ impl Record {
     /// for the session span and (in transcode) the UTC date partition.
     pub fn wall_ms(&self) -> u64 {
         match self {
-            Self::Trade(r) => r.stamps().wall().0,
-            Self::Bbo(r) => r.stamps().wall().0,
-            Self::Snapshot(r) => r.stamps().wall().0,
-            Self::Ctx(r) => r.stamps().wall().0,
+            Self::Trade(r) => r.stamps().wall().millis(),
+            Self::Bbo(r) => r.stamps().wall().millis(),
+            Self::Snapshot(r) => r.stamps().wall().millis(),
+            Self::Ctx(r) => r.stamps().wall().millis(),
         }
     }
 

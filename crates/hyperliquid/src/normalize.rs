@@ -137,8 +137,13 @@ mod tests {
         let Inbound::Book(frame) = parse_message(text).unwrap() else {
             panic!("book")
         };
-        let event =
-            normalize_book(&frame, AssetId::new(0), MonoInstant::new(10), WallMs(1)).unwrap();
+        let event = normalize_book(
+            &frame,
+            AssetId::new(0),
+            MonoInstant::new(10),
+            WallMs::new(1),
+        )
+        .unwrap();
         let MarketEvent::L2Snapshot { bids, asks, .. } = event else {
             panic!("snapshot")
         };

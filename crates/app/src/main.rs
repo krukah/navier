@@ -605,7 +605,7 @@ mod tests {
     }
 
     fn stamps(mono: u64) -> Stamps {
-        Stamps::new(MonoInstant::new(mono), WallMs(mono), None)
+        Stamps::new(MonoInstant::new(mono), WallMs::new(mono), None)
     }
 
     const BTC: AssetId = AssetId::new(0);
@@ -614,9 +614,11 @@ mod tests {
     /// → a sell crossing the maker's quoted bid (100.2, inside the spread ⇒ no queue ahead).
     fn journal() -> Vec<u8> {
         let mut buf = Vec::new();
-        let mut w =
-            JournalWriter::create(&mut buf, SegmentHeader::new(MonoInstant::new(0), WallMs(0)))
-                .unwrap();
+        let mut w = JournalWriter::create(
+            &mut buf,
+            SegmentHeader::new(MonoInstant::new(0), WallMs::new(0)),
+        )
+        .unwrap();
         let snap =
             L2SnapshotRecord::new(stamps(1), BTC, vec![lvl(100.0, 3.0)], vec![lvl(100.5, 2.0)]);
         w.append(kind::L2_SNAPSHOT, 1, &snap.encode()).unwrap();

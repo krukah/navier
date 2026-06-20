@@ -120,10 +120,10 @@ impl Base {
             Record::Ctx(c) => c.stamps(),
         };
         self.asset.push(asset_name(asset, symbols));
-        self.dt.push(dt_utc(s.wall().0));
+        self.dt.push(dt_utc(s.wall().millis()));
         self.mono.push(s.mono().nanos());
-        self.wall.push(s.wall().0);
-        self.venue.push(s.venue().map(|v| v.0));
+        self.wall.push(s.wall().millis());
+        self.venue.push(s.venue().map(|v| v.millis()));
     }
 
     fn columns(self) -> Vec<Column> {

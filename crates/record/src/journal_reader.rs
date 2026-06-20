@@ -54,7 +54,7 @@ mod tests {
     use base::{MonoInstant, WallMs};
 
     fn header() -> SegmentHeader {
-        SegmentHeader::new(MonoInstant::new(1_000), WallMs(1_700_000_000_000))
+        SegmentHeader::new(MonoInstant::new(1_000), WallMs::new(1_700_000_000_000))
     }
 
     #[test]

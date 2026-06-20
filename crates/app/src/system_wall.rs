@@ -9,7 +9,7 @@ pub(crate) struct SystemWall;
 
 impl WallClock for SystemWall {
     fn now_unix_ms(&self) -> WallMs {
-        WallMs(
+        WallMs::new(
             SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .map_or(0, |d| d.as_millis() as u64),

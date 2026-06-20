@@ -48,8 +48,8 @@ fn stamps(mono: u64) -> Stamps {
     let base = 1_700_000_000_000;
     Stamps::new(
         MonoInstant::new(mono),
-        WallMs(base + mono - 1_000),
-        Some(WallMs(base + mono - 1_001)),
+        WallMs::new(base + mono - 1_000),
+        Some(WallMs::new(base + mono - 1_001)),
     )
 }
 
@@ -60,7 +60,7 @@ fn canonical_journal() -> Vec<u8> {
     let mut buf = Vec::new();
     let mut w = JournalWriter::create(
         &mut buf,
-        SegmentHeader::new(MonoInstant::new(1_000), WallMs(1_700_000_000_000)),
+        SegmentHeader::new(MonoInstant::new(1_000), WallMs::new(1_700_000_000_000)),
     )
     .unwrap();
 

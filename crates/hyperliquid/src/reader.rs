@@ -195,7 +195,7 @@ mod tests {
     struct FixedWall(u64);
     impl WallClock for FixedWall {
         fn now_unix_ms(&self) -> WallMs {
-            WallMs(self.0)
+            WallMs::new(self.0)
         }
     }
 
@@ -217,7 +217,7 @@ mod tests {
             trades,
             &resolver,
             MonoInstant::new(7),
-            WallMs(9),
+            WallMs::new(9),
             &mut |e| out.push(e),
         )
         .unwrap();
@@ -229,9 +229,13 @@ mod tests {
     fn handle_message_drops_unknown_coins() {
         let mut out = Vec::new();
         let bbo = r#"{"channel":"bbo","data":{"coin":"DOGE","time":1,"bbo":[{"px":"1.0","sz":"1.0","n":1},null]}}"#;
-        handle_message(bbo, &resolver, MonoInstant::new(0), WallMs(0), &mut |e| {
-            out.push(e)
-        })
+        handle_message(
+            bbo,
+            &resolver,
+            MonoInstant::new(0),
+            WallMs::new(0),
+            &mut |e| out.push(e),
+        )
         .unwrap();
         assert!(out.is_empty());
     }

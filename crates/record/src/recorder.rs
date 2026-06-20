@@ -108,7 +108,7 @@ mod tests {
     use venue::Trade;
 
     fn header() -> SegmentHeader {
-        SegmentHeader::new(MonoInstant::new(0), WallMs(0))
+        SegmentHeader::new(MonoInstant::new(0), WallMs::new(0))
     }
 
     #[test]
@@ -118,7 +118,7 @@ mod tests {
             bids: vec![Level::new(Price::from_mantissa(100), Qty::from_mantissa(1))],
             asks: vec![Level::new(Price::from_mantissa(101), Qty::from_mantissa(2))],
             t_mono: MonoInstant::new(1),
-            t_wall: WallMs(7),
+            t_wall: WallMs::new(7),
         };
         let trade = MarketEvent::Trade {
             trade: Trade {
@@ -129,8 +129,8 @@ mod tests {
             t_mono: MonoInstant::new(2),
         };
         let mut recorder = Recorder::new(Vec::new(), header()).unwrap();
-        recorder.record(&snapshot, WallMs(9)).unwrap();
-        recorder.record(&trade, WallMs(9)).unwrap();
+        recorder.record(&snapshot, WallMs::new(9)).unwrap();
+        recorder.record(&trade, WallMs::new(9)).unwrap();
         recorder.flush().unwrap();
         let bytes = recorder.into_inner();
 

@@ -30,7 +30,7 @@ mod tests {
             bids: Vec::new(),
             asks: Vec::new(),
             t_mono: MonoInstant::new(0),
-            t_wall: WallMs(0),
+            t_wall: WallMs::new(0),
         }
     }
 

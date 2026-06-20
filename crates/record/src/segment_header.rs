@@ -49,7 +49,7 @@ impl SegmentHeader {
         w.write_all(&MAGIC)?;
         w.write_all(&self.version().to_le_bytes())?;
         w.write_all(&self.mono_anchor().nanos().to_le_bytes())?;
-        w.write_all(&self.wall_anchor().0.to_le_bytes())
+        w.write_all(&self.wall_anchor().millis().to_le_bytes())
     }
 
     pub(crate) fn read_from<R>(r: &mut R) -> Result<Self, RecordError>
@@ -66,7 +66,7 @@ impl SegmentHeader {
             return Err(RecordError::UnsupportedVersion(version));
         }
         let mono = MonoInstant::new(u64::from_le_bytes(read_array(r)?));
-        let wall = WallMs(u64::from_le_bytes(read_array(r)?));
+        let wall = WallMs::new(u64::from_le_bytes(read_array(r)?));
         Ok(Self {
             version,
             mono_anchor: mono,

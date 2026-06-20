@@ -137,7 +137,7 @@ mod tests {
     fn stamps(mono: u64) -> Stamps {
         Stamps::new(
             MonoInstant::new(mono),
-            WallMs(1_700_000_000_000 + mono),
+            WallMs::new(1_700_000_000_000 + mono),
             None,
         )
     }
@@ -148,7 +148,7 @@ mod tests {
         let mut buf = Vec::new();
         let mut w = JournalWriter::create(
             &mut buf,
-            SegmentHeader::new(MonoInstant::new(1_000), WallMs(0)),
+            SegmentHeader::new(MonoInstant::new(1_000), WallMs::new(0)),
         )
         .unwrap();
         let snap = L2SnapshotRecord::new(

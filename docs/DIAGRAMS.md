@@ -15,7 +15,7 @@ the DAG through the spin loop, the substrate, and the parity gate.
 
 | channel         | encodes             | values                                                                                                            |
 | --------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| **fill colour** | owning crate family | `base` · `book`/`signal` · `venue`/`hyperliquid` · `strategy`/`risk` · `oms`/`record` · `engine` · `sim` · `app`  |
+| **fill colour** | owning crate family | `base` · `book`/`signal` · `venue`/`hyperliquid` · `strategy`/`risk` · `oms`/`record` · `engine` · `sim` · `app` · `research`  |
 | **shape**       | node role           | hexagon = trait/seam · rounded = impl · stadium = data/buffer · rectangle = module/stage · parallelogram = boundary/ring |
 | **border**      | lifecycle           | thick = hot path (engine thread) · dashed = future/placeholder · plain = live & built                             |
 | **dashed edge** | *not* data flow     | a parity / equivalence assertion                                                                                  |
@@ -35,7 +35,7 @@ flowchart TB
     end
     subgraph fams["fill = crate family"]
         direction LR
-        f1["base"]:::kBase ~~~ f2["book · signal"]:::kSub ~~~ f3["venue · hyperliquid"]:::kVenue ~~~ f4["strategy · risk"]:::kDecide ~~~ f5["oms · record"]:::kExec ~~~ f6["engine"]:::kEngine ~~~ f7["sim"]:::kSim ~~~ f8["app"]:::kApp
+        f1["base"]:::kBase ~~~ f2["book · signal"]:::kSub ~~~ f3["venue · hyperliquid"]:::kVenue ~~~ f4["strategy · risk"]:::kDecide ~~~ f5["oms · record"]:::kExec ~~~ f6["engine"]:::kEngine ~~~ f7["sim"]:::kSim ~~~ f8["app"]:::kApp ~~~ f9["research"]:::kResearch
     end
     roles ~~~ borderG
     borderG ~~~ fams
@@ -47,6 +47,7 @@ flowchart TB
     classDef kEngine fill:#bbdefb,stroke:#1565c0,color:#102a43;
     classDef kSim fill:#f8bbd0,stroke:#c2185b,color:#102a43;
     classDef kApp fill:#fff3b0,stroke:#f9a825,color:#102a43;
+    classDef kResearch fill:#d7ccc8,stroke:#6d4c41,color:#3e2723;
     classDef kHot stroke-width:3px;
     classDef kGhost stroke-dasharray:4 3;
 ```
@@ -62,6 +63,8 @@ Acyclic, rooted at `base`; the engine/sim program against `venue` traits, never 
 `hyperliquid`. Edges point **dependent → dependency**. Every crate also depends on `base`
 (the root); those edges are omitted for clarity, as are `app`'s edges to the mid-layer crates
 (`app` depends on **all** of them — it is the only crate that may name `hyperliquid`).
+`research` is an **offline leaf** (`base` + `record`): nothing depends on it — note no arrow
+points *to* it — so its heavy `polars`/`duckdb` deps never reach the live binary (ADR-0003).
 
 Colour = crate family; the same families recur in every diagram below.
 
@@ -78,6 +81,7 @@ graph TD
     risk:::kDecide
     oms:::kExec
     record:::kExec
+    research["research<br/>(offline · polars + duckdb)"]:::kResearch
     base["base"]:::kBase
 
     app --> engine & sim & hyperliquid
@@ -89,6 +93,7 @@ graph TD
     signal --> book
     oms --> venue
     record --> venue
+    research --> record & base
     book --> base
     venue --> base
 
@@ -100,6 +105,7 @@ graph TD
     classDef kEngine fill:#bbdefb,stroke:#1565c0,color:#102a43;
     classDef kSim fill:#f8bbd0,stroke:#c2185b,color:#102a43;
     classDef kApp fill:#fff3b0,stroke:#f9a825,color:#102a43;
+    classDef kResearch fill:#d7ccc8,stroke:#6d4c41,color:#3e2723;
 ```
 
 ---
@@ -168,6 +174,7 @@ flowchart TB
     classDef kEngine fill:#bbdefb,stroke:#1565c0,color:#102a43;
     classDef kSim fill:#f8bbd0,stroke:#c2185b,color:#102a43;
     classDef kApp fill:#fff3b0,stroke:#f9a825,color:#102a43;
+    classDef kResearch fill:#d7ccc8,stroke:#6d4c41,color:#3e2723;
     classDef kHot stroke-width:3px;
     classDef kGhost stroke-dasharray:4 3;
 ```
@@ -239,6 +246,7 @@ flowchart TB
     classDef kEngine fill:#bbdefb,stroke:#1565c0,color:#102a43;
     classDef kSim fill:#f8bbd0,stroke:#c2185b,color:#102a43;
     classDef kApp fill:#fff3b0,stroke:#f9a825,color:#102a43;
+    classDef kResearch fill:#d7ccc8,stroke:#6d4c41,color:#3e2723;
     classDef kHot stroke-width:3px;
     classDef kGhost stroke-dasharray:4 3;
 ```
@@ -292,21 +300,28 @@ flowchart TD
     classDef kEngine fill:#bbdefb,stroke:#1565c0,color:#102a43;
     classDef kSim fill:#f8bbd0,stroke:#c2185b,color:#102a43;
     classDef kApp fill:#fff3b0,stroke:#f9a825,color:#102a43;
+    classDef kResearch fill:#d7ccc8,stroke:#6d4c41,color:#3e2723;
     classDef kHot stroke-width:3px;
     classDef kGhost stroke-dasharray:4 3;
 ```
 
 ---
 
-## 5. Live == sim parity
+## 5. Live == sim == research parity
 
 The engine and the replay harness fold events through the **same** `Substrate` — so signals
 are identical live and in backtest by construction, not by coincidence (ADR-0003). This is the
 whole point of the replay-parity gate.
 
-Colour separates the two branches: `engine`-blue live vs `sim`-rose replay. The shared `Substrate`
+Colour separates the branches: `engine`-blue live vs `sim`-rose replay. The shared `Substrate`
 carries the **thick hot-path border** — it is the live-path folding code, reused unchanged in
 replay. The **dashed edge** is the parity assertion, not data flow.
+
+The third branch closes the loop: the `research` crate (taupe) **reads** the recorded signal
+output (the `FeatureRow` trajectory `navier signals` serialises) and calibrates over it — it
+never recomputes the accumulators. With one Rust definition and no second implementation, research
+parity is structural: there is nothing to drift, hence no assertion to make (unlike the live↔sim
+ε_sig edge).
 
 ```mermaid
 flowchart TD
@@ -317,6 +332,7 @@ flowchart TD
     Substrate["signal::Substrate<br/>one folding implementation"]:::kSub
     eng2(["live → OrderPlan"]):::kExec
     rep2(["replay →<br/>FeatureRow trajectory"]):::kSim
+    research["research crate<br/>calibrate · microprice<br/>(reads, never recomputes)"]:::kResearch
 
     live --> eng
     rec --> rep
@@ -325,6 +341,7 @@ flowchart TD
     Substrate --> eng2
     Substrate --> rep2
     eng2 -. equal within ε_sig .-> rep2
+    rep2 -->|"recorded signal output<br/>(CSV · lake/signals)"| research
 
     class eng,Substrate kHot;
 
@@ -336,6 +353,7 @@ flowchart TD
     classDef kEngine fill:#bbdefb,stroke:#1565c0,color:#102a43;
     classDef kSim fill:#f8bbd0,stroke:#c2185b,color:#102a43;
     classDef kApp fill:#fff3b0,stroke:#f9a825,color:#102a43;
+    classDef kResearch fill:#d7ccc8,stroke:#6d4c41,color:#3e2723;
     classDef kHot stroke-width:3px;
     classDef kGhost stroke-dasharray:4 3;
 ```
@@ -388,6 +406,70 @@ flowchart TD
     classDef kEngine fill:#bbdefb,stroke:#1565c0,color:#102a43;
     classDef kSim fill:#f8bbd0,stroke:#c2185b,color:#102a43;
     classDef kApp fill:#fff3b0,stroke:#f9a825,color:#102a43;
+    classDef kResearch fill:#d7ccc8,stroke:#6d4c41,color:#3e2723;
+    classDef kHot stroke-width:3px;
+    classDef kGhost stroke-dasharray:4 3;
+```
+
+---
+
+## 7. The research / calibration pipeline
+
+The offline `research` crate (binary `navier-research`, taupe) turns recorded data into the
+calibrated parameters the live `Substrate` consumes. It reads two contracts — the **tier-1 journal**
+(via `record`) and the **signal-output CSV** `app` emits from the *same* `Substrate` (§5), never a
+second signal definition. `polars` (Parquet lake) and `duckdb` (requester-pays S3) stay in this leaf,
+off the live path.
+
+Sources (orange) feed subcommands (taupe); the calibration subcommands emit a JSON report whose
+fitted values are **hand-transcribed** (dashed) into `config/calibration.toml`, which `navier config`
+validates back into a live `SubstrateConfig` — closing the loop from recorded data to live parameters.
+`transcode`/`scan` (Parquet lake) and `viz` (figures) are auxiliary outputs, not part of that loop.
+
+```mermaid
+flowchart TD
+    jrnl(["tier-1 journal<br/>navier record"]):::kExec
+    arch(["HL l2Book archive (.lz4)"]):::kExec
+    s3(["Reservoir fills<br/>S3 requester-pays"]):::kExec
+    sig(["signal-output CSV<br/>navier signals · archive-signals"]):::kApp
+
+    cal("calibrate<br/>VPIN bucket · σ/spread · OFI β"):::kResearch
+    mic("microprice<br/>g(I,S) forward-drift"):::kResearch
+    vp("vpin<br/>ELO bucket from fills · duckdb"):::kResearch
+    tx("transcode → scan<br/>Parquet lake · polars"):::kResearch
+    vz("viz<br/>CVD/OFI/VPIN/microprice"):::kResearch
+
+    rep(["JSON report · fits"]):::kResearch
+    lake(["Parquet lake<br/>multi-day scans"]):::kResearch
+    figs(["SVG · GIF figures"]):::kResearch
+    toml(["config/calibration.toml<br/>hand-authored"]):::kApp
+    cfg(["navier config →<br/>SubstrateConfig (live)"]):::kApp
+
+    jrnl --> sig
+    arch --> sig
+    jrnl -->|"VPIN / σ / spread tier"| cal
+    sig -->|"OFI β tier"| cal
+    sig --> mic
+    sig --> vz
+    s3 --> vp
+    jrnl --> tx
+    cal --> rep
+    mic --> rep
+    vp --> rep
+    tx --> lake
+    vz --> figs
+    rep -.->|"transcribe fitted values"| toml
+    toml --> cfg
+
+    classDef kBase fill:#e3e6ea,stroke:#5f6368,color:#102a43;
+    classDef kSub fill:#b2dfdb,stroke:#00897b,color:#102a43;
+    classDef kVenue fill:#d1c4e9,stroke:#5e35b1,color:#102a43;
+    classDef kDecide fill:#c8e6c9,stroke:#2e7d32,color:#102a43;
+    classDef kExec fill:#ffe0b2,stroke:#ef6c00,color:#102a43;
+    classDef kEngine fill:#bbdefb,stroke:#1565c0,color:#102a43;
+    classDef kSim fill:#f8bbd0,stroke:#c2185b,color:#102a43;
+    classDef kApp fill:#fff3b0,stroke:#f9a825,color:#102a43;
+    classDef kResearch fill:#d7ccc8,stroke:#6d4c41,color:#3e2723;
     classDef kHot stroke-width:3px;
     classDef kGhost stroke-dasharray:4 3;
 ```

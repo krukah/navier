@@ -2,8 +2,8 @@
 //! in the read loop (skipped, never fatal — CONVENTIONS §2); these surface only for the
 //! connection lifecycle.
 
+use crate::errors::ParseError;
 use crate::normalize::NormalizeError;
-use crate::parse_error::ParseError;
 
 /// What can go wrong while reading the market-data feed.
 #[derive(thiserror::Error, Debug)]

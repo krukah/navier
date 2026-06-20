@@ -3,7 +3,7 @@
 
 use serde::Serialize;
 
-use crate::subscription::Subscription;
+use crate::ws::Subscription;
 
 #[derive(Serialize)]
 struct Subscribe<'a> {

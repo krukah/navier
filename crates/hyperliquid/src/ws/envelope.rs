@@ -4,8 +4,8 @@
 
 use serde::Deserialize;
 
-use crate::inbound::Inbound;
-use crate::parse_error::ParseError;
+use crate::errors::ParseError;
+use crate::ws::Inbound;
 
 #[derive(Deserialize)]
 struct Envelope {

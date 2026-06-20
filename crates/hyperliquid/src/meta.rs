@@ -6,7 +6,7 @@
 use base::{AssetId, Instrument};
 use serde::Deserialize;
 
-use crate::meta_error::MetaError;
+use crate::errors::MetaError;
 
 #[derive(Deserialize)]
 struct Meta {

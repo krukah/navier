@@ -1,9 +1,9 @@
 //! A decoded inbound WS message, dispatched on the `channel` field.
 
-use crate::ws_asset_ctx::WsAssetCtx;
-use crate::ws_bbo::WsBbo;
-use crate::ws_book::WsBook;
-use crate::ws_trade::WsTrade;
+use crate::ws::WsAssetCtx;
+use crate::ws::WsBbo;
+use crate::ws::WsBook;
+use crate::ws::WsTrade;
 
 /// A decoded inbound message, dispatched on the WS `channel` field. Non-data frames
 /// (subscription acks, pongs) decode to [`Inbound::Other`].

@@ -2,7 +2,7 @@
 
 use serde::Deserialize;
 
-use crate::ws_level::WsLevel;
+use crate::ws::WsLevel;
 
 /// `bbo` frame: `bbo` is `[bid | null, ask | null]`.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]

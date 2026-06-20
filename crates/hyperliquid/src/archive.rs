@@ -7,7 +7,7 @@ use serde::Deserialize;
 use venue::MarketEvent;
 
 use crate::normalize::{NormalizeError, normalize_book};
-use crate::ws_book::WsBook;
+use crate::ws::WsBook;
 
 /// One archive line: the live `l2Book` payload is nested under `raw.data` (a [`WsBook`]); the
 /// other fields (`time`, `ver_num`, `channel`) are ignored.

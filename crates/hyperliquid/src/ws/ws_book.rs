@@ -2,7 +2,7 @@
 
 use serde::Deserialize;
 
-use crate::ws_level::WsLevel;
+use crate::ws::WsLevel;
 
 /// `l2Book` frame: `levels` is a two-element array `[bids, asks]`, each best-first.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]

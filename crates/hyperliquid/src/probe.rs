@@ -5,7 +5,7 @@
 use futures_util::{SinkExt, StreamExt};
 use tokio_tungstenite::tungstenite::Message;
 
-use crate::ws_error::WsError;
+use crate::errors::WsError;
 
 /// Subscribe `channel`/`coin` at `endpoint` and collect up to `max` raw frames on that
 /// channel (subscription acks and other channels are skipped).

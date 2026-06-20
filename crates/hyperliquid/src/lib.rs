@@ -22,40 +22,22 @@
 //! `docs/venue/HYPERLIQUID.md`.
 
 mod archive;
-mod envelope;
-mod inbound;
+mod errors;
 mod meta;
-mod meta_error;
 mod normalize;
-mod parse_error;
 mod probe;
 mod reader;
-mod subscribe;
-mod subscription;
-mod ws_asset_ctx;
-mod ws_bbo;
-mod ws_book;
-mod ws_ctx;
-mod ws_error;
-mod ws_level;
-mod ws_trade;
+mod ws;
 
 pub use archive::{ArchiveError, archive_book_event};
-pub use envelope::parse_message;
-pub use inbound::Inbound;
+pub use errors::{MetaError, ParseError, WsError};
 pub use meta::{fetch_universe, parse_universe};
-pub use meta_error::MetaError;
 pub use normalize::{
     NormalizeError, normalize_asset_ctx, normalize_bbo, normalize_book, normalize_trades,
 };
-pub use parse_error::ParseError;
 pub use probe::probe_frames;
 pub use reader::{Reader, handle_message};
-pub use subscribe::{subscribe_asset_ctx, subscribe_bbo, subscribe_l2book, subscribe_trades};
-pub use ws_asset_ctx::WsAssetCtx;
-pub use ws_bbo::WsBbo;
-pub use ws_book::WsBook;
-pub use ws_ctx::WsCtx;
-pub use ws_error::WsError;
-pub use ws_level::WsLevel;
-pub use ws_trade::WsTrade;
+pub use ws::{
+    Inbound, WsAssetCtx, WsBbo, WsBook, WsCtx, WsLevel, WsTrade, parse_message,
+    subscribe_asset_ctx, subscribe_bbo, subscribe_l2book, subscribe_trades,
+};

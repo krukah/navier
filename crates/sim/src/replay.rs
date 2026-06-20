@@ -4,8 +4,8 @@
 use base::{AssetId, MonoInstant};
 use book::Book;
 use signal::{
-    CDF, EwmaVol, ExpDecay, Fair, Horizon, LevelWeights, StandardNormal, Substrate,
-    SubstrateConfig, VolEstimator,
+    CDF, EwmaVol, ExpDecay, Fair, Horizon, LevelWeights, Normal, Substrate, SubstrateConfig,
+    VolEstimator,
 };
 use venue::{MarketDataSource, MarketEvent};
 
@@ -30,7 +30,7 @@ pub enum SnapshotFold {
 /// session (or a live vs sim run) must produce row sequences that agree under
 /// [`FeatureRow::parity_eq`] — exact for fixed-point, within `ε_sig` for floats (RESEARCH §4.2).
 /// Folding through one `Substrate` is what makes live==sim structural, not coincidental.
-pub struct Replay<W = ExpDecay, C = StandardNormal, E = EwmaVol> {
+pub struct Replay<W = ExpDecay, C = Normal, E = EwmaVol> {
     substrate: Substrate<W, C, E>,
     fold: SnapshotFold,
 }
@@ -47,13 +47,13 @@ fn key(event: &MarketEvent) -> (AssetId, MonoInstant) {
     }
 }
 
-impl Default for Replay<ExpDecay, StandardNormal, EwmaVol> {
+impl Default for Replay<ExpDecay, Normal, EwmaVol> {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Replay<ExpDecay, StandardNormal, EwmaVol> {
+impl Replay<ExpDecay, Normal, EwmaVol> {
     /// A harness with the default signal config and policy families (SIGNALS §10 priors).
     pub fn new() -> Self {
         Self::with_config(SubstrateConfig::default())

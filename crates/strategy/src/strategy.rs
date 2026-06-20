@@ -1,12 +1,12 @@
 //! The `Strategy` trait — the pure local rule (FRAMEWORK §3).
 
 use base::*;
-use signal::FeatureSnapshot;
+use signal::Snapshot;
 
 use crate::intent_buf::IntentBuf;
 use crate::inventory_view::InventoryView;
 
-/// A first-class, self-contained strategy: the pure local rule mapping `(FeatureSnapshot,
+/// A first-class, self-contained strategy: the pure local rule mapping `(Snapshot,
 /// InventoryView, Params)` to a desired exposure and a set of [`QuoteIntent`](crate::QuoteIntent)s
 /// (FRAMEWORK §3). Like a CFR node update, it is identical in live, sim, and research — that
 /// identity is what makes a backtest believable (ADR-0003).
@@ -30,16 +30,11 @@ pub trait Strategy {
 
     /// The local rule: pure in `(snap, inv, self.params)`. No I/O, no allocation, no clock
     /// except `snap.t_engine()`; writes desired quotes into `out` (FRAMEWORK §3.1).
-    fn on_features(
-        &mut self,
-        snap: &FeatureSnapshot<'_>,
-        inv: &InventoryView<'_>,
-        out: &mut IntentBuf,
-    );
+    fn on_features(&mut self, snap: &Snapshot<'_>, inv: &InventoryView<'_>, out: &mut IntentBuf);
 
     /// The signed exposure this strategy wants for `asset`, independent of its quote ladder.
     /// The Allocator sums these across strategies into one net target inventory (FRAMEWORK §4).
-    fn target_inventory(&self, snap: &FeatureSnapshot<'_>, asset: AssetId) -> SignedQty;
+    fn target_inventory(&self, snap: &Snapshot<'_>, asset: AssetId) -> SignedQty;
 
     /// Swap in a validated `Params` set at a tick boundary (FRAMEWORK §6). Implementors carry
     /// their own params, so the swap is theirs to apply.
@@ -73,12 +68,7 @@ mod tests {
             true
         }
 
-        fn on_features(
-            &mut self,
-            snap: &FeatureSnapshot<'_>,
-            _: &InventoryView<'_>,
-            out: &mut IntentBuf,
-        ) {
+        fn on_features(&mut self, snap: &Snapshot<'_>, _: &InventoryView<'_>, out: &mut IntentBuf) {
             if let Some(micro) = snap.microprice(ASSET) {
                 let price = Pxx::from_mantissa((micro * 1e8) as i64);
                 out.push(QuoteIntent::new(
@@ -90,7 +80,7 @@ mod tests {
             }
         }
 
-        fn target_inventory(&self, _: &FeatureSnapshot<'_>, _: AssetId) -> SignedQty {
+        fn target_inventory(&self, _: &Snapshot<'_>, _: AssetId) -> SignedQty {
             SignedQty::zero()
         }
 
@@ -109,7 +99,7 @@ mod tests {
         let mut book = Book::new();
         book.apply_snapshot(&[lvl(100.0, 3.0)], &[lvl(100.5, 2.0)]);
         let fair = [Fair::from_book(&book)];
-        let snap = FeatureSnapshot::new(&fair, MonoInstant::new(1));
+        let snap = Snapshot::new(&fair, MonoInstant::new(1));
         let inv = InventoryView::new(&[]);
         let mut out = IntentBuf::new();
 

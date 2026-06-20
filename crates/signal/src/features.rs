@@ -1,10 +1,10 @@
 //! The per-instrument derived (stateful) signal outputs the snapshot exposes (SIGNALS §1).
 
-use crate::funding_ctx::FundingCtx;
+use crate::funding::Funding;
 use crate::horizon::Horizon;
 
 /// The materialized stateful signal values for one instrument — what the [`Substrate`] reads
-/// out of its accumulators each tick for the read-only `FeatureSnapshot` to borrow (SIGNALS
+/// out of its accumulators each tick for the read-only `Snapshot` to borrow (SIGNALS
 /// §1). The closed-form fair value lives in [`Fair`](crate::Fair) alongside this; these are
 /// the windowed/accumulated outputs (`I^(L)`, `OFI^(L)`, `CVD`, VPIN, σ per horizon, funding).
 /// `Default` is the neutral view (no data yet): zero flow, `None` toxicity/σ/funding.
@@ -17,7 +17,7 @@ pub struct Features {
     cvd: f64,
     vpin: Option<f64>,
     sigma: [Option<f64>; 3],
-    funding: Option<FundingCtx>,
+    funding: Option<Funding>,
 }
 
 impl Features {
@@ -50,7 +50,7 @@ impl Features {
     }
 
     /// Set the funding context.
-    pub fn with_funding(self, funding: Option<FundingCtx>) -> Self {
+    pub fn with_funding(self, funding: Option<Funding>) -> Self {
         Self { funding, ..self }
     }
 
@@ -80,7 +80,7 @@ impl Features {
     }
 
     /// The funding context (oracle/mark/rate), `None` until an asset-ctx arrives (SIGNALS §7).
-    pub fn funding(&self) -> Option<FundingCtx> {
+    pub fn funding(&self) -> Option<Funding> {
         self.funding
     }
 }

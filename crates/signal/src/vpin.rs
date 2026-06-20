@@ -9,7 +9,7 @@ use crate::cdf::CDF;
 /// VPIN (Volume-synchronized Probability of Informed Trading, Easley–López de Prado–O'Hara):
 /// the volume-clock toxicity gauge (SIGNALS §5.3). The trade tape is partitioned into
 /// equal-volume buckets of `V` notional; each closed bucket is split into buy/sell by bulk
-/// classification `V_buy = V·Φ(ΔP/σ_ΔP)` (the [`Cdf`] seam), and
+/// classification `V_buy = V·Φ(ΔP/σ_ΔP)` (the [`CDF`] seam), and
 /// `VPIN = (1/n) Σ_τ |1 − 2·Φ(ΔP_τ/σ_ΔP)|` over the trailing `n` buckets — note `V` cancels in
 /// the ratio, so it bounds toxicity to `[0, 1]`. A defensive trigger (rising on one-sided
 /// flow), **not** a directional predictor.
@@ -102,7 +102,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::standard_normal::StandardNormal;
+    use crate::normal::Normal;
 
     fn px(v: f64) -> Pxx {
         Pxx::from_mantissa((v * 1e8) as i64)
@@ -116,9 +116,9 @@ mod tests {
         Notional::of(px(v), qty(1.0))
     }
 
-    fn vpin(window: u8) -> Vpin<StandardNormal> {
+    fn vpin(window: u8) -> Vpin<Normal> {
         // $100 buckets.
-        Vpin::new(usd(100.0), window, StandardNormal)
+        Vpin::new(usd(100.0), window, Normal)
     }
 
     #[test]

@@ -4,7 +4,7 @@ use base::{AssetId, MonoInstant};
 
 use crate::fair::Fair;
 use crate::features::Features;
-use crate::funding_ctx::FundingCtx;
+use crate::funding::Funding;
 use crate::horizon::Horizon;
 
 /// The immutable, per-engine-tick view of all computed signals, shared by every strategy and
@@ -14,21 +14,21 @@ use crate::horizon::Horizon;
 /// lifetime-bound to the tick. There is no `&mut` path and no interior mutability a strategy
 /// can reach: two reads of the same field in the same tick return the same value.
 ///
-/// The derived buffer is optional: [`new`](FeatureSnapshot::new) gives the closed-form-only
-/// view (its derived accessors read neutral), and [`with_features`](FeatureSnapshot::with_features)
+/// The derived buffer is optional: [`new`](Snapshot::new) gives the closed-form-only
+/// view (its derived accessors read neutral), and [`with_features`](Snapshot::with_features)
 /// attaches the stateful outputs the [`Substrate`](crate::Substrate) materializes.
 #[derive(Clone, Copy)]
-pub struct FeatureSnapshot<'tick> {
+pub struct Snapshot<'tick> {
     t: MonoInstant,
     fair: &'tick [Fair],
     feat: &'tick [Features],
 }
 
-impl<'tick> FeatureSnapshot<'tick> {
+impl<'tick> Snapshot<'tick> {
     /// Assemble the view over the substrate's `fair` buffer (indexed by `AssetId`) and the
     /// monotonic clock read at tick entry — the only time source a signal or strategy may
     /// read (SIGNALS §1, §9.1). The derived-signal buffer is empty; attach it with
-    /// [`with_features`](FeatureSnapshot::with_features).
+    /// [`with_features`](Snapshot::with_features).
     pub fn new(fair: &'tick [Fair], t: MonoInstant) -> Self {
         Self { fair, feat: &[], t }
     }
@@ -114,7 +114,7 @@ impl<'tick> FeatureSnapshot<'tick> {
     }
 
     /// The funding context for `a` (SIGNALS §7); `None` until an asset-ctx arrives.
-    pub fn funding(&self, a: AssetId) -> Option<FundingCtx> {
+    pub fn funding(&self, a: AssetId) -> Option<Funding> {
         self.features(a).and_then(Features::funding)
     }
 }
@@ -143,7 +143,7 @@ mod tests {
     #[test]
     fn projects_features_keyed_by_asset() {
         let fairs = fairs();
-        let snap = FeatureSnapshot::new(&fairs, MonoInstant::new(7));
+        let snap = Snapshot::new(&fairs, MonoInstant::new(7));
         assert_eq!(snap.t_engine(), MonoInstant::new(7));
         assert_eq!(snap.mid(AssetId::new(0)), Some(100.25));
         assert_eq!(snap.imbalance(AssetId::new(0)), Some(0.6));
@@ -154,7 +154,7 @@ mod tests {
     #[test]
     fn degraded_and_out_of_range_assets_have_no_fair_value() {
         let fairs = fairs();
-        let snap = FeatureSnapshot::new(&fairs, MonoInstant::new(0));
+        let snap = Snapshot::new(&fairs, MonoInstant::new(0));
         // AssetId 1 is empty; AssetId 9 is outside the buffer. Both read as degraded.
         assert_eq!(snap.microprice(AssetId::new(1)), None);
         assert!(snap.is_degraded(AssetId::new(1)));
@@ -165,7 +165,7 @@ mod tests {
     #[test]
     fn derived_signals_read_neutral_until_attached_then_project() {
         let fairs = fairs();
-        let bare = FeatureSnapshot::new(&fairs, MonoInstant::new(0));
+        let bare = Snapshot::new(&fairs, MonoInstant::new(0));
         // Closed-form-only view: derived accessors are neutral.
         assert_eq!(bare.ofi(AssetId::new(0)), 0.0);
         assert_eq!(bare.vpin(AssetId::new(0)), None);
@@ -176,7 +176,7 @@ mod tests {
             .with_vpin(Some(0.4))
             .with_sigma([Some(2.0), None, None])
             .with_depth_imbalance(Some(0.55))];
-        let snap = FeatureSnapshot::new(&fairs, MonoInstant::new(0)).with_features(&features);
+        let snap = Snapshot::new(&fairs, MonoInstant::new(0)).with_features(&features);
         assert_eq!(snap.ofi(AssetId::new(0)), 1.5);
         assert_eq!(snap.vpin(AssetId::new(0)), Some(0.4));
         assert_eq!(snap.sigma(AssetId::new(0), Horizon::Quote), Some(2.0));

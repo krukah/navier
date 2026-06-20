@@ -100,7 +100,7 @@ mod tests {
             asset: AssetId::new(asset),
             bids: vec![lvl(bid, 1.0)],
             asks: vec![lvl(ask, 1.0)],
-            t_mono: MonoInstant(0),
+            t_mono: MonoInstant::new(0),
             t_wall: WallMs(0),
         }
     }
@@ -120,7 +120,7 @@ mod tests {
                 aggressor: Side::Bid,
                 exec: exc(100.0, 1.0),
             },
-            t_mono: MonoInstant(1),
+            t_mono: MonoInstant::new(1),
         });
         assert_eq!(engine.drain(&mut rx), 2);
         assert_eq!(engine.applied(), 2);
@@ -158,7 +158,7 @@ mod tests {
             asset: AssetId::new(0),
             bid: Some(lvl(100.5, 2.0)),
             ask: Some(lvl(101.0, 1.0)),
-            t_mono: MonoInstant(1),
+            t_mono: MonoInstant::new(1),
         })
         .unwrap();
         engine.drain(&mut rx);

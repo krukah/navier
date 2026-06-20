@@ -31,8 +31,8 @@ impl ManualClock {
 }
 
 impl Clock for ManualClock {
-    fn now_mono(&self) -> MonoInstant {
-        MonoInstant(self.nanos.get())
+    fn now(&self) -> MonoInstant {
+        MonoInstant::new(self.nanos.get())
     }
 }
 
@@ -43,11 +43,11 @@ mod tests {
     #[test]
     fn manual_clock_advances_monotonically() {
         let c = ManualClock::new(1_000);
-        assert_eq!(c.now_mono(), MonoInstant(1_000));
+        assert_eq!(c.now(), MonoInstant::new(1_000));
         c.advance(250);
-        assert_eq!(c.now_mono(), MonoInstant(1_250));
-        let t0 = MonoInstant(1_000);
-        assert_eq!(c.now_mono().saturating_nanos_since(t0), 250);
-        assert_eq!(t0.saturating_nanos_since(c.now_mono()), 0);
+        assert_eq!(c.now(), MonoInstant::new(1_250));
+        let t0 = MonoInstant::new(1_000);
+        assert_eq!(c.now().saturating_nanos_since(t0), 250);
+        assert_eq!(t0.saturating_nanos_since(c.now()), 0);
     }
 }

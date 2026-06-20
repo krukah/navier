@@ -84,7 +84,7 @@ mod tests {
 
     fn stamps() -> Stamps {
         Stamps::new(
-            MonoInstant(42),
+            MonoInstant::new(42),
             WallMs(1_700_000_000_001),
             Some(WallMs(1_700_000_000_000)),
         )
@@ -104,7 +104,8 @@ mod tests {
     fn records_round_trip_through_journal_frames() {
         let mut buf = Vec::new();
         let mut w =
-            JournalWriter::create(&mut buf, SegmentHeader::new(MonoInstant(0), WallMs(0))).unwrap();
+            JournalWriter::create(&mut buf, SegmentHeader::new(MonoInstant::new(0), WallMs(0)))
+                .unwrap();
         let bbo = BboRecord::new(
             stamps(),
             AssetId::new(0),

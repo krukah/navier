@@ -41,7 +41,7 @@ where
             && prev > 0.0
         {
             let r = (mid / prev).ln();
-            let dt = t.0.saturating_sub(prev_t.0);
+            let dt = t.nanos().saturating_sub(prev_t.nanos());
             self.estimators.iter_mut().for_each(|e| e.update(r, dt));
             self.primed = true;
         }
@@ -77,15 +77,15 @@ mod tests {
     #[test]
     fn no_sigma_before_a_return() {
         let mut s = sigma();
-        s.update(100.0, MonoInstant(0));
+        s.update(100.0, MonoInstant::new(0));
         assert_eq!(s.sigma(Horizon::Quote), None);
     }
 
     #[test]
     fn one_return_seeds_price_unit_sigma() {
         let mut s = sigma();
-        s.update(100.0, MonoInstant(0));
-        s.update(101.0, MonoInstant(S));
+        s.update(100.0, MonoInstant::new(0));
+        s.update(101.0, MonoInstant::new(S));
         // σ_return = |ln(1.01)|, σ_price = σ_return · mid.
         let want = (101.0_f64 / 100.0).ln().abs() * 101.0;
         assert!((s.sigma(Horizon::Quote).unwrap() - want).abs() <= 1e-9);
@@ -98,9 +98,9 @@ mod tests {
         // A small move then a larger move 10s later: the short (Quote) horizon weights the
         // recent larger return more than the long (Carry) horizon → higher σ.
         let mut s = sigma();
-        s.update(100.0, MonoInstant(0));
-        s.update(101.0, MonoInstant(S)); // small return, seeds all
-        s.update(104.0, MonoInstant(11 * S)); // larger return, dt = 10s
+        s.update(100.0, MonoInstant::new(0));
+        s.update(101.0, MonoInstant::new(S)); // small return, seeds all
+        s.update(104.0, MonoInstant::new(11 * S)); // larger return, dt = 10s
         assert!(s.sigma(Horizon::Quote).unwrap() > s.sigma(Horizon::Carry).unwrap());
     }
 }

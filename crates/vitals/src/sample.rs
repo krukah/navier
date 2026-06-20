@@ -81,12 +81,12 @@ mod tests {
 
     #[test]
     fn sample_duration_is_end_minus_start_saturating() {
-        let s = IterSample::new(MonoInstant(100), MonoInstant(450), 7, 3, 1);
+        let s = IterSample::new(MonoInstant::new(100), MonoInstant::new(450), 7, 3, 1);
         assert_eq!(s.dur_ns, 350);
         assert_eq!(s.batch, 7);
         // A backwards clock saturates to zero rather than underflowing.
         assert_eq!(
-            IterSample::new(MonoInstant(450), MonoInstant(100), 0, 0, 0).dur_ns,
+            IterSample::new(MonoInstant::new(450), MonoInstant::new(100), 0, 0, 0).dur_ns,
             0
         );
     }
@@ -94,8 +94,20 @@ mod tests {
     #[test]
     fn ring_round_trips_samples_in_order_then_empties() {
         let (mut tx, mut rx) = telemetry_ring(4);
-        assert!(tx.push(IterSample::new(MonoInstant(0), MonoInstant(10), 1, 0, 0)));
-        assert!(tx.push(IterSample::new(MonoInstant(0), MonoInstant(20), 2, 0, 0)));
+        assert!(tx.push(IterSample::new(
+            MonoInstant::new(0),
+            MonoInstant::new(10),
+            1,
+            0,
+            0
+        )));
+        assert!(tx.push(IterSample::new(
+            MonoInstant::new(0),
+            MonoInstant::new(20),
+            2,
+            0,
+            0
+        )));
         assert_eq!(rx.pop().map(|s| s.dur_ns), Some(10));
         assert_eq!(rx.pop().map(|s| s.dur_ns), Some(20));
         assert_eq!(rx.pop(), None);

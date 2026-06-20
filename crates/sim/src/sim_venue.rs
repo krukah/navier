@@ -265,7 +265,7 @@ mod tests {
             asset: BTC,
             bids: vec![lvl(100.0, 5.0)],
             asks: vec![lvl(101.0, 5.0)],
-            t_mono: MonoInstant(1),
+            t_mono: MonoInstant::new(1),
             t_wall: base::WallMs(1),
         }
     }
@@ -294,39 +294,39 @@ mod tests {
                 aggressor: Side::Ask,
                 exec: Exec::new(px(price), qty(size)),
             },
-            t_mono: MonoInstant(t),
+            t_mono: MonoInstant::new(t),
         }
     }
 
     #[test]
     fn an_order_cannot_fill_the_trade_it_reacted_to_even_at_zero_latency() {
         let mut venue = SimVenue::new(FillKind::Immediate, Latency::zero());
-        venue.on_event(&snapshot(), MonoInstant(1));
+        venue.on_event(&snapshot(), MonoInstant::new(1));
         // Place at t=10 (reacting to that tick), then a trade at the SAME t=10.
-        venue.apply_plan(&place(1, Side::Bid, 100.0, 1.0), MonoInstant(10));
-        let fills = venue.on_event(&sell(100.0, 5.0, 10), MonoInstant(10));
+        venue.apply_plan(&place(1, Side::Bid, 100.0, 1.0), MonoInstant::new(10));
+        let fills = venue.on_event(&sell(100.0, 5.0, 10), MonoInstant::new(10));
         assert!(
             fills.is_empty(),
             "order live_at=10 must not match the t=10 trade"
         );
         // A later trade does fill it.
-        let fills = venue.on_event(&sell(100.0, 5.0, 11), MonoInstant(11));
+        let fills = venue.on_event(&sell(100.0, 5.0, 11), MonoInstant::new(11));
         assert_eq!(fills.len(), 1);
     }
 
     #[test]
     fn maker_fills_only_after_the_queue_ahead_clears() {
         let mut venue = SimVenue::new(FillKind::Maker, Latency::zero());
-        venue.on_event(&snapshot(), MonoInstant(1)); // 5.0 resting at our bid price
-        venue.apply_plan(&place(1, Side::Bid, 100.0, 2.0), MonoInstant(2));
+        venue.on_event(&snapshot(), MonoInstant::new(1)); // 5.0 resting at our bid price
+        venue.apply_plan(&place(1, Side::Bid, 100.0, 2.0), MonoInstant::new(2));
         // 4.0 sells through: clears 4.0 of the 5.0 queue ahead — no fill yet.
         assert!(
             venue
-                .on_event(&sell(100.0, 4.0, 3), MonoInstant(3))
+                .on_event(&sell(100.0, 4.0, 3), MonoInstant::new(3))
                 .is_empty()
         );
         // 3.0 more: clears the last 1.0, fills our 2.0.
-        let fills = venue.on_event(&sell(100.0, 3.0, 4), MonoInstant(4));
+        let fills = venue.on_event(&sell(100.0, 3.0, 4), MonoInstant::new(4));
         assert_eq!(fills.len(), 1);
         match &fills[0] {
             MarketEvent::OwnFill {
@@ -347,18 +347,18 @@ mod tests {
     #[test]
     fn inside_the_spread_there_is_no_queue_ahead() {
         let mut venue = SimVenue::new(FillKind::Maker, Latency::zero());
-        venue.on_event(&snapshot(), MonoInstant(1)); // touch 100/101
+        venue.on_event(&snapshot(), MonoInstant::new(1)); // touch 100/101
         // Bid at 100.5 improves the touch ⇒ queue_ahead 0 ⇒ first reaching trade fills.
-        venue.apply_plan(&place(1, Side::Bid, 100.5, 1.0), MonoInstant(2));
-        let fills = venue.on_event(&sell(100.5, 0.5, 3), MonoInstant(3));
+        venue.apply_plan(&place(1, Side::Bid, 100.5, 1.0), MonoInstant::new(2));
+        let fills = venue.on_event(&sell(100.5, 0.5, 3), MonoInstant::new(3));
         assert_eq!(fills.len(), 1);
     }
 
     #[test]
     fn batch_modify_reuses_the_cloid_and_cancel_removes() {
         let mut venue = SimVenue::new(FillKind::Immediate, Latency::zero());
-        venue.on_event(&snapshot(), MonoInstant(1));
-        venue.apply_plan(&place(1, Side::Bid, 99.0, 1.0), MonoInstant(2));
+        venue.on_event(&snapshot(), MonoInstant::new(1));
+        venue.apply_plan(&place(1, Side::Bid, 99.0, 1.0), MonoInstant::new(2));
         // BatchModify cloid 1 to a new price 100.0.
         let mut modify = BTreeMap::new();
         modify.insert(
@@ -373,7 +373,7 @@ mod tests {
                 }])],
             },
         );
-        venue.apply_plan(&modify, MonoInstant(3));
+        venue.apply_plan(&modify, MonoInstant::new(3));
         assert_eq!(
             venue.resting.len(),
             1,
@@ -381,7 +381,9 @@ mod tests {
         );
         // A trade at the new price fills it.
         assert_eq!(
-            venue.on_event(&sell(100.0, 1.0, 4), MonoInstant(4)).len(),
+            venue
+                .on_event(&sell(100.0, 1.0, 4), MonoInstant::new(4))
+                .len(),
             1
         );
         // After it filled and was dropped, a cancel of a gone cloid is harmless.
@@ -392,7 +394,7 @@ mod tests {
                 actions: vec![OrderAction::CancelByCloid(vec![Cloid::new(1)])],
             },
         );
-        venue.apply_plan(&cancel, MonoInstant(5));
+        venue.apply_plan(&cancel, MonoInstant::new(5));
         assert!(venue.resting.is_empty());
     }
 }

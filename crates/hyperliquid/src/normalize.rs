@@ -137,7 +137,8 @@ mod tests {
         let Inbound::Book(frame) = parse_message(text).unwrap() else {
             panic!("book")
         };
-        let event = normalize_book(&frame, AssetId::new(0), MonoInstant(10), WallMs(1)).unwrap();
+        let event =
+            normalize_book(&frame, AssetId::new(0), MonoInstant::new(10), WallMs(1)).unwrap();
         let MarketEvent::L2Snapshot { bids, asks, .. } = event else {
             panic!("snapshot")
         };
@@ -172,7 +173,7 @@ mod tests {
                 time: 2,
             },
         ];
-        let events = normalize_trades(&raw, AssetId::new(2), MonoInstant(5)).unwrap();
+        let events = normalize_trades(&raw, AssetId::new(2), MonoInstant::new(5)).unwrap();
         let sides: Vec<_> = events
             .iter()
             .map(|e| match e {
@@ -190,7 +191,7 @@ mod tests {
         let Inbound::AssetCtx(ctx) = parse_message(text).unwrap() else {
             panic!("asset ctx")
         };
-        let event = normalize_asset_ctx(&ctx, AssetId::new(0), MonoInstant(3)).unwrap();
+        let event = normalize_asset_ctx(&ctx, AssetId::new(0), MonoInstant::new(3)).unwrap();
         let MarketEvent::FundingCtx {
             oracle,
             mark,
@@ -215,7 +216,7 @@ mod tests {
             time: 0,
         }];
         assert!(matches!(
-            normalize_trades(&raw, AssetId::new(0), MonoInstant(0)),
+            normalize_trades(&raw, AssetId::new(0), MonoInstant::new(0)),
             Err(NormalizeError::UnknownSide(_))
         ));
     }

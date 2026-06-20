@@ -102,7 +102,7 @@ where
     /// Read `endpoint` for `coins` forever, reconnecting with backoff on any disconnect.
     /// Returns only if the task is cancelled. Integration-level glue — exercised against a
     /// live/testnet endpoint, not unit tests.
-    pub async fn run(&mut self, endpoint: &str, coins: &[String]) {
+    pub async fn run(&mut self, endpoint: &str, coins: &[String]) -> ! {
         let mut attempt: u64 = 0;
         loop {
             if attempt > 0 {
@@ -131,7 +131,7 @@ where
                 let _ = handle_message(
                     &text,
                     &self.resolve,
-                    self.clock.now_mono(),
+                    self.clock.now(),
                     self.wall.now_unix_ms(),
                     &mut self.sink,
                 );
@@ -170,7 +170,7 @@ where
                         let _ = handle_message(
                             &text,
                             &self.resolve,
-                            self.clock.now_mono(),
+                            self.clock.now(),
                             self.wall.now_unix_ms(),
                             &mut self.sink,
                         );
@@ -213,9 +213,13 @@ mod tests {
         let trades = r#"{"channel":"trades","data":[
             {"coin":"SOL","side":"B","px":"142.1","sz":"3.0","time":1},
             {"coin":"SOL","side":"A","px":"142.0","sz":"1.0","time":2}]}"#;
-        handle_message(trades, &resolver, MonoInstant(7), WallMs(9), &mut |e| {
-            out.push(e)
-        })
+        handle_message(
+            trades,
+            &resolver,
+            MonoInstant::new(7),
+            WallMs(9),
+            &mut |e| out.push(e),
+        )
         .unwrap();
         assert_eq!(out.len(), 2);
         assert!(matches!(out[0], MarketEvent::Trade { trade, .. } if trade.aggressor == Side::Bid));
@@ -225,7 +229,7 @@ mod tests {
     fn handle_message_drops_unknown_coins() {
         let mut out = Vec::new();
         let bbo = r#"{"channel":"bbo","data":{"coin":"DOGE","time":1,"bbo":[{"px":"1.0","sz":"1.0","n":1},null]}}"#;
-        handle_message(bbo, &resolver, MonoInstant(0), WallMs(0), &mut |e| {
+        handle_message(bbo, &resolver, MonoInstant::new(0), WallMs(0), &mut |e| {
             out.push(e)
         })
         .unwrap();

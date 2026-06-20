@@ -109,7 +109,7 @@ mod tests {
         let mut book = Book::new();
         book.apply_snapshot(&[lvl(100.0, 3.0)], &[lvl(100.5, 2.0)]);
         let fair = [Fair::from_book(&book)];
-        let snap = FeatureSnapshot::new(&fair, MonoInstant(1));
+        let snap = FeatureSnapshot::new(&fair, MonoInstant::new(1));
         let inv = InventoryView::new(&[]);
         let mut out = IntentBuf::new();
 

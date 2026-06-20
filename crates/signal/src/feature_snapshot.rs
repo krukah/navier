@@ -144,8 +144,8 @@ mod tests {
     #[test]
     fn projects_features_keyed_by_asset() {
         let fairs = fairs();
-        let snap = FeatureSnapshot::new(&fairs, MonoInstant(7));
-        assert_eq!(snap.t_engine(), MonoInstant(7));
+        let snap = FeatureSnapshot::new(&fairs, MonoInstant::new(7));
+        assert_eq!(snap.t_engine(), MonoInstant::new(7));
         assert_eq!(snap.mid(AssetId::new(0)), Some(100.25));
         assert_eq!(snap.imbalance(AssetId::new(0)), Some(0.6));
         assert_eq!(snap.microprice(AssetId::new(0)), Some(100.3));
@@ -155,7 +155,7 @@ mod tests {
     #[test]
     fn degraded_and_out_of_range_assets_have_no_fair_value() {
         let fairs = fairs();
-        let snap = FeatureSnapshot::new(&fairs, MonoInstant(0));
+        let snap = FeatureSnapshot::new(&fairs, MonoInstant::new(0));
         // AssetId 1 is empty; AssetId 9 is outside the buffer. Both read as degraded.
         assert_eq!(snap.microprice(AssetId::new(1)), None);
         assert!(snap.is_degraded(AssetId::new(1)));
@@ -166,7 +166,7 @@ mod tests {
     #[test]
     fn derived_signals_read_neutral_until_attached_then_project() {
         let fairs = fairs();
-        let bare = FeatureSnapshot::new(&fairs, MonoInstant(0));
+        let bare = FeatureSnapshot::new(&fairs, MonoInstant::new(0));
         // Closed-form-only view: derived accessors are neutral.
         assert_eq!(bare.ofi(AssetId::new(0)), 0.0);
         assert_eq!(bare.vpin(AssetId::new(0)), None);
@@ -177,7 +177,7 @@ mod tests {
             .with_vpin(Some(0.4))
             .with_sigma([Some(2.0), None, None])
             .with_depth_imbalance(Some(0.55))];
-        let snap = FeatureSnapshot::new(&fairs, MonoInstant(0)).with_features(&features);
+        let snap = FeatureSnapshot::new(&fairs, MonoInstant::new(0)).with_features(&features);
         assert_eq!(snap.ofi(AssetId::new(0)), 1.5);
         assert_eq!(snap.vpin(AssetId::new(0)), Some(0.4));
         assert_eq!(snap.sigma(AssetId::new(0), Horizon::Quote), Some(2.0));

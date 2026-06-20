@@ -4,9 +4,19 @@
 /// is opaque (TSC via `quanta` in prod; virtual in sim) — only differences are
 /// meaningful, never the absolute value.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct MonoInstant(pub u64);
+pub struct MonoInstant(u64);
 
 impl MonoInstant {
+    /// A monotonic instant `nanos` nanoseconds from the (opaque) epoch.
+    pub const fn new(nanos: u64) -> Self {
+        Self(nanos)
+    }
+
+    /// The raw nanosecond count. Only differences are meaningful — the epoch is opaque.
+    pub const fn nanos(self) -> u64 {
+        self.0
+    }
+
     /// Nanoseconds elapsed since `earlier`, saturating at zero if `earlier` is later.
     pub fn saturating_nanos_since(self, earlier: MonoInstant) -> u64 {
         self.0.saturating_sub(earlier.0)

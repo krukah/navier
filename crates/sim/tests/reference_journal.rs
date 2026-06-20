@@ -47,7 +47,7 @@ fn lvl(px: i64, sz: i64) -> Level {
 fn stamps(mono: u64) -> Stamps {
     let base = 1_700_000_000_000;
     Stamps::new(
-        MonoInstant(mono),
+        MonoInstant::new(mono),
         WallMs(base + mono - 1_000),
         Some(WallMs(base + mono - 1_001)),
     )
@@ -60,7 +60,7 @@ fn canonical_journal() -> Vec<u8> {
     let mut buf = Vec::new();
     let mut w = JournalWriter::create(
         &mut buf,
-        SegmentHeader::new(MonoInstant(1_000), WallMs(1_700_000_000_000)),
+        SegmentHeader::new(MonoInstant::new(1_000), WallMs(1_700_000_000_000)),
     )
     .unwrap();
 

@@ -19,7 +19,7 @@ impl MonoClock {
 }
 
 impl Clock for MonoClock {
-    fn now_mono(&self) -> MonoInstant {
-        MonoInstant(self.start.elapsed().as_nanos() as u64)
+    fn now(&self) -> MonoInstant {
+        MonoInstant::new(self.start.elapsed().as_nanos() as u64)
     }
 }

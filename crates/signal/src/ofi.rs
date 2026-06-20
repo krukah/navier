@@ -91,8 +91,8 @@ impl Ofi {
     /// contributions with event time in `(now − k, now]`. Prunes contributions that have
     /// aged out of the window.
     pub fn ofi(&mut self, now: MonoInstant, window: u64) -> f64 {
-        let cutoff = now.0.saturating_sub(window);
-        while matches!(self.history.front(), Some(&(t, _)) if t.0 <= cutoff) {
+        let cutoff = now.nanos().saturating_sub(window);
+        while matches!(self.history.front(), Some(&(t, _)) if t.nanos() <= cutoff) {
             self.history.pop_front();
         }
         units(self.history.iter().map(|&(_, e)| e).sum())
@@ -125,29 +125,53 @@ mod tests {
     #[test]
     fn seed_contributes_zero_then_sums_in_event_order() {
         let mut ofi = Ofi::new();
-        ofi.update(Some(lvl(100.0, 5.0)), Some(lvl(101.0, 3.0)), MonoInstant(1)); // seed → 0
-        assert!((ofi.ofi(MonoInstant(1), ALL) - 0.0).abs() <= 1e-9);
+        ofi.update(
+            Some(lvl(100.0, 5.0)),
+            Some(lvl(101.0, 3.0)),
+            MonoInstant::new(1),
+        ); // seed → 0
+        assert!((ofi.ofi(MonoInstant::new(1), ALL) - 0.0).abs() <= 1e-9);
 
         // Bid size +3 at the same price; ask unchanged ⇒ e = +3.
-        ofi.update(Some(lvl(100.0, 8.0)), Some(lvl(101.0, 3.0)), MonoInstant(2));
-        assert!((ofi.ofi(MonoInstant(2), ALL) - 3.0).abs() <= 1e-9);
+        ofi.update(
+            Some(lvl(100.0, 8.0)),
+            Some(lvl(101.0, 3.0)),
+            MonoInstant::new(2),
+        );
+        assert!((ofi.ofi(MonoInstant::new(2), ALL) - 3.0).abs() <= 1e-9);
 
         // Best ask moves down 101→100.5 ⇒ new supply −q^a = −4; bid unchanged ⇒ e = −4.
-        ofi.update(Some(lvl(100.0, 8.0)), Some(lvl(100.5, 4.0)), MonoInstant(3));
-        assert!((ofi.ofi(MonoInstant(3), ALL) - (-1.0)).abs() <= 1e-9); // 3 − 4
+        ofi.update(
+            Some(lvl(100.0, 8.0)),
+            Some(lvl(100.5, 4.0)),
+            MonoInstant::new(3),
+        );
+        assert!((ofi.ofi(MonoInstant::new(3), ALL) - (-1.0)).abs() <= 1e-9); // 3 − 4
 
         // Best bid moves down 100→99 ⇒ demand pulled −q^b⁻ = −8; ask unchanged ⇒ e = −8.
-        ofi.update(Some(lvl(99.0, 6.0)), Some(lvl(100.5, 4.0)), MonoInstant(4));
-        assert!((ofi.ofi(MonoInstant(4), ALL) - (-9.0)).abs() <= 1e-9); // −1 − 8
+        ofi.update(
+            Some(lvl(99.0, 6.0)),
+            Some(lvl(100.5, 4.0)),
+            MonoInstant::new(4),
+        );
+        assert!((ofi.ofi(MonoInstant::new(4), ALL) - (-9.0)).abs() <= 1e-9); // −1 − 8
     }
 
     #[test]
     fn ask_up_move_pulls_supply_with_positive_sign() {
         let mut ofi = Ofi::new();
-        ofi.update(Some(lvl(100.0, 5.0)), Some(lvl(101.0, 3.0)), MonoInstant(1)); // seed
+        ofi.update(
+            Some(lvl(100.0, 5.0)),
+            Some(lvl(101.0, 3.0)),
+            MonoInstant::new(1),
+        ); // seed
         // Best ask moves up 101→102 ⇒ supply pulled +q^a⁻ = +3; bid unchanged ⇒ e = +3.
-        ofi.update(Some(lvl(100.0, 5.0)), Some(lvl(102.0, 7.0)), MonoInstant(2));
-        assert!((ofi.ofi(MonoInstant(2), ALL) - 3.0).abs() <= 1e-9);
+        ofi.update(
+            Some(lvl(100.0, 5.0)),
+            Some(lvl(102.0, 7.0)),
+            MonoInstant::new(2),
+        );
+        assert!((ofi.ofi(MonoInstant::new(2), ALL) - 3.0).abs() <= 1e-9);
     }
 
     #[test]
@@ -156,31 +180,43 @@ mod tests {
         ofi.update(
             Some(lvl(100.0, 5.0)),
             Some(lvl(101.0, 3.0)),
-            MonoInstant(10),
+            MonoInstant::new(10),
         ); // seed → 0
         ofi.update(
             Some(lvl(100.0, 9.0)),
             Some(lvl(101.0, 3.0)),
-            MonoInstant(20),
+            MonoInstant::new(20),
         ); // +4
         ofi.update(
             Some(lvl(100.0, 11.0)),
             Some(lvl(101.0, 3.0)),
-            MonoInstant(40),
+            MonoInstant::new(40),
         ); // +2
         // Window 15ns at now=40 ⇒ cutoff 25: only the t=40 contribution survives.
-        assert!((ofi.ofi(MonoInstant(40), 15) - 2.0).abs() <= 1e-9);
+        assert!((ofi.ofi(MonoInstant::new(40), 15) - 2.0).abs() <= 1e-9);
     }
 
     #[test]
     fn reseed_sets_prior_without_contributing_and_clears_window() {
         let mut ofi = Ofi::new();
-        ofi.update(Some(lvl(100.0, 5.0)), Some(lvl(101.0, 3.0)), MonoInstant(1));
-        ofi.update(Some(lvl(100.0, 9.0)), Some(lvl(101.0, 3.0)), MonoInstant(2)); // +4
+        ofi.update(
+            Some(lvl(100.0, 5.0)),
+            Some(lvl(101.0, 3.0)),
+            MonoInstant::new(1),
+        );
+        ofi.update(
+            Some(lvl(100.0, 9.0)),
+            Some(lvl(101.0, 3.0)),
+            MonoInstant::new(2),
+        ); // +4
         ofi.reseed(Some(lvl(200.0, 1.0)), Some(lvl(201.0, 1.0)));
         // Post-reseed window is empty; the next update differences against the reseed touch.
-        assert!((ofi.ofi(MonoInstant(3), ALL) - 0.0).abs() <= 1e-9);
-        ofi.update(Some(lvl(200.0, 4.0)), Some(lvl(201.0, 1.0)), MonoInstant(4)); // +3
-        assert!((ofi.ofi(MonoInstant(4), ALL) - 3.0).abs() <= 1e-9);
+        assert!((ofi.ofi(MonoInstant::new(3), ALL) - 0.0).abs() <= 1e-9);
+        ofi.update(
+            Some(lvl(200.0, 4.0)),
+            Some(lvl(201.0, 1.0)),
+            MonoInstant::new(4),
+        ); // +3
+        assert!((ofi.ofi(MonoInstant::new(4), ALL) - 3.0).abs() <= 1e-9);
     }
 }

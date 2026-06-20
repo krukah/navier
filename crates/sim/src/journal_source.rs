@@ -135,16 +135,22 @@ mod tests {
     }
 
     fn stamps(mono: u64) -> Stamps {
-        Stamps::new(MonoInstant(mono), WallMs(1_700_000_000_000 + mono), None)
+        Stamps::new(
+            MonoInstant::new(mono),
+            WallMs(1_700_000_000_000 + mono),
+            None,
+        )
     }
 
     /// A small recorded session: snapshot, a control frame (skipped on replay), trade, BBO,
     /// asset-ctx — anchored at mono 1_000.
     fn journal() -> Vec<u8> {
         let mut buf = Vec::new();
-        let mut w =
-            JournalWriter::create(&mut buf, SegmentHeader::new(MonoInstant(1_000), WallMs(0)))
-                .unwrap();
+        let mut w = JournalWriter::create(
+            &mut buf,
+            SegmentHeader::new(MonoInstant::new(1_000), WallMs(0)),
+        )
+        .unwrap();
         let snap = L2SnapshotRecord::new(
             stamps(1_001),
             AssetId::new(0),
@@ -204,13 +210,13 @@ mod tests {
         let buf = journal();
         let mut source = JournalSource::open(buf.as_slice()).unwrap();
         let clock = source.clock();
-        assert_eq!(clock.now_mono(), MonoInstant(1_000)); // seeded at the anchor
+        assert_eq!(clock.now(), MonoInstant::new(1_000)); // seeded at the anchor
         source.poll();
-        assert_eq!(clock.now_mono(), MonoInstant(1_001)); // snapshot
+        assert_eq!(clock.now(), MonoInstant::new(1_001)); // snapshot
         source.poll();
-        assert_eq!(clock.now_mono(), MonoInstant(1_002)); // trade (control was skipped)
+        assert_eq!(clock.now(), MonoInstant::new(1_002)); // trade (control was skipped)
         while source.poll().is_some() {}
-        assert_eq!(clock.now_mono(), MonoInstant(1_004)); // last event; stays put at end
+        assert_eq!(clock.now(), MonoInstant::new(1_004)); // last event; stays put at end
     }
 
     #[test]

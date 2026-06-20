@@ -39,7 +39,7 @@ pub enum ArchiveError {
 /// venue time is the sole ordering key, sufficient for calibration (not for parity, RESEARCH §1.5).
 pub fn archive_book_event(line: &str, asset: AssetId) -> Result<MarketEvent, ArchiveError> {
     let book = serde_json::from_str::<ArchiveLine>(line)?.raw.data;
-    let t_mono = MonoInstant(book.time.saturating_mul(1_000_000));
+    let t_mono = MonoInstant::new(book.time.saturating_mul(1_000_000));
     let t_wall = WallMs(book.time);
     Ok(normalize_book(&book, asset, t_mono, t_wall)?)
 }
@@ -61,7 +61,7 @@ mod tests {
         else {
             panic!("expected a snapshot");
         };
-        assert_eq!(t_mono, MonoInstant(1780315200000 * 1_000_000)); // ms → ns
+        assert_eq!(t_mono, MonoInstant::new(1780315200000 * 1_000_000)); // ms → ns
         let mut b = Book::new();
         b.apply_snapshot(&bids, &asks);
         assert_eq!(b.mid(), Some(72_454.5));

@@ -96,7 +96,7 @@ impl<'a> Reader<'a> {
     }
 
     pub(crate) fn stamps(&mut self) -> Option<Stamps> {
-        let mono = MonoInstant(self.u64()?);
+        let mono = MonoInstant::new(self.u64()?);
         let wall = WallMs(self.u64()?);
         let present = self.bool()?;
         let venue = WallMs(self.u64()?);

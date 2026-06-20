@@ -48,7 +48,7 @@ impl SegmentHeader {
     {
         w.write_all(&MAGIC)?;
         w.write_all(&self.version.to_le_bytes())?;
-        w.write_all(&self.mono_anchor.0.to_le_bytes())?;
+        w.write_all(&self.mono_anchor.nanos().to_le_bytes())?;
         w.write_all(&self.wall_anchor.0.to_le_bytes())
     }
 
@@ -65,7 +65,7 @@ impl SegmentHeader {
         if version != FORMAT_VERSION {
             return Err(RecordError::UnsupportedVersion(version));
         }
-        let mono = MonoInstant(u64::from_le_bytes(read_array(r)?));
+        let mono = MonoInstant::new(u64::from_le_bytes(read_array(r)?));
         let wall = WallMs(u64::from_le_bytes(read_array(r)?));
         Ok(Self {
             version,

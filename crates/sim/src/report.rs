@@ -120,7 +120,7 @@ fn sharpe(equity: &[(MonoInstant, f64)]) -> (Option<f64>, usize) {
     let mut grid: Vec<f64> = Vec::new();
     let mut cur_bucket: Option<u64> = None;
     for &(t, e) in equity {
-        let bucket = t.0 / NS_PER_SEC;
+        let bucket = t.nanos() / NS_PER_SEC;
         if cur_bucket == Some(bucket) {
             *grid.last_mut().unwrap() = e;
         } else {
@@ -199,7 +199,9 @@ mod tests {
     use super::*;
 
     fn series(vals: &[(u64, f64)]) -> Vec<(MonoInstant, f64)> {
-        vals.iter().map(|&(t, e)| (MonoInstant(t), e)).collect()
+        vals.iter()
+            .map(|&(t, e)| (MonoInstant::new(t), e))
+            .collect()
     }
 
     #[test]

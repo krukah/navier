@@ -20,8 +20,7 @@ impl Notional {
     pub fn of(price: Price, qty: Qty) -> Self {
         // Both mantissas are scaled by SCALE; their product is scaled by SCALE^2, so
         // divide once by SCALE to land back at SCALE.
-        let raw = price.mantissa() as i128 * qty.mantissa() as i128 / SCALE_I128;
-        Notional(raw)
+        Notional(price.mantissa() as i128 * qty.mantissa() as i128 / SCALE_I128)
     }
 
     /// Compute the notional of an order and reject it if it falls below the venue

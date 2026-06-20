@@ -122,7 +122,7 @@ impl Ledger {
         funding: i64,
         now: MonoInstant,
     ) {
-        let hour = now.0 / HOUR_NS;
+        let hour = now.nanos() / HOUR_NS;
         if self.last_funding_hour.insert(asset, hour) == Some(hour) {
             return;
         }
@@ -234,11 +234,11 @@ mod tests {
         let mut l = Ledger::new();
         l.on_fill(BTC, Side::Bid, px(100.0), qty(10.0), 0.0); // long 10
         // Two ctxs in the same hour bucket ⇒ a single accrual.
-        l.accrue_funding(BTC, px(100.0), 1_250, MonoInstant(1_000));
-        l.accrue_funding(BTC, px(100.0), 1_250, MonoInstant(2_000));
+        l.accrue_funding(BTC, px(100.0), 1_250, MonoInstant::new(1_000));
+        l.accrue_funding(BTC, px(100.0), 1_250, MonoInstant::new(2_000));
         let once = l.report(0, 0.0).funding;
         // A third ctx in the next hour ⇒ a second accrual.
-        l.accrue_funding(BTC, px(100.0), 1_250, MonoInstant(HOUR_NS + 5));
+        l.accrue_funding(BTC, px(100.0), 1_250, MonoInstant::new(HOUR_NS + 5));
         let twice = l.report(0, 0.0).funding;
         assert!((twice - 2.0 * once).abs() <= 1e-9);
         assert!(once < 0.0); // long pays when F > 0

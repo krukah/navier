@@ -118,7 +118,7 @@ mod tests {
         let mut book = Book::new();
         book.apply_snapshot(&[lvl(100.0, 1.0)], &[lvl(100.0, 1.0)]); // balanced ⇒ microprice 100.0
         let fair = [Fair::from_book(&book)];
-        let snap = FeatureSnapshot::new(&fair, MonoInstant(0));
+        let snap = FeatureSnapshot::new(&fair, MonoInstant::new(0));
         let inv = InventoryView::new(&[]);
         let mut out = IntentBuf::new();
         maker().on_features(&snap, &inv, &mut out);
@@ -143,7 +143,7 @@ mod tests {
     #[test]
     fn a_degraded_book_yields_no_quotes() {
         let fair = [Fair::from_book(&Book::new())]; // empty book ⇒ no microprice
-        let snap = FeatureSnapshot::new(&fair, MonoInstant(0));
+        let snap = FeatureSnapshot::new(&fair, MonoInstant::new(0));
         let mut out = IntentBuf::new();
         maker().on_features(&snap, &InventoryView::new(&[]), &mut out);
         assert!(out.is_empty());

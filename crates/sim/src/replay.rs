@@ -179,14 +179,16 @@ mod tests {
     }
 
     fn stamps(mono: u64) -> Stamps {
-        Stamps::new(MonoInstant(mono), WallMs(mono), None)
+        Stamps::new(MonoInstant::new(mono), WallMs(mono), None)
     }
 
     fn journal() -> Vec<u8> {
         let mut buf = Vec::new();
-        let mut w =
-            JournalWriter::create(&mut buf, SegmentHeader::new(MonoInstant(1_000), WallMs(0)))
-                .unwrap();
+        let mut w = JournalWriter::create(
+            &mut buf,
+            SegmentHeader::new(MonoInstant::new(1_000), WallMs(0)),
+        )
+        .unwrap();
         let snap = L2SnapshotRecord::new(
             stamps(1_001),
             AssetId::new(0),
@@ -244,9 +246,11 @@ mod tests {
     fn update_fold_diffs_consecutive_snapshots_while_reseed_reads_no_flow() {
         // Two full snapshots; the best bid grows 3.0 → 8.0 at the same price (+5.0 of flow).
         let mut buf = Vec::new();
-        let mut w =
-            JournalWriter::create(&mut buf, SegmentHeader::new(MonoInstant(1_000), WallMs(0)))
-                .unwrap();
+        let mut w = JournalWriter::create(
+            &mut buf,
+            SegmentHeader::new(MonoInstant::new(1_000), WallMs(0)),
+        )
+        .unwrap();
         for (t, bid_sz) in [(1_001, 300_000_000), (1_002, 800_000_000)] {
             let snap = L2SnapshotRecord::new(
                 stamps(t),

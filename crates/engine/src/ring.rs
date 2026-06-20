@@ -29,7 +29,7 @@ mod tests {
             asset: AssetId::new(asset),
             bids: Vec::new(),
             asks: Vec::new(),
-            t_mono: MonoInstant(0),
+            t_mono: MonoInstant::new(0),
             t_wall: WallMs(0),
         }
     }

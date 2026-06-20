@@ -116,7 +116,7 @@ mod tests {
 
     fn stamps() -> Stamps {
         Stamps::new(
-            MonoInstant(42),
+            MonoInstant::new(42),
             WallMs(1_700_000_000_001),
             Some(WallMs(1_700_000_000_000)),
         )

@@ -322,7 +322,7 @@ mod tests {
             asset: BTC,
             bids: vec![lvl(100.0, 3.0)],
             asks: vec![lvl(100.5, 2.0)],
-            t_mono: MonoInstant(1),
+            t_mono: MonoInstant::new(1),
             t_wall: WallMs(1),
         }
     }
@@ -333,14 +333,14 @@ mod tests {
             oracle: px(mark),
             mark: px(mark),
             funding: 0,
-            t_mono: MonoInstant(2),
+            t_mono: MonoInstant::new(2),
         }
     }
 
     #[test]
     fn full_loop_emits_a_two_sided_plan() {
         let mut pipe = pipeline();
-        let plans = pipe.on_events(&[snapshot(), funding(100.25)], MonoInstant(3));
+        let plans = pipe.on_events(&[snapshot(), funding(100.25)], MonoInstant::new(3));
         let plan = plans.get(&BTC).expect("a plan for BTC");
         let placed: usize = plan
             .actions
@@ -356,22 +356,22 @@ mod tests {
     #[test]
     fn without_a_mark_the_loop_does_not_quote() {
         let mut pipe = pipeline();
-        let plans = pipe.on_events(&[snapshot()], MonoInstant(3));
+        let plans = pipe.on_events(&[snapshot()], MonoInstant::new(3));
         assert!(plans.is_empty());
     }
 
     #[test]
     fn steady_state_re_tick_is_a_no_op() {
         let mut pipe = pipeline();
-        pipe.on_events(&[snapshot(), funding(100.25)], MonoInstant(3));
-        let plans = pipe.on_events(&[], MonoInstant(4));
+        pipe.on_events(&[snapshot(), funding(100.25)], MonoInstant::new(3));
+        let plans = pipe.on_events(&[], MonoInstant::new(4));
         assert!(plans.is_empty());
     }
 
     #[test]
     fn an_own_fill_moves_the_inventory_view() {
         let mut pipe = pipeline();
-        pipe.on_events(&[snapshot(), funding(100.25)], MonoInstant(3));
+        pipe.on_events(&[snapshot(), funding(100.25)], MonoInstant::new(3));
         pipe.on_events(
             &[MarketEvent::OwnFill {
                 asset: BTC,
@@ -379,9 +379,9 @@ mod tests {
                 side: Side::Bid,
                 price: px(99.25),
                 qty: qty(1.0),
-                t_mono: MonoInstant(5),
+                t_mono: MonoInstant::new(5),
             }],
-            MonoInstant(6),
+            MonoInstant::new(6),
         );
         assert_eq!(pipe.position(BTC), SignedQty::new(Side::Bid, qty(1.0)));
     }

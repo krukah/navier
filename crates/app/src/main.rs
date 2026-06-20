@@ -299,7 +299,7 @@ async fn backtest(path: String, flags: Vec<String>) -> Result<()> {
         let mut w = BufWriter::new(std::fs::File::create(&out)?);
         writeln!(w, "t_mono,equity")?;
         for (t, e) in ledger.equity_curve() {
-            writeln!(w, "{},{e}", t.0)?;
+            writeln!(w, "{},{e}", t.nanos())?;
         }
         w.flush()?;
         println!("equity curve → {out}");
@@ -373,7 +373,7 @@ fn signal_row<W: Write>(w: &mut W, r: &FeatureRow) -> std::io::Result<()> {
     writeln!(
         w,
         "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
-        r.t_mono.0,
+        r.t_mono.nanos(),
         r.asset.index(),
         pxcell(r.best_bid),
         pxcell(r.best_ask),
@@ -480,7 +480,7 @@ async fn record(path: String, secs: Option<u64>) -> Result<()> {
     vitals::serve(metrics_addr());
     let universe = configured_universe().await?;
     let wall = SystemWall;
-    let header = SegmentHeader::new(MonoClock::new().now_mono(), wall.now_unix_ms());
+    let header = SegmentHeader::new(MonoClock::new().now(), wall.now_unix_ms());
     let mut recorder = Recorder::new(BufWriter::new(std::fs::File::create(&path)?), header)?;
     let (tx, mut rx) = tokio::sync::mpsc::channel::<MarketEvent>(8192);
     spawn_reader(universe.clone(), move |event| {
@@ -549,9 +549,9 @@ async fn tape(secs: Option<u64>) -> Result<()> {
     let deadline = secs.map(|s| Instant::now() + Duration::from_secs(s));
     loop {
         let occupancy = rx.occupancy() as u16;
-        let t0 = clock.now_mono();
+        let t0 = clock.now();
         let batch = engine.drain(&mut rx);
-        let t1 = clock.now_mono();
+        let t1 = clock.now();
         samples.push(vitals::IterSample::new(t0, t1, batch as u16, occupancy, 0));
         for inst in universe.instruments() {
             let Some((bid, ask)) = engine
@@ -605,7 +605,7 @@ mod tests {
     }
 
     fn stamps(mono: u64) -> Stamps {
-        Stamps::new(MonoInstant(mono), WallMs(mono), None)
+        Stamps::new(MonoInstant::new(mono), WallMs(mono), None)
     }
 
     const BTC: AssetId = AssetId::new(0);
@@ -615,7 +615,8 @@ mod tests {
     fn journal() -> Vec<u8> {
         let mut buf = Vec::new();
         let mut w =
-            JournalWriter::create(&mut buf, SegmentHeader::new(MonoInstant(0), WallMs(0))).unwrap();
+            JournalWriter::create(&mut buf, SegmentHeader::new(MonoInstant::new(0), WallMs(0)))
+                .unwrap();
         let snap =
             L2SnapshotRecord::new(stamps(1), BTC, vec![lvl(100.0, 3.0)], vec![lvl(100.5, 2.0)]);
         w.append(kind::L2_SNAPSHOT, 1, &snap.encode()).unwrap();

@@ -7,5 +7,5 @@ use crate::mono_instant::MonoInstant;
 /// core-pinned). No syscall in-loop (CONVENTIONS §3).
 pub trait Clock {
     /// The current monotonic instant.
-    fn now_mono(&self) -> MonoInstant;
+    fn now(&self) -> MonoInstant;
 }

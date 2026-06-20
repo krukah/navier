@@ -85,7 +85,7 @@ impl<'a> Writer<'a> {
     }
 
     pub(crate) fn stamps(&mut self, s: Stamps) -> &mut Self {
-        self.u64(s.mono().0)
+        self.u64(s.mono().nanos())
             .u64(s.wall().0)
             .bool(s.venue().is_some())
             .u64(s.venue().unwrap_or(WallMs(0)).0)

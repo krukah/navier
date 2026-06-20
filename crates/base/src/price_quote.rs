@@ -13,7 +13,7 @@ impl Instrument {
     /// rounding terminal on the returned [`PriceQuote`] (e.g. `.nearest()`,
     /// `.passive(side)`).
     pub fn price(&self, raw: f64) -> PriceQuote<'_> {
-        PriceQuote { inst: self, raw }
+        PriceQuote { ins: self, raw }
     }
 }
 
@@ -21,8 +21,8 @@ impl Instrument {
 /// Inert until a rounding terminal is called, which yields the rounded, venue-valid
 /// [`Price`] (or [`CoreError::InvalidPrice`] for non-finite/non-positive input).
 #[must_use = "a PriceQuote does nothing until a rounding terminal (e.g. .nearest()) is called"]
-pub struct PriceQuote<'a> {
-    inst: &'a Instrument,
+pub struct PriceQuote<'ins> {
+    ins: &'ins Instrument,
     raw: f64,
 }
 
@@ -53,7 +53,7 @@ impl PriceQuote<'_> {
 
     /// Round under an explicit [`Rounding`] mode.
     pub fn rounding(self, mode: Rounding) -> Result<Price, CoreError> {
-        Price::round(self.raw, self.inst, mode)
+        Price::round(self.raw, self.ins, mode)
     }
 }
 

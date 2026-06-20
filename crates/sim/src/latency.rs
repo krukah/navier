@@ -29,11 +29,11 @@ impl Latency {
 
 impl LatencyModel for Latency {
     fn acts_at(&self, emitted: MonoInstant) -> MonoInstant {
-        MonoInstant(emitted.0.saturating_add(self.action))
+        MonoInstant::new(emitted.nanos().saturating_add(self.action))
     }
 
     fn seen_at(&self, occurred: MonoInstant) -> MonoInstant {
-        MonoInstant(occurred.0.saturating_add(self.feed))
+        MonoInstant::new(occurred.nanos().saturating_add(self.feed))
     }
 }
 
@@ -44,14 +44,20 @@ mod tests {
     #[test]
     fn offsets_push_action_and_feed_times_forward() {
         let latency = Latency::new(50, 30);
-        assert_eq!(latency.acts_at(MonoInstant(1_000)), MonoInstant(1_050));
-        assert_eq!(latency.seen_at(MonoInstant(2_000)), MonoInstant(2_030));
+        assert_eq!(
+            latency.acts_at(MonoInstant::new(1_000)),
+            MonoInstant::new(1_050)
+        );
+        assert_eq!(
+            latency.seen_at(MonoInstant::new(2_000)),
+            MonoInstant::new(2_030)
+        );
     }
 
     #[test]
     fn zero_latency_is_the_identity() {
         let latency = Latency::zero();
-        assert_eq!(latency.acts_at(MonoInstant(7)), MonoInstant(7));
-        assert_eq!(latency.seen_at(MonoInstant(7)), MonoInstant(7));
+        assert_eq!(latency.acts_at(MonoInstant::new(7)), MonoInstant::new(7));
+        assert_eq!(latency.seen_at(MonoInstant::new(7)), MonoInstant::new(7));
     }
 }

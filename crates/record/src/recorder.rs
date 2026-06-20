@@ -108,7 +108,7 @@ mod tests {
     use venue::Trade;
 
     fn header() -> SegmentHeader {
-        SegmentHeader::new(MonoInstant(0), WallMs(0))
+        SegmentHeader::new(MonoInstant::new(0), WallMs(0))
     }
 
     #[test]
@@ -117,7 +117,7 @@ mod tests {
             asset: AssetId::new(0),
             bids: vec![Level::new(Price::from_mantissa(100), Qty::from_mantissa(1))],
             asks: vec![Level::new(Price::from_mantissa(101), Qty::from_mantissa(2))],
-            t_mono: MonoInstant(1),
+            t_mono: MonoInstant::new(1),
             t_wall: WallMs(7),
         };
         let trade = MarketEvent::Trade {
@@ -126,7 +126,7 @@ mod tests {
                 aggressor: Side::Bid,
                 exec: Exec::new(Price::from_mantissa(100), Qty::from_mantissa(3)),
             },
-            t_mono: MonoInstant(2),
+            t_mono: MonoInstant::new(2),
         };
         let mut recorder = Recorder::new(Vec::new(), header()).unwrap();
         recorder.record(&snapshot, WallMs(9)).unwrap();
@@ -141,7 +141,7 @@ mod tests {
         assert_eq!(second.tag(), kind::TRADE);
         let decoded = TradeRecord::decode(second.payload()).unwrap();
         assert_eq!(decoded.exec().qty(), Qty::from_mantissa(3));
-        assert_eq!(decoded.stamps().mono(), MonoInstant(2));
+        assert_eq!(decoded.stamps().mono(), MonoInstant::new(2));
         assert!(reader.next_frame().unwrap().is_none());
     }
 }

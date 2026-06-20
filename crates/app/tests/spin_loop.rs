@@ -75,7 +75,7 @@ fn replayed_session_drives_the_reference_maker_to_an_order_plan() {
     while let Some(event) = source.poll() {
         // The recorded mark arrives with the asset-ctx event near the end of the session, so
         // only the final tick (mark known) clears the risk price-sanity gate and quotes.
-        plans = pipeline.on_events(std::slice::from_ref(&event), clock.now_mono());
+        plans = pipeline.on_events(std::slice::from_ref(&event), clock.now());
     }
 
     let plan = plans

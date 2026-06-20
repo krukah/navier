@@ -86,7 +86,7 @@ mod tests {
 
     fn row() -> FeatureRow {
         FeatureRow {
-            t_mono: MonoInstant(1),
+            t_mono: MonoInstant::new(1),
             asset: AssetId::new(0),
             best_bid: Some(Price::from_mantissa(100)),
             best_ask: Some(Price::from_mantissa(101)),

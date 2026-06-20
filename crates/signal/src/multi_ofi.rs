@@ -85,8 +85,8 @@ where
     /// `OFI^(L)` over the trailing window `k` (nanoseconds): the sum of contributions with
     /// event time in `(now − k, now]`, pruning aged-out contributions.
     pub fn ofi(&mut self, now: MonoInstant, window: u64) -> f64 {
-        let cutoff = now.0.saturating_sub(window);
-        while matches!(self.history.front(), Some(&(t, _)) if t.0 <= cutoff) {
+        let cutoff = now.nanos().saturating_sub(window);
+        while matches!(self.history.front(), Some(&(t, _)) if t.nanos() <= cutoff) {
             self.history.pop_front();
         }
         units(self.history.iter().map(|&(_, e)| e).sum())
@@ -137,11 +137,11 @@ mod tests {
     #[test]
     fn reduces_to_best_level_at_l_one() {
         let mut ofi = multi(1);
-        ofi.update(&[lvl(100.0, 5.0)], &[lvl(101.0, 3.0)], MonoInstant(1)); // seed → 0
-        assert!((ofi.ofi(MonoInstant(1), ALL) - 0.0).abs() <= 1e-9);
+        ofi.update(&[lvl(100.0, 5.0)], &[lvl(101.0, 3.0)], MonoInstant::new(1)); // seed → 0
+        assert!((ofi.ofi(MonoInstant::new(1), ALL) - 0.0).abs() <= 1e-9);
         // Best bid size +3 at the same price ⇒ +3 (w_0 = 1).
-        ofi.update(&[lvl(100.0, 8.0)], &[lvl(101.0, 3.0)], MonoInstant(2));
-        assert!((ofi.ofi(MonoInstant(2), ALL) - 3.0).abs() <= 1e-9);
+        ofi.update(&[lvl(100.0, 8.0)], &[lvl(101.0, 3.0)], MonoInstant::new(2));
+        assert!((ofi.ofi(MonoInstant::new(2), ALL) - 3.0).abs() <= 1e-9);
     }
 
     #[test]
@@ -150,30 +150,30 @@ mod tests {
         ofi.update(
             &[lvl(100.0, 5.0), lvl(99.0, 3.0)],
             &[lvl(101.0, 4.0), lvl(102.0, 6.0)],
-            MonoInstant(1),
+            MonoInstant::new(1),
         );
         // Level-2 bid size 3 → 7 (Δ+4), everything else unchanged ⇒ 0.5·4 = 2.0.
         ofi.update(
             &[lvl(100.0, 5.0), lvl(99.0, 7.0)],
             &[lvl(101.0, 4.0), lvl(102.0, 6.0)],
-            MonoInstant(2),
+            MonoInstant::new(2),
         );
-        assert!((ofi.ofi(MonoInstant(2), ALL) - 2.0).abs() <= 1e-9);
+        assert!((ofi.ofi(MonoInstant::new(2), ALL) - 2.0).abs() <= 1e-9);
     }
 
     #[test]
     fn a_level_appearing_and_disappearing_contributes_its_size() {
         let mut ofi = multi(2);
-        ofi.update(&[lvl(100.0, 5.0)], &[lvl(101.0, 4.0)], MonoInstant(1)); // seed, only 1 bid level
+        ofi.update(&[lvl(100.0, 5.0)], &[lvl(101.0, 4.0)], MonoInstant::new(1)); // seed, only 1 bid level
         // A second bid level appears ⇒ +3 at rank 1 (w_1=0.5) ⇒ 1.5.
         ofi.update(
             &[lvl(100.0, 5.0), lvl(99.0, 3.0)],
             &[lvl(101.0, 4.0)],
-            MonoInstant(2),
+            MonoInstant::new(2),
         );
-        assert!((ofi.ofi(MonoInstant(2), 1) - 1.5).abs() <= 1e-9);
+        assert!((ofi.ofi(MonoInstant::new(2), 1) - 1.5).abs() <= 1e-9);
         // It disappears again ⇒ −3 at rank 1 ⇒ −1.5 over a tight window.
-        ofi.update(&[lvl(100.0, 5.0)], &[lvl(101.0, 4.0)], MonoInstant(3));
-        assert!((ofi.ofi(MonoInstant(3), 1) - (-1.5)).abs() <= 1e-9);
+        ofi.update(&[lvl(100.0, 5.0)], &[lvl(101.0, 4.0)], MonoInstant::new(3));
+        assert!((ofi.ofi(MonoInstant::new(3), 1) - (-1.5)).abs() <= 1e-9);
     }
 }

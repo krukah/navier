@@ -71,14 +71,14 @@ impl Cvd {
     /// Signed flow `flow_w = CVD_now − CVD_{now−w}` over the trailing window `w` (nanoseconds
     /// on the monotonic clock). Prunes samples no longer needed as the baseline.
     pub fn flow(&mut self, now: MonoInstant, window: u64) -> f64 {
-        let cutoff = now.0.saturating_sub(window);
+        let cutoff = now.nanos().saturating_sub(window);
         // Drop any sample whose successor is still at/before the cutoff: only the newest
         // such sample is needed as the `CVD_{now−w}` baseline.
-        while self.history.len() >= 2 && self.history[1].0.0 <= cutoff {
+        while self.history.len() >= 2 && self.history[1].0.nanos() <= cutoff {
             self.history.pop_front();
         }
         let baseline = match self.history.front() {
-            Some(&(t, total)) if t.0 <= cutoff => total,
+            Some(&(t, total)) if t.nanos() <= cutoff => total,
             _ => 0,
         };
         units(self.total - baseline)
@@ -102,32 +102,32 @@ mod tests {
     #[test]
     fn cumulative_sums_signed_volume_in_order() {
         let mut cvd = Cvd::new();
-        cvd.update(Side::Bid, qty(3.0), MonoInstant(1)); // +3
-        cvd.update(Side::Ask, qty(1.0), MonoInstant(2)); // −1
-        cvd.update(Side::Bid, qty(2.0), MonoInstant(3)); // +2
+        cvd.update(Side::Bid, qty(3.0), MonoInstant::new(1)); // +3
+        cvd.update(Side::Ask, qty(1.0), MonoInstant::new(2)); // −1
+        cvd.update(Side::Bid, qty(2.0), MonoInstant::new(3)); // +2
         assert!((cvd.cvd() - 4.0).abs() <= 1e-9);
     }
 
     #[test]
     fn flow_is_the_windowed_first_difference() {
         let mut cvd = Cvd::new();
-        cvd.update(Side::Bid, qty(5.0), MonoInstant(10)); // CVD = 5
-        cvd.update(Side::Ask, qty(2.0), MonoInstant(20)); // CVD = 3
-        cvd.update(Side::Bid, qty(4.0), MonoInstant(30)); // CVD = 7
+        cvd.update(Side::Bid, qty(5.0), MonoInstant::new(10)); // CVD = 5
+        cvd.update(Side::Ask, qty(2.0), MonoInstant::new(20)); // CVD = 3
+        cvd.update(Side::Bid, qty(4.0), MonoInstant::new(30)); // CVD = 7
         // Window 15ns at now=30 ⇒ cutoff 15: baseline is the t=10 sample (CVD 5).
-        assert!((cvd.flow(MonoInstant(30), 15) - 2.0).abs() <= 1e-9); // 7 − 5
+        assert!((cvd.flow(MonoInstant::new(30), 15) - 2.0).abs() <= 1e-9); // 7 − 5
         // A window covering all history has baseline 0 ⇒ flow == cumulative.
-        assert!((cvd.flow(MonoInstant(30), u64::MAX) - 7.0).abs() <= 1e-9);
+        assert!((cvd.flow(MonoInstant::new(30), u64::MAX) - 7.0).abs() <= 1e-9);
     }
 
     #[test]
     fn reseed_drops_pre_gap_window_but_keeps_cumulative() {
         let mut cvd = Cvd::new();
-        cvd.update(Side::Bid, qty(5.0), MonoInstant(10));
+        cvd.update(Side::Bid, qty(5.0), MonoInstant::new(10));
         cvd.reseed();
-        cvd.update(Side::Ask, qty(1.0), MonoInstant(40)); // CVD = 4
+        cvd.update(Side::Ask, qty(1.0), MonoInstant::new(40)); // CVD = 4
         // The flow window cannot reach across the gap: baseline 0 over post-gap history.
         assert!((cvd.cvd() - 4.0).abs() <= 1e-9);
-        assert!((cvd.flow(MonoInstant(40), 5) - 4.0).abs() <= 1e-9);
+        assert!((cvd.flow(MonoInstant::new(40), 5) - 4.0).abs() <= 1e-9);
     }
 }

@@ -1,7 +1,7 @@
 //! The minimal set of venue primitives to reach the target book — the OMS egress unit.
 //! SKETCH (ADR-0004).
 
-use crate::order_action::OrderAction;
+use crate::dto::OrderAction;
 
 /// The minimal set of venue primitives to move the venue's resting orders to the
 /// target book. Produced by the OMS, consumed by the venue implementation.

@@ -2,12 +2,12 @@
 
 use base::*;
 
-use crate::fat_finger::FatFinger;
-use crate::inventory_cap::InventoryCap;
+use crate::checks::FatFinger;
+use crate::checks::InventoryCap;
+use crate::checks::MinNotional;
+use crate::checks::PriceBand;
+use crate::checks::ReduceOnly;
 use crate::limits::Limits;
-use crate::min_notional::MinNotional;
-use crate::price_band::PriceBand;
-use crate::reduce_only::ReduceOnly;
 use crate::risk_check::RiskCheck;
 use crate::risk_context::RiskContext;
 use crate::verdict::Verdict;
@@ -20,7 +20,7 @@ use crate::verdict::Verdict;
 /// by editing the gate. Returns the most severe [`Verdict`] any check applied.
 ///
 /// Pure and deterministic: same `(target, position, mark, limits)` → same result (RISK §1).
-/// Position is a plain [`SignedQty`] and `mark` a [`Price`] (supplied by the engine) since
+/// Position is a plain [`SignedQty`] and `mark` a [`Pxx`] (supplied by the engine) since
 /// `risk` depends only on `base` + `signal`. Aggregate gross/net/leverage scaling
 /// (§3.2–3.3) and the posture/kill state machine (§5–6) land as their own checks/steps.
 pub struct RiskGate {

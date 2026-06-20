@@ -2,7 +2,7 @@
 
 use base::{AssetId, Cloid, Level, MonoInstant, Oid, Pxx, Qty, Side, WallMs};
 
-use crate::trade::Trade;
+use crate::dto::Trade;
 
 /// A normalized, `base`-typed event crossing the ingress ring: market data, or
 /// our own order/fill activity looped back from the control plane (see ARCHITECTURE

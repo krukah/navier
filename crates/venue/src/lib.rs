@@ -10,24 +10,10 @@
 //! field-level binding, and will be refined when the read/write paths land in Phases
 //! 1 and 3.
 
-mod account_snapshot;
-mod account_state;
+mod dto;
 mod error;
-mod execution_sink;
-mod market_data_source;
-mod market_event;
-mod order_action;
-mod order_plan;
-mod place_order;
-mod trade;
+mod traits;
 
-pub use account_snapshot::AccountSnapshot;
-pub use account_state::AccountState;
+pub use dto::{AccountSnapshot, MarketEvent, OrderAction, OrderPlan, PlaceOrder, Trade};
 pub use error::VenueError;
-pub use execution_sink::ExecutionSink;
-pub use market_data_source::MarketDataSource;
-pub use market_event::MarketEvent;
-pub use order_action::OrderAction;
-pub use order_plan::OrderPlan;
-pub use place_order::PlaceOrder;
-pub use trade::Trade;
+pub use traits::{AccountState, ExecutionSink, MarketDataSource};

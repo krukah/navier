@@ -2,8 +2,8 @@
 
 use base::Qty;
 
-use crate::conflict_policy::ConflictPolicy;
-use crate::quote_intent::QuoteIntent;
+use crate::allocator::ConflictPolicy;
+use crate::framework::QuoteIntent;
 
 /// The default [`ConflictPolicy`]: aggregate the bucket's sizes, and the merged level is
 /// reduce-only only if **every** contributor is — a single risk-increasing contributor makes

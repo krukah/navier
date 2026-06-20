@@ -3,7 +3,7 @@
 use base::*;
 use signal::Snapshot;
 
-use crate::intent_buf::IntentBuf;
+use crate::framework::IntentBuf;
 use crate::inventory_view::InventoryView;
 
 /// A first-class, self-contained strategy: the pure local rule mapping `(Snapshot,

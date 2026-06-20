@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 
 use base::{AssetId, TargetBook};
 
-use crate::budget::Budget;
-use crate::intent_buf::IntentBuf;
+use crate::allocator::Budget;
+use crate::framework::IntentBuf;
 
 /// The composition operator: the deterministic fold from a tick's [`QuoteIntent`]s into one
 /// venue-facing [`TargetBook`] per instrument, before risk and the OMS (ALLOCATOR §1). A seam,

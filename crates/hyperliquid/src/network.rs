@@ -28,4 +28,20 @@ impl Network {
             Self::Testnet => "Testnet",
         }
     }
+
+    /// The REST base URL (HYPERLIQUID §0). `info`/`exchange` are paths under it.
+    pub fn rest_url(self) -> &'static str {
+        match self {
+            Self::Mainnet => "https://api.hyperliquid.xyz",
+            Self::Testnet => "https://api.hyperliquid-testnet.xyz",
+        }
+    }
+
+    /// The WebSocket URL (HYPERLIQUID §0) — market-data subs and the outbound `post` channel.
+    pub fn ws_url(self) -> &'static str {
+        match self {
+            Self::Mainnet => "wss://api.hyperliquid.xyz/ws",
+            Self::Testnet => "wss://api.hyperliquid-testnet.xyz/ws",
+        }
+    }
 }

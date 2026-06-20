@@ -1,6 +1,8 @@
 //! An secp256k1 signature in HL wire shape (`{r,s,v}`).
 
 use alloy_primitives::U256;
+use serde::Serialize;
+use serde::ser::{SerializeStruct, Serializer};
 
 /// A signature over an L1 or user-signed action (HYPERLIQUID §4.1). `r`/`s` are the secp256k1
 /// scalars; `v` is the recovery id in HL's `27`/`28` convention. The action envelope (WP-5)
@@ -31,6 +33,19 @@ impl Signature {
     /// The recovery id (`27`/`28`).
     pub fn v(&self) -> u8 {
         self.v
+    }
+}
+
+/// Serializes to the venue's `{"r":<hex>,"s":<hex>,"v":<int>}` (HYPERLIQUID §4.1) — minimal-length
+/// 0x-hex scalars and the integer recovery id. This JSON rides the `/exchange` body and the WS
+/// `post` payload; it is never msgpacked (only the action is, for the hash).
+impl Serialize for Signature {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut sig = serializer.serialize_struct("Signature", 3)?;
+        sig.serialize_field("r", &self.r_hex())?;
+        sig.serialize_field("s", &self.s_hex())?;
+        sig.serialize_field("v", &self.v)?;
+        sig.end()
     }
 }
 

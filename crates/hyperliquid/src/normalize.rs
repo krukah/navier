@@ -2,14 +2,16 @@
 //! vocabulary. The caller resolves `coin → AssetId` from the universe and stamps the
 //! engine receive time; normalization stays pure.
 
-use base::{AssetId, CoreError, Exec, Level, MonoInstant, Pxx, Qty, Side, WallMs};
+use base::{AssetId, Cloid, CoreError, Exec, Level, MonoInstant, Oid, Pxx, Qty, Side, WallMs};
 use venue::{MarketEvent, Trade};
 
 use crate::ws::WsAssetCtx;
 use crate::ws::WsBbo;
 use crate::ws::WsBook;
 use crate::ws::WsLevel;
+use crate::ws::WsOrder;
 use crate::ws::WsTrade;
+use crate::ws::WsUserFills;
 
 /// Errors normalizing a parsed frame into core types.
 #[derive(thiserror::Error, Debug)]
@@ -25,6 +27,17 @@ pub enum NormalizeError {
     /// A funding rate was not a parseable number.
     #[error("malformed funding rate {0:?}")]
     Funding(String),
+
+    /// A `cloid` was not valid `0x`-prefixed 128-bit hex.
+    #[error("invalid cloid {0:?}")]
+    Cloid(String),
+}
+
+/// Parse a `0x`-prefixed 128-bit hex client order id into a [`Cloid`].
+fn cloid(raw: &str) -> Result<Cloid, NormalizeError> {
+    u128::from_str_radix(raw.strip_prefix("0x").unwrap_or(raw), 16)
+        .map(Cloid::new)
+        .map_err(|_| NormalizeError::Cloid(raw.to_string()))
 }
 
 fn level(raw: &WsLevel) -> Result<Level, NormalizeError> {
@@ -117,4 +130,60 @@ pub fn normalize_asset_ctx(
         funding: (rate * 1e8) as i64, // 10^SCALE_DECIMALS
         t_mono,
     })
+}
+
+/// Normalize a `userFills` batch into [`MarketEvent::OwnFill`]s. Each fill carries its own coin
+/// (`resolve` maps it; unknown coins skipped) and our `cloid` (fills lacking one — e.g. manual
+/// trades — are skipped, since the inventory loop keys on it). Pure; the caller stamps `t_mono`.
+pub fn normalize_user_fills<R>(
+    data: &WsUserFills,
+    resolve: &R,
+    t_mono: MonoInstant,
+) -> Result<Vec<MarketEvent>, NormalizeError>
+where
+    R: Fn(&str) -> Option<AssetId>,
+{
+    let mut events = Vec::new();
+    for fill in &data.fills {
+        let (Some(asset), Some(raw)) = (resolve(&fill.coin), fill.cloid.as_deref()) else {
+            continue;
+        };
+        events.push(MarketEvent::OwnFill {
+            asset,
+            cloid: cloid(raw)?,
+            side: side(&fill.side)?,
+            price: Pxx::from_decimal_str(&fill.px)?,
+            qty: Qty::from_decimal_str(&fill.sz)?,
+            t_mono,
+        });
+    }
+    Ok(events)
+}
+
+/// Normalize an `orderUpdates` batch into [`MarketEvent::OwnOrderUpdate`]s — the oid-discovery
+/// loopback (OMS §6). Each entry carries its coin (`resolve`d; unknown skipped) and our `cloid`
+/// (entries lacking one are skipped); the engine learns the `oid` for that `cloid`. The `status`
+/// string is not modeled yet. Pure; the caller stamps `t_mono`.
+pub fn normalize_order_updates<R>(
+    orders: &[WsOrder],
+    resolve: &R,
+    t_mono: MonoInstant,
+) -> Result<Vec<MarketEvent>, NormalizeError>
+where
+    R: Fn(&str) -> Option<AssetId>,
+{
+    let mut events = Vec::new();
+    for update in orders {
+        let (Some(asset), Some(raw)) = (resolve(&update.order.coin), update.order.cloid.as_deref())
+        else {
+            continue;
+        };
+        events.push(MarketEvent::OwnOrderUpdate {
+            asset,
+            cloid: cloid(raw)?,
+            oid: Some(Oid::new(update.order.oid)),
+            t_mono,
+        });
+    }
+    Ok(events)
 }

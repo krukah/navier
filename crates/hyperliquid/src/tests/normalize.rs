@@ -1,10 +1,10 @@
-use base::{AssetId, MonoInstant, Pxx, Side, WallMs};
+use base::{AssetId, Cloid, MonoInstant, Oid, Pxx, Side, WallMs};
 use book::Book;
 use venue::MarketEvent;
 
 use crate::{
-    Inbound, NormalizeError, WsTrade, normalize_asset_ctx, normalize_book, normalize_trades,
-    parse_message,
+    Inbound, NormalizeError, WsTrade, normalize_asset_ctx, normalize_book, normalize_order_updates,
+    normalize_trades, normalize_user_fills, parse_message,
 };
 
 #[test]
@@ -102,4 +102,41 @@ fn unknown_trade_side_is_rejected() {
         normalize_trades(&raw, AssetId::new(0), MonoInstant::new(0)),
         Err(NormalizeError::UnknownSide(_))
     ));
+}
+
+#[test]
+fn user_fills_normalize_to_own_fills_skipping_unknown_coins() {
+    let text = r#"{"channel":"userFills","data":{"user":"0xabc","isSnapshot":false,"fills":[
+        {"coin":"BTC","px":"50000","sz":"0.001","side":"B","oid":77,"cloid":"0x00000000000000000000000000000001","time":1},
+        {"coin":"DOGE","px":"0.1","sz":"5","side":"A","oid":78,"cloid":"0x00000000000000000000000000000002","time":2}]}}"#;
+    let Inbound::UserFills(data) = parse_message(text).unwrap() else {
+        panic!("userFills")
+    };
+    let resolve = |coin: &str| (coin == "BTC").then(|| AssetId::new(0));
+    let events = normalize_user_fills(&data, &resolve, MonoInstant::new(5)).unwrap();
+    assert_eq!(events.len(), 1, "the DOGE fill is skipped (unknown coin)");
+    let MarketEvent::OwnFill {
+        asset, side, cloid, ..
+    } = events[0]
+    else {
+        panic!("OwnFill")
+    };
+    assert_eq!(asset, AssetId::new(0));
+    assert_eq!(side, Side::Bid);
+    assert_eq!(cloid, Cloid::new(1));
+}
+
+#[test]
+fn order_updates_normalize_to_oid_discovery_events() {
+    let text = r#"{"channel":"orderUpdates","data":[{"order":{"coin":"BTC","oid":77,"cloid":"0x00000000000000000000000000000001"},"status":"open"}]}"#;
+    let Inbound::OrderUpdates(orders) = parse_message(text).unwrap() else {
+        panic!("orderUpdates")
+    };
+    let resolve = |coin: &str| (coin == "BTC").then(|| AssetId::new(0));
+    let events = normalize_order_updates(&orders, &resolve, MonoInstant::new(5)).unwrap();
+    let MarketEvent::OwnOrderUpdate { oid, cloid, .. } = events[0] else {
+        panic!("OwnOrderUpdate")
+    };
+    assert_eq!(oid, Some(Oid::new(77)));
+    assert_eq!(cloid, Cloid::new(1));
 }

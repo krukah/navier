@@ -166,8 +166,15 @@ where
                     .apply_funding(*asset, *oracle, *mark, *funding);
             }
             MarketEvent::OwnFill {
-                asset, side, qty, ..
-            } => self.apply_fill(*asset, *side, *qty),
+                asset,
+                cloid,
+                side,
+                qty,
+                ..
+            } => {
+                self.apply_fill(*asset, *side, *qty);
+                self.oms.on_fill(*cloid, *qty); // reconcile believed resting state (OMS §6)
+            }
             MarketEvent::OwnOrderUpdate { .. } => {}
         }
     }

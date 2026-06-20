@@ -5,6 +5,7 @@ use alloy_signer::SignerSync;
 use alloy_signer_local::PrivateKeySigner;
 
 use crate::ApproveAgent;
+use crate::ApproveAgentRequest;
 use crate::Network;
 use crate::SignError;
 use crate::Signature;
@@ -49,5 +50,18 @@ impl MasterWallet {
             .map_err(SignError::sign)?;
         let signature = Signature::new(signed.r(), signed.s(), 27 + u8::from(signed.v()));
         Ok((action, signature))
+    }
+
+    /// As [`approve_agent`](Self::approve_agent), but bundle the ready `/exchange` request body
+    /// (`{action, nonce, signature}`) — for inspection (dry-run) or
+    /// [`submit`](ApproveAgentRequest::submit).
+    pub fn approve_agent_request(
+        &self,
+        agent: Address,
+        name: &str,
+        nonce: u64,
+    ) -> Result<ApproveAgentRequest, SignError> {
+        let (action, signature) = self.approve_agent(agent, name, nonce)?;
+        Ok(ApproveAgentRequest::new(action, nonce, signature))
     }
 }

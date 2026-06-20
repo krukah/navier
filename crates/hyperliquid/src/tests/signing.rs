@@ -58,3 +58,24 @@ mod master_wallet {
         );
     }
 }
+
+mod agent_wallet {
+    use alloy_signer_local::PrivateKeySigner;
+
+    use crate::generate_agent_key;
+
+    #[test]
+    fn a_generated_key_round_trips_to_its_address() {
+        let (key, address) = generate_agent_key();
+        assert!(
+            key.starts_with("0x") && key.len() == 66,
+            "0x + 32 bytes: {key}"
+        );
+        let parsed: PrivateKeySigner = key.parse().expect("re-parse generated key");
+        assert_eq!(
+            parsed.address(),
+            address,
+            "key must derive the reported address"
+        );
+    }
+}

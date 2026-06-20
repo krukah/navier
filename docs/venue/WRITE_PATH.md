@@ -51,9 +51,10 @@ flowchart TD
   TX --> W8["WP-8 · testnet smoke — HALT, needs account"]
 ```
 
-**Status — the offline code track (WP-0..WP-7) is complete and on `write/hyperliquid-write-path`.** Every
-signed action is proven byte-for-byte against the Python SDK; nothing sends. The async transport loop and WP-8
-sit below the halt line: they need a live endpoint/account and explicit go-ahead.
+**Status — the offline code track is complete: WP-0..WP-7, the `navier agent` mint CLI, and the `ActionSender`
+transport loop are all built and green.** Every signed action is proven byte-for-byte against the Python SDK.
+Only WP-8 sits below the halt line — the first real send (and the live-verification of the transport socket +
+`post` response shape): it needs a funded account and explicit go-ahead.
 
 | # | Delivered | Status |
 | --- | --- | --- |
@@ -64,9 +65,9 @@ sit below the halt line: they need a live endpoint/account and explicit go-ahead
 | WP-4 | `translate(asset, &OrderPlan) → Vec<L1Action>`; `wire_decimal`; `ModifyTarget` (requote-by-cloid) | ✅ unit |
 | WP-5 | `ExchangeRequest`/`PostRequest`/`Network` URLs + `Execution` impl `ExecutionSink` (sync sign+enqueue) | ✅ unit + JSON-shape |
 | WP-6 | `DeadMansSwitch` `scheduleCancel` arm/refresh (≥5s spacing/future); the ~50s ping is already in `reader.rs` | ✅ unit |
-| WP-7 | user-signed `approveAgent`: `MasterWallet` + hand-rolled EIP-712 (`HyperliquidSignTransaction`/**421614**) | ✅ 4 golden (named/unnamed × net) |
-| — | **transport loop**: async WS `post` (≤100 inflight, id-correlated) + REST `/exchange` fallback + reconnect | ⏳ folded into WP-8 — offline-untestable |
-| WP-8 | `app` → `Network::Testnet`, first `Alo` order → cancel → batchModify → arm scheduleCancel; `navier approve-agent` CLI | ⛔ **HALT** — account + go-ahead |
+| WP-7 | user-signed `approveAgent`: `MasterWallet` + hand-rolled EIP-712 (`HyperliquidSignTransaction`/**421614**); `navier agent` CLI mints + approves | ✅ 4 golden + dry-run; `--submit` operator-run |
+| TX | **transport loop** — `ActionSender`: drains the egress channel → WS `post` (id-correlated, ≤100 inflight) → reconnect; `submit_rest` REST fallback | ✅ pure core unit-tested; live socket + response shape verified at WP-8 |
+| WP-8 | `app` → `Network::Testnet`, drain egress over `ActionSender`, first `Alo` order → cancel → batchModify → arm scheduleCancel | ⛔ **HALT** — account + go-ahead |
 
 ## File layout in `hyperliquid` (one type per file, as shipped)
 

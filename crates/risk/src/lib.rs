@@ -22,6 +22,7 @@ mod checks;
 mod context;
 mod gate;
 mod limits;
+mod posture;
 mod verdict;
 
 #[cfg(test)]
@@ -32,4 +33,5 @@ pub use checks::{FatFinger, InventoryCap, MinNotional, PriceBand, ReduceOnly};
 pub use context::RiskContext;
 pub use gate::RiskGate;
 pub use limits::Limits;
+pub use posture::Posture;
 pub use verdict::Verdict;

@@ -55,3 +55,11 @@ impl AgentWallet {
         Ok(Signature::new(sig.r(), sig.s(), 27 + u8::from(sig.v())))
     }
 }
+
+/// Mint a fresh agent wallet: a random secp256k1 key and its address. The returned key hex is the
+/// secret the operator stores (the trader signs orders with it); the address is what `approveAgent`
+/// authorizes. Agents trade but cannot withdraw, and addresses must not be reused (HYPERLIQUID §4.3).
+pub fn generate_agent_key() -> (String, Address) {
+    let signer = PrivateKeySigner::random();
+    (format!("{:#x}", signer.to_bytes()), signer.address())
+}

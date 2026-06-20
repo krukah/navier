@@ -45,4 +45,18 @@ impl RestingOrder {
     pub fn exec(self) -> Exec {
         self.exec
     }
+
+    /// Apply a fill of `qty` against this order's remaining resting size (OMS §6). Returns the
+    /// order with its size reduced, or `None` once fully (or over-) filled.
+    pub fn fill(self, qty: Qty) -> Option<Self> {
+        let remaining = self.exec.qty().mantissa() - qty.mantissa();
+        (remaining > 0).then(|| {
+            Self::new(
+                self.cloid,
+                self.asset,
+                self.side,
+                Exec::new(self.exec.price(), Qty::from_mantissa(remaining)),
+            )
+        })
+    }
 }

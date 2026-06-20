@@ -3,8 +3,8 @@
 use alloy_primitives::{Address, B256, keccak256};
 use serde::{Serialize, Serializer};
 
-use crate::write::Network;
-use crate::write::{SIGNATURE_CHAIN_ID_HEX, word_address, word_u64};
+use crate::Network;
+use crate::{SIGNATURE_CHAIN_ID_HEX, word_address, word_u64};
 
 /// A user-signed `approveAgent` action (HYPERLIQUID §4.2): the master authorizes an agent wallet
 /// that can sign orders but never withdraw (§4.3). Serializes to the `/exchange` action JSON; the

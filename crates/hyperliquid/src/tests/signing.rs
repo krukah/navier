@@ -1,0 +1,60 @@
+mod master_wallet {
+    use alloy_primitives::Address;
+
+    use crate::{MasterWallet, Network};
+
+    const KEY: &str = "0x0123456789012345678901234567890123456789012345678901234567890123";
+
+    fn agent() -> Address {
+        "0x1719884eb866cb12b2287399b15f7db5e7d775ea"
+            .parse()
+            .unwrap()
+    }
+
+    /// Each case reproduces `hyperliquid-python-sdk`'s `sign_agent` for this key/agent/nonce.
+    fn check(network: Network, name: &str, r: &str, s: &str, v: u8) {
+        let master = MasterWallet::from_hex(KEY, network).unwrap();
+        let (_, sig) = master
+            .approve_agent(agent(), name, 1_700_000_000_000)
+            .unwrap();
+        assert_eq!(sig.r_hex(), r);
+        assert_eq!(sig.s_hex(), s);
+        assert_eq!(sig.v(), v);
+    }
+
+    #[test]
+    fn named_agent_matches_the_sdk_on_both_networks() {
+        check(
+            Network::Mainnet,
+            "navier",
+            "0xe9cafd3793d21ac560e93a9665ed27b2291bd15ce91921de60e4b8c27e884e07",
+            "0x1b0eeb5d59e15ff024631b236c6215dcd2f0ad83c3a208cb76a135c649699591",
+            28,
+        );
+        check(
+            Network::Testnet,
+            "navier",
+            "0x12df462ae6c284c47ee55274b8473d355ba55e7b5ce334a040e218ddb82d9c8e",
+            "0x588b8480016b248fa9dd05e4eb53fef01a7f62c1777e5c5a51537dded6800df",
+            28,
+        );
+    }
+
+    #[test]
+    fn unnamed_agent_matches_the_sdk_on_both_networks() {
+        check(
+            Network::Mainnet,
+            "",
+            "0x4557e5fccc29a84766d1b69cb06d5e46c8925787ffcf3db0209ebf42e9ecbd04",
+            "0x11e9193edd94c7674ae1ad0dfe28968ddb2270d38a3dbe5a2bfab3cca385d3a7",
+            28,
+        );
+        check(
+            Network::Testnet,
+            "",
+            "0x86fcb2d9e904d58bcc20429ca4a98576093344aec235ab73a87595682479a022",
+            "0x1fac7a43a8733be44a4c9b68ab36874d7f31ce19e0ae842f92a5234a9122c762",
+            28,
+        );
+    }
+}

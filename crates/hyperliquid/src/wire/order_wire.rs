@@ -2,7 +2,7 @@
 
 use serde::Serialize;
 
-use crate::write::Tif;
+use crate::Tif;
 
 /// One order serialized to the venue's exact field set and order (HYPERLIQUID §6): asset index
 /// `a`, isBuy `b`, price `p`, size `s`, reduceOnly `r`, type `t`, optional cloid `c`. Prices and

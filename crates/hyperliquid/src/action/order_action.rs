@@ -2,7 +2,7 @@
 
 use serde::Serialize;
 
-use crate::write::OrderWire;
+use crate::OrderWire;
 
 /// An `order` action (HYPERLIQUID §5): `{type:"order", orders:[…], grouping:"na"}`. navier always
 /// uses `grouping:"na"` — no TP/SL attachment.

@@ -4,11 +4,11 @@ use alloy_primitives::Address;
 use alloy_signer::SignerSync;
 use alloy_signer_local::PrivateKeySigner;
 
-use crate::write::ApproveAgent;
-use crate::write::Network;
-use crate::write::SignError;
-use crate::write::Signature;
-use crate::write::user_signed_digest;
+use crate::ApproveAgent;
+use crate::Network;
+use crate::SignError;
+use crate::Signature;
+use crate::user_signed_digest;
 
 /// The funded master wallet. It signs **user-signed** actions (the `HyperliquidSignTransaction`
 /// scheme, HYPERLIQUID §4.2) — chiefly `approveAgent`, which authorizes an

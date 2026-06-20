@@ -3,7 +3,7 @@
 use alloy_primitives::{Address, B256, keccak256};
 use serde::Serialize;
 
-use crate::write::SignError;
+use crate::SignError;
 
 /// Compute the L1 `action_hash` (HYPERLIQUID §4.1):
 ///

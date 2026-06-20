@@ -2,8 +2,8 @@
 
 use serde::Serialize;
 
-use crate::write::ModifyTarget;
-use crate::write::OrderWire;
+use crate::ModifyTarget;
+use crate::OrderWire;
 
 /// A `batchModify` action (HYPERLIQUID §5, §7): `{type:"batchModify", modifies:[{oid, order}]}`.
 /// One signed action moves N resting orders at IP weight `1 + floor(n/40)` — the reason a full

@@ -2,7 +2,7 @@
 
 use base::WallMs;
 
-use crate::write::ScheduleCancelAction;
+use crate::ScheduleCancelAction;
 
 /// HL's floors (HYPERLIQUID §10): a scheduled cancel must be ≥5s in the future, and scheduleCancel
 /// operations must be ≥5s apart. Rescheduling does not count against the 10-triggers/UTC-day cap

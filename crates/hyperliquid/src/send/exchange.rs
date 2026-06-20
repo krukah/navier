@@ -3,10 +3,10 @@
 use alloy_primitives::Address;
 use serde::Serialize;
 
-use crate::write::AgentWallet;
-use crate::write::L1Action;
-use crate::write::SignError;
-use crate::write::Signature;
+use crate::AgentWallet;
+use crate::L1Action;
+use crate::SignError;
+use crate::Signature;
 
 /// A signed exchange action ready for the wire (HYPERLIQUID §5): the action, its nonce, the
 /// `{r,s,v}` signature, and the optional `vaultAddress`/`expiresAfter`. Serializes to the JSON the

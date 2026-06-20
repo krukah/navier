@@ -2,7 +2,7 @@
 
 use serde::Serialize;
 
-use crate::write::ExchangeRequest;
+use crate::ExchangeRequest;
 
 /// The WS `post` frame: `{method:"post", id, request:{type:"action", payload:<ExchangeRequest>}}`
 /// (HYPERLIQUID §3.3). Preferred over REST `/exchange` — it skips the per-action TLS handshake, and

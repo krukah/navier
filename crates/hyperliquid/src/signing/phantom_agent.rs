@@ -3,7 +3,7 @@
 use alloy_primitives::{Address, B256};
 use alloy_sol_types::{SolStruct, eip712_domain, sol};
 
-use crate::write::Network;
+use crate::Network;
 
 sol! {
     /// EIP-712 typed-data `Agent` = `[{source:string},{connectionId:bytes32}]`.

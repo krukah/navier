@@ -5,11 +5,11 @@ use alloy_signer::SignerSync;
 use alloy_signer_local::PrivateKeySigner;
 use serde::Serialize;
 
-use crate::write::Network;
-use crate::write::SignError;
-use crate::write::Signature;
-use crate::write::action_hash;
-use crate::write::phantom_agent_digest;
+use crate::Network;
+use crate::SignError;
+use crate::Signature;
+use crate::action_hash;
+use crate::phantom_agent_digest;
 
 /// An approved agent wallet bound to a [`Network`]. Signs L1 actions via the phantom-agent scheme;
 /// per HYPERLIQUID §4.3 an agent can sign but cannot be queried for account data, so it never

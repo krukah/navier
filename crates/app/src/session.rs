@@ -3,6 +3,7 @@
 
 use anyhow::{Result, anyhow};
 use base::Universe;
+use hyperliquid::Network;
 use venue::MarketEvent;
 
 use crate::clock::MonoClock;
@@ -24,7 +25,17 @@ pub(crate) fn metrics_addr() -> std::net::SocketAddr {
 /// Build the session universe: fetch the HL `meta` perp list and validate the configured
 /// coins against it (ADR-0005). Fails fast if a configured coin is not listed.
 pub(crate) async fn configured_universe() -> Result<Universe> {
-    let meta = hyperliquid::fetch_universe(HL_INFO).await?;
+    universe_from(HL_INFO).await
+}
+
+/// As [`configured_universe`], but against `network`'s `info` endpoint — asset indices are
+/// network-specific, so the live `trade` loop must validate against the network it trades on.
+pub(crate) async fn network_universe(network: Network) -> Result<Universe> {
+    universe_from(&format!("{}/info", network.rest_url())).await
+}
+
+async fn universe_from(info: &str) -> Result<Universe> {
+    let meta = hyperliquid::fetch_universe(info).await?;
     let selected = COINS
         .iter()
         .map(|coin| {

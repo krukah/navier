@@ -24,7 +24,7 @@ use crate::verdict::Verdict;
 /// `risk` depends only on `base` + `signal`. Aggregate gross/net/leverage scaling
 /// (§3.2–3.3) and the posture/kill state machine (§5–6) land as their own checks/steps.
 pub struct RiskGate {
-    checks: Vec<Box<dyn RiskCheck>>,
+    checks: Vec<Box<dyn RiskCheck + Send>>,
 }
 
 impl Default for RiskGate {
@@ -42,7 +42,7 @@ impl Default for RiskGate {
 impl RiskGate {
     /// A gate running `checks` in order (per side). Use [`RiskGate::default`] for the standard
     /// pipeline.
-    pub fn new(checks: Vec<Box<dyn RiskCheck>>) -> Self {
+    pub fn new(checks: Vec<Box<dyn RiskCheck + Send>>) -> Self {
         Self { checks }
     }
 

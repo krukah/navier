@@ -44,6 +44,20 @@ impl Oms {
         self.believed.len()
     }
 
+    /// Reconcile a fill against believed state (OMS §6): shrink the filled order's remaining
+    /// resting size, dropping it once fully filled. The venue is authoritative — this corrects the
+    /// optimistic belief that an order rests in full until cancelled/modified. Looped back from
+    /// `userFills` via the ingress ring; an unknown `cloid` (a manual or already-reconciled order)
+    /// is ignored, never a panic (CONVENTIONS §2).
+    pub fn on_fill(&mut self, cloid: Cloid, qty: Qty) {
+        if let Some(order) = self.believed.get(&cloid).copied() {
+            match order.fill(qty) {
+                Some(remaining) => self.believed.insert(cloid, remaining),
+                None => self.believed.remove(&cloid),
+            };
+        }
+    }
+
     /// Diff one instrument's approved target book against believed state, returning the
     /// minimal plan and updating believed state optimistically. An empty plan is the
     /// no-churn steady state (OMS §4.1).
@@ -215,5 +229,24 @@ mod tests {
         // The cloid is preserved (atomic replace), and there is still one resting order.
         assert!(oms.believed.contains_key(&cloid));
         assert_eq!(oms.resting_count(), 1);
+    }
+
+    #[test]
+    fn a_partial_fill_shrinks_the_believed_size_then_a_full_fill_drops_it() {
+        let mut oms = oms();
+        oms.diff(BTC, &book(vec![level(100.0, 1.0)], vec![]));
+        let cloid = *oms.believed.keys().next().unwrap();
+        oms.on_fill(cloid, qty(0.4)); // 0.4 of 1.0 → still resting at 0.6
+        assert_eq!(oms.resting_count(), 1);
+        assert_eq!(oms.believed[&cloid].exec().qty(), qty(0.6));
+        oms.on_fill(cloid, qty(0.6)); // the rest fills → gone
+        assert_eq!(oms.resting_count(), 0);
+    }
+
+    #[test]
+    fn a_fill_for_an_unknown_cloid_is_ignored() {
+        let mut oms = oms();
+        oms.on_fill(Cloid::new(999), qty(1.0));
+        assert_eq!(oms.resting_count(), 0);
     }
 }

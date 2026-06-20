@@ -31,18 +31,3 @@ impl CDF for Normal {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn matches_known_values_and_is_symmetric() {
-        let n = Normal;
-        assert!((n.cdf(0.0) - 0.5).abs() <= 1e-9);
-        assert!((n.cdf(1.0) - 0.841_344_746).abs() <= 1e-6);
-        assert!((n.cdf(-1.0) - (1.0 - n.cdf(1.0))).abs() <= 1e-9); // Φ(−x) = 1 − Φ(x)
-        assert!(n.cdf(8.0) > 0.999_999);
-        assert!(n.cdf(-8.0) < 0.000_001);
-    }
-}

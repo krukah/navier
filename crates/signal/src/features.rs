@@ -12,7 +12,7 @@ use crate::stats::Horizon;
 /// [`Substrate`]: crate::Substrate
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Features {
-    depth_imbalance: Option<f64>,
+    imbalance: Option<f64>,
     ofi: f64,
     cvd: f64,
     vpin: Option<f64>,
@@ -22,11 +22,8 @@ pub struct Features {
 
 impl Features {
     /// Set the depth-weighted imbalance `I^(L)`.
-    pub fn with_depth_imbalance(self, depth_imbalance: Option<f64>) -> Self {
-        Self {
-            depth_imbalance,
-            ..self
-        }
+    pub fn with_torque(self, imbalance: Option<f64>) -> Self {
+        Self { imbalance, ..self }
     }
 
     /// Set the windowed multi-level OFI `OFI^(L)`.
@@ -56,7 +53,7 @@ impl Features {
 
     /// Depth-weighted imbalance `I^(L)` (SIGNALS §3).
     pub fn depth_imbalance(&self) -> Option<f64> {
-        self.depth_imbalance
+        self.imbalance
     }
 
     /// Multi-level OFI over the configured window (SIGNALS §4.3).

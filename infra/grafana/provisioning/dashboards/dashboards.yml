@@ -1,0 +1,13 @@
+# Loads the committed dashboard JSON (dashboards-as-code) from the mounted folder.
+apiVersion: 1
+providers:
+  - name: navier
+    orgId: 1
+    folder: navier
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 10
+    allowUiUpdates: true
+    options:
+      path: /var/lib/grafana/dashboards
+      foldersFromFilesStructure: false

@@ -20,13 +20,19 @@ pub fn allowed_internal_deps(crate_name: &str) -> Option<&'static [&'static str]
         "base" => &[],
         "book" => &["base"],
         "venue" => &["base"],
+        // `vitals` is a foundational infra crate (like `base`): the observability foundation,
+        // depending only on `base` (CONVENTIONS §5, docs/OBSERVABILITY.md). It is permitted as a
+        // dependency of any control-plane / emitter crate below — broad but acyclic.
+        "vitals" => &["base"],
         "signal" => &["base", "book"],
-        "record" => &["base", "venue"],
+        "record" => &["base", "venue", "vitals"],
         "strategy" => &["base", "signal"],
-        "risk" => &["base", "signal"],
-        "oms" => &["base", "venue"],
-        "engine" => &["base", "venue", "book", "signal", "strategy", "risk", "oms"],
-        "hyperliquid" => &["base", "venue", "book"],
+        "risk" => &["base", "signal", "vitals"],
+        "oms" => &["base", "venue", "vitals"],
+        "engine" => &[
+            "base", "venue", "book", "signal", "strategy", "risk", "oms", "vitals",
+        ],
+        "hyperliquid" => &["base", "venue", "book", "vitals"],
         "sim" => &[
             "base", "venue", "book", "signal", "strategy", "risk", "oms", "record",
         ],
@@ -45,6 +51,7 @@ pub fn allowed_internal_deps(crate_name: &str) -> Option<&'static [&'static str]
             "risk",
             "oms",
             "engine",
+            "vitals",
             "sim",
             "hyperliquid",
         ],

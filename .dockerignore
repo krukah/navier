@@ -1,0 +1,14 @@
+# Keep the build context small. Source (crates/, tools/, config/, Cargo.*) is included; build
+# output, captured data, logs, and node_modules are not.
+# NOTE: every workspace member's manifest must be present for `cargo build -p app` to resolve the
+# workspace, so `crates/research` is kept (its heavy deps are simply never compiled — see Dockerfile).
+/target
+/logs
+/data
+/lake
+/figures
+.git
+.github
+docs
+**/node_modules
+**/*.svg

@@ -268,6 +268,10 @@ Root of the crate DAG, zero I/O. Fundamental domain vocabulary and core traits: 
 
 The hybrid-runtime integration crate: spawns and pins the busy-spin [engine](#engine--hot-path) thread(s), owns the spin-loop wiring (book→signal→strategy→allocator→risk→oms→plan), constructs the [ingress/egress rings](#ingress-ring--egress-ring), wires the [control plane](#control-plane) (venue tasks, liveness/scheduleCancel, reconnect/resync supervisor, [rate-limit governor](#rate-limit-governor), telemetry), owns the engine [Clock](#clock), backpressure, and graceful/emergency [shutdown](#kill-switch--connectivity-state). Programs against [venue](#venue) traits — does **not** depend on `hyperliquid`. See [RUNTIME](./RUNTIME.md).
 
+### vitals
+
+The observability foundation crate (CONVENTIONS §5, [OBSERVABILITY](./OBSERVABILITY.md)): one-call init for the `tracing` subscriber and the Prometheus scrape endpoint, the typed metric-name catalog (the single source of truth, over the `metrics`-rs facade), and the hot-path-safe telemetry drain — the engine pushes a fixed-size `IterSample` onto an SPSC ring and a low-priority `Drain` folds them into HDR histograms (true p50/p99/p999) off-core. A foundational infra crate depending only on [base](#base); the `otlp` feature reserves the AWS seam. See [OBSERVABILITY](./OBSERVABILITY.md).
+
 ### hyperliquid
 
 The Hyperliquid implementation of [venue](#venue): WS feeds (`l2Book`/`bbo`/`trades`/`activeAssetCtx`/user channels), REST `info`/`exchange`, WS `post` action send, msgpack action hashing + phantom-agent EIP-712 signing with [agent wallets](#agent-wallet), [nonce](#nonce) management, [scheduleCancel](#schedulecancel-dead-mans-switch), asset-index/price-rounding rules, normalization to base types. Encodes all HL specifics; the one crate where wire correctness lives. See [HYPERLIQUID](./venue/HYPERLIQUID.md).

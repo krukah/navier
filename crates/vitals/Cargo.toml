@@ -1,0 +1,28 @@
+[package]
+name = "vitals"
+description = "Observability foundation: tracing/metrics init, the Prometheus scrape endpoint, and the hot-path-safe telemetry drain (IterSample → HDR histograms). Honors CONVENTIONS §5 / RUNTIME §10 / docs/OBSERVABILITY.md."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# A foundational infra crate, like `base`: depends only on `base` (for the engine clock
+# instant) and the telemetry third-party set. The hot-path SPSC sample ring reuses `rtrb`,
+# the same primitive `engine` uses for the ingress ring.
+[dependencies]
+base = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+metrics = { workspace = true }
+metrics-exporter-prometheus = { workspace = true }
+hdrhistogram = { workspace = true }
+rtrb = { workspace = true }
+
+[features]
+# Reserved OTLP span/metric seam for AWS (AMP/Tempo) — see docs/OBSERVABILITY.md "Deferred:
+# AWS". Off by default; currently a documented stub that mirrors rbp/crates/telemetry. The
+# heavy opentelemetry deps land with the seam, not before (ADR-0004 SKETCH discipline).
+otlp = []
+
+[lints]
+workspace = true

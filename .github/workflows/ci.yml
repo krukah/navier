@@ -55,3 +55,31 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: EmbarkStudios/cargo-deny-action@v2
+
+  infra:
+    name: infra (compose · dashboards · prometheus config)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # docker compose v2 + jq are preinstalled on ubuntu-latest runners.
+      - name: docker compose config (lint)
+        run: docker compose -f infra/compose/docker-compose.yml config -q
+      - name: Grafana dashboards are valid JSON (uid + title + panels)
+        run: |
+          for f in infra/grafana/dashboards/*.json; do
+            jq -e '.uid and .title and (.panels | length > 0)' "$f" > /dev/null \
+              || { echo "invalid dashboard: $f"; exit 1; }
+          done
+      - name: Provisioning + Loki/promtail YAML parses
+        run: |
+          for f in infra/prometheus/prometheus.yml infra/loki/loki-config.yml \
+                   infra/promtail/promtail-config.yml \
+                   infra/grafana/provisioning/datasources/datasources.yml \
+                   infra/grafana/provisioning/dashboards/dashboards.yml; do
+            python3 -c "import yaml,sys; yaml.safe_load(open(sys.argv[1]))" "$f" \
+              || { echo "invalid yaml: $f"; exit 1; }
+          done
+      - name: Prometheus config check (promtool)
+        run: |
+          docker run --rm -v "$PWD/infra/prometheus:/cfg:ro" --entrypoint promtool \
+            prom/prometheus:v3.1.0 check config /cfg/prometheus.yml

@@ -95,6 +95,7 @@ programs against `venue` traits so the engine and sim stay venue-agnostic.
 | **risk**        | Pre-trade checks on the composed target book: position/inventory limits, notional/leverage caps, drawdown + kill switches, connectivity-loss state machine, rate-limit/open-order-cap awareness. Clamp / scale / veto; triggers emergency shutdown.                                                                                                                                                                                                                           | base, signal                                           |
 | **oms**         | Order lifecycle state machine + reconciliation. Tracks believed resting orders by `Cloid`/`Oid`, diffs the risk-approved target book into a minimal `OrderPlan` (place/cancel/batchModify/cancelByCloid), enforces throttling + nonce budget, reconciles believed vs venue state from orderUpdates/userFills and on reconnect. Emits plans, not wire actions.                                                                                                                 | base, venue                                            |
 | **engine**      | The hybrid runtime. Spawns and pins the busy-spin engine thread(s), owns the spin-loop wiring (book→signal→strategy→allocator→risk→oms→plan), constructs and owns the ingress/egress SPSC rings, wires the tokio control plane (venue tasks, liveness/scheduleCancel, reconnect/resync supervisor, rate-limit governor, telemetry), owns the engine `Clock`, backpressure policy, graceful/emergency shutdown. **Programs against `venue`, not `hyperliquid`.** | base, venue, book, signal, strategy, risk, oms         |
+| **vitals**      | Observability foundation (CONVENTIONS §5, [OBSERVABILITY](./OBSERVABILITY.md)). One-call `init` for the `tracing` subscriber + Prometheus scrape endpoint; the typed metric-name catalog (single source of truth, over the `metrics` facade); and the hot-path-safe telemetry drain — the engine pushes a fixed-size `IterSample` onto an SPSC ring, a low-priority `Drain` folds them into HDR histograms (true p50/p99/p999) off-core. A foundational infra crate (like `base`); the `otlp` feature reserves the AWS seam.                       | base                                                   |
 | **record**      | Market-data + own-order-event recorder and the versioned, self-describing on-disk format. Captures L2 snapshots+diffs, BBO, trades, funding/asset-ctx, our order/fill events, with monotonic + wall + venue timestamps. The format is the research contract. Records off the control plane / dedicated low-priority drain — never in the spin loop.                                                                                                                           | base, venue                                            |
 | **sim**         | Event-driven simulator. Replays recorded (or synthetic) data through the SAME signal/strategy/risk/oms code paths used live, via an in-memory `venue` impl and a virtual `Clock`. Models fills, fees (maker rebate/taker), funding accrual, latency. Hosts the replay-parity test harness.                                                                                                                                                                             | base, venue, book, signal, strategy, risk, oms, record |
 | **research**    | Offline research/calibration (ADR-0003), binary `navier-research`: reads the journal via `record` + the signal-output CSV, fits the SIGNALS §10 priors (VPIN bucket, OFI β, microprice drift), transcodes the Parquet lake, refits VPIN from Reservoir S3. Carries the heavy offline deps (`polars`, `duckdb`); a DAG leaf `app` does not depend on, so the live binary never compiles them. Never on the latency path.                                                  | base, record                                           |
@@ -113,6 +114,7 @@ flowchart TD
     risk["risk"]
     oms["oms"]
     engine["engine<br/>(programs against venue —<br/>does NOT depend on hyperliquid)"]
+    vitals["vitals<br/>(observability foundation;<br/>infra, like base)"]
     hl["hyperliquid<br/>(impl of venue)"]
     sim["sim<br/>(impl of venue)"]
     research["research<br/>(offline; polars + duckdb —<br/>app does NOT depend on it)"]
@@ -120,16 +122,17 @@ flowchart TD
 
     book --> base
     venue --> base
+    vitals --> base
     signal --> base & book
     record --> base & venue
     strategy --> base & signal
     risk --> base & signal
     oms --> base & venue
-    engine --> book & venue & signal & strategy & risk & oms
-    hl --> book & venue
+    engine --> book & venue & signal & strategy & risk & oms & vitals
+    hl --> book & venue & vitals
     sim --> book & venue & signal & strategy & risk & oms & record
     research --> base & record
-    app --> engine & hl & sim
+    app --> engine & hl & sim & vitals
 ```
 
 Edges point from each crate to what it depends on. `app` depends on every

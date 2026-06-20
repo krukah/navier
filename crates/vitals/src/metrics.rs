@@ -1,0 +1,114 @@
+//! The metric catalog — one typed helper per CONVENTIONS §5 mandatory surface.
+//!
+//! This module is the **single source of truth** for metric names and labels. Emitting
+//! crates call these helpers, never `metrics::counter!("...")` with a raw string, so a typo
+//! can't mint a phantom series and per-request identifiers can't sneak into a label and blow
+//! up cardinality. It is navier's analogue of rbp's central `Handles` registry, expressed
+//! over the `metrics`-rs facade navier chose (CONVENTIONS §5).
+//!
+//! All names are `navier_`-prefixed. When no recorder is installed (offline subcommands,
+//! tests) every helper is a silent no-op — emission only flows once [`crate::serve`] (or the
+//! `otlp` seam) has installed the global recorder.
+//!
+//! Phase note: the connectivity/feed/hot-loop surfaces are emitted today (Phase 1); the
+//! order-path surfaces (schedule-cancel, rate-limit, OMS, risk, kill-switch) have their
+//! helpers defined here now but are called when those code paths land (Phase 3+).
+
+use metrics::counter;
+use metrics::gauge;
+
+// ───────────────────────── hot loop (published by the Drain, RUNTIME §10) ─────────────────
+
+/// Set the hot-loop per-iteration latency at `quantile` (e.g. 0.5/0.99/0.999) to `ns`. The
+/// [`crate::Drain`] computes these from HDR histograms so the tail is true, not an average.
+pub fn hot_loop_latency(quantile: f64, ns: u64) {
+    gauge!("navier_hot_loop_latency_ns", "quantile" => format!("{quantile}")).set(ns as f64);
+}
+
+/// Set the high-water-mark occupancy of a hot ring (`ring` = `"ingress"`/`"egress"`) — the
+/// early warning for the §7 backpressure policy.
+pub fn ring_occupancy(ring: &'static str, depth: u64) {
+    gauge!("navier_ring_occupancy", "ring" => ring).set(depth as f64);
+}
+
+/// Count one overflow of a hot ring (`ring` = `"ingress"`/`"egress"`) — a backpressure event
+/// that the §7 policy must have handled (coalesce / hard-fault), never a silent drop.
+pub fn ring_overflow(ring: &'static str) {
+    counter!("navier_ring_overflow_total", "ring" => ring).increment(1);
+}
+
+/// Set the mean number of events drained per spin-loop iteration (batch size).
+pub fn batch_size(mean: f64) {
+    gauge!("navier_batch_size_mean").set(mean);
+}
+
+// ───────────────────────── connectivity & feed (Phase 1) ─────────────────────────────────
+
+/// Count one successful WS connect.
+pub fn ws_connect() {
+    counter!("navier_ws_connects_total").increment(1);
+}
+
+/// Count one WS disconnect (session ended, clean or errored).
+pub fn ws_disconnect() {
+    counter!("navier_ws_disconnects_total").increment(1);
+}
+
+/// Count one WS reconnect attempt (a retry after a disconnect).
+pub fn ws_reconnect() {
+    counter!("navier_ws_reconnects_total").increment(1);
+}
+
+/// Count one normalized market-data event of `kind` (`"book"`/`"bbo"`/`"trades"`/
+/// `"asset_ctx"`) — the feed throughput, by channel.
+pub fn feed_event(kind: &'static str) {
+    counter!("navier_feed_events_total", "kind" => kind).increment(1);
+}
+
+/// Count one event written to the recorder journal.
+pub fn recorded_event() {
+    counter!("navier_recorded_events_total").increment(1);
+}
+
+// ───────────────────────── order path (Phase 3 — defined now, called later) ───────────────
+
+/// Count one `scheduleCancel` dead-man's-switch refresh.
+pub fn schedule_cancel_refresh() {
+    counter!("navier_schedule_cancel_refresh_total").increment(1);
+}
+
+/// Count one `scheduleCancel` fire (the dead-man's switch actually triggered at the venue).
+pub fn schedule_cancel_fire() {
+    counter!("navier_schedule_cancel_fire_total").increment(1);
+}
+
+/// Set the currently-consumed rate-limit IP weight (cap 1200/min; HYPERLIQUID §rate-limits).
+pub fn rate_limit_used(weight: u64) {
+    gauge!("navier_rate_limit_weight_used").set(weight as f64);
+}
+
+/// Count an OMS reconcile delta of `kind` (believed-vs-venue divergence the reconciler fixed).
+pub fn oms_reconcile(kind: &'static str, delta: u64) {
+    counter!("navier_oms_reconcile_delta_total", "kind" => kind).increment(delta);
+}
+
+/// Count one risk veto (a target level the gate refused outright).
+pub fn risk_veto() {
+    counter!("navier_risk_veto_total").increment(1);
+}
+
+/// Count one risk clamp (a level the gate pulled back to a limit).
+pub fn risk_clamp() {
+    counter!("navier_risk_clamp_total").increment(1);
+}
+
+/// Count one risk scale (a target the gate scaled down to fit a budget).
+pub fn risk_scale() {
+    counter!("navier_risk_scale_total").increment(1);
+}
+
+/// Set the kill-switch / connectivity state as a numeric code (0 = normal, 1 = widen,
+/// 2 = halt) — the single most operationally important gauge once live (RISK §kill-switch).
+pub fn kill_switch_state(state: u64) {
+    gauge!("navier_kill_switch_state").set(state as f64);
+}

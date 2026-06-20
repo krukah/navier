@@ -38,26 +38,33 @@ where
     R: Fn(&str) -> Option<AssetId>,
     S: FnMut(MarketEvent),
 {
+    // Feed throughput by channel (CONVENTIONS §5). A no-op until the recorder is installed,
+    // so the pure per-frame core stays drivable in tests without a telemetry backend.
     match parse_message(text)? {
         Inbound::Book(book) => {
             if let Some(asset) = resolve(&book.coin) {
+                vitals::metrics::feed_event("book");
                 sink(normalize_book(&book, asset, t_mono, t_wall)?);
             }
         }
         Inbound::Bbo(bbo) => {
             if let Some(asset) = resolve(&bbo.coin) {
+                vitals::metrics::feed_event("bbo");
                 sink(normalize_bbo(&bbo, asset, t_mono)?);
             }
         }
         Inbound::Trades(trades) => {
             if let Some(asset) = trades.first().and_then(|t| resolve(&t.coin)) {
-                normalize_trades(&trades, asset, t_mono)?
-                    .into_iter()
-                    .for_each(sink);
+                let events = normalize_trades(&trades, asset, t_mono)?;
+                events.into_iter().for_each(|e| {
+                    vitals::metrics::feed_event("trades");
+                    sink(e);
+                });
             }
         }
         Inbound::AssetCtx(ctx) => {
             if let Some(asset) = resolve(&ctx.coin) {
+                vitals::metrics::feed_event("asset_ctx");
                 sink(normalize_asset_ctx(&ctx, asset, t_mono)?);
             }
         }
@@ -96,11 +103,18 @@ where
     /// Returns only if the task is cancelled. Integration-level glue — exercised against a
     /// live/testnet endpoint, not unit tests.
     pub async fn run(&mut self, endpoint: &str, coins: &[String]) {
+        let mut attempt: u64 = 0;
         loop {
-            if let Err(e) = self.session(endpoint, coins).await {
-                // No tracing dep yet; surface on stderr until telemetry lands (CONVENTIONS §5).
-                eprintln!("ws session ended: {e}; reconnecting in {RECONNECT_BACKOFF:?}");
+            if attempt > 0 {
+                vitals::metrics::ws_reconnect();
+                tracing::info!(attempt, backoff = ?RECONNECT_BACKOFF, "ws reconnecting");
             }
+            attempt += 1;
+            match self.session(endpoint, coins).await {
+                Ok(()) => tracing::warn!("ws session closed; reconnecting"),
+                Err(error) => tracing::warn!(%error, "ws session ended; reconnecting"),
+            }
+            vitals::metrics::ws_disconnect();
             tokio::time::sleep(RECONNECT_BACKOFF).await;
         }
     }
@@ -134,6 +148,8 @@ where
         let (mut ws, _) = tokio_tungstenite::connect_async(endpoint)
             .await
             .map_err(|e| WsError::Transport(e.to_string()))?;
+        vitals::metrics::ws_connect();
+        tracing::info!(endpoint, coins = coins.len(), "ws connected; subscribing");
         for coin in coins {
             for sub in [
                 subscribe_l2book(coin),

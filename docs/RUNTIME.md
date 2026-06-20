@@ -234,14 +234,20 @@ The cardinal rule: **measuring the engine must not slow the engine.** Therefore:
 - **In-loop**: the engine only reads the TSC at iteration entry/exit and writes fixed-size counters/latency samples into a **per-engine-thread buffer or a dedicated SPSC ring** to the telemetry drain. No formatting, no allocation, no syscall, no lock, no `log!` macro in the loop.
 - **Off the hot path**: a low-priority control-plane drain consumes those samples, maintains HDR-style histograms (so we get true p99/p999, not averages), and exports metrics/logs. Same discipline as the recorder.
 - **Recording never perturbs the hot path** ([ADR-0003](./DECISIONS.md#adr-0003), [conventions](./DECISIONS.md#conventions)): `MarketEvent`s and own-order events are drained to [record](./ARCHITECTURE.md) off the control plane / a dedicated low-priority thread, **never inside the spin loop**. The on-disk format is versioned, self-describing, carries monotonic+wall+venue timestamps, and is read by the `research` crate — it _is_ the research contract. See [./RECORDING.md](./RESEARCH.md).
-- **What we watch**: per-stage hot-loop latency (the §9 percentiles), ingress/egress ring occupancy and high-water marks (early warning of §7 backpressure), batch sizes, reconnect counts and resync durations, rate-limit weight consumption, nonce-window headroom, and the connectivity/kill-switch state. See [./OBSERVABILITY.md](./RUNTIME.md).
+- **What we watch**: per-stage hot-loop latency (the §9 percentiles), ingress/egress ring occupancy and high-water marks (early warning of §7 backpressure), batch sizes, reconnect counts and resync durations, rate-limit weight consumption, nonce-window headroom, and the connectivity/kill-switch state. See [./OBSERVABILITY.md](./OBSERVABILITY.md).
 
-> SKETCH — telemetry hand-off (illustrative):
+Implemented in the [`vitals`](../crates/vitals) crate: the engine pushes an `IterSample` onto an
+SPSC ring ([`vitals::telemetry_ring`](../crates/vitals/src/sample.rs)); a low-priority
+[`vitals::Drain`](../crates/vitals/src/drain.rs) folds them into HDR histograms off-core and
+publishes p50/p99/p999 + occupancy through the `metrics` facade. Full catalog and wiring in
+[./OBSERVABILITY.md](./OBSERVABILITY.md).
+
+> The hot-path hand-off type (`vitals::IterSample`):
 >
 > ```rust
 > #[derive(Clone, Copy)]
-> pub struct IterSample { pub dur: TscDelta, pub batch: u16, pub ingress_occ: u16, pub egress_occ: u16 }
-> // engine pushes IterSample to an SPSC ring; a low-priority drain builds histograms off-core.
+> pub struct IterSample { pub dur_ns: u64, pub batch: u16, pub ingress_occ: u16, pub egress_occ: u16 }
+> // engine pushes IterSample to an SPSC ring; a low-priority drain builds HDR histograms off-core.
 > ```
 
 ## Open questions

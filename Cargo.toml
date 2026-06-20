@@ -10,6 +10,7 @@ members = [
     "crates/risk",
     "crates/oms",
     "crates/engine",
+    "crates/vitals",
     "crates/hyperliquid",
     "crates/sim",
     "crates/research",
@@ -35,6 +36,7 @@ strategy = { path = "crates/strategy" }
 risk = { path = "crates/risk" }
 oms = { path = "crates/oms" }
 engine = { path = "crates/engine" }
+vitals = { path = "crates/vitals" }
 hyperliquid = { path = "crates/hyperliquid" }
 sim = { path = "crates/sim" }
 research = { path = "crates/research" }
@@ -60,6 +62,15 @@ duckdb = { version = "1", features = ["bundled"] }
 # (the broken-ffmpeg lesson), offline-only like the deps above. resvg pulls usvg + tiny-skia.
 resvg = "0.47"
 gif = "0.14"
+# Observability foundation (the `vitals` crate, CONVENTIONS §5 / docs/OBSERVABILITY.md). The
+# `tracing` facade is added to any crate that emits logs; metrics flow through `vitals`'s typed
+# helpers (the metrics-rs facade under the hood) and out the Prometheus exporter. `hdrhistogram`
+# powers the hot-loop p99/p999 drain (RUNTIME §10).
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt", "json", "registry"] }
+metrics = "0.24"
+metrics-exporter-prometheus = { version = "0.16", default-features = false, features = ["http-listener"] }
+hdrhistogram = "7"
 
 # Workspace-wide lints, inherited by every crate via `[lints] workspace = true`.
 # Rationale lives in docs/CONVENTIONS.md §2, §3, §7.

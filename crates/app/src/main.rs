@@ -7,20 +7,14 @@
 //! to a journal), `replay` (read a journal back). The instrument set is validated against
 //! the HL `meta` universe at startup (ADR-0005).
 //!
-//! This file is the CLI surface only — argument dispatch and `usage`. Every subcommand's
-//! logic lives in its own module; shared session wiring lives in [`session`].
+//! This file is the CLI surface only — argument dispatch and `usage`. The run-modes live in
+//! [`mode`] (one module each), shared wiring in [`session`], the OS clock adapters in
+//! [`clock`], and config loading in [`calibration`].
 
-mod backtest;
 mod calibration;
-mod config;
-mod mono_clock;
-mod probe;
-mod record;
-mod replay;
+mod clock;
+mod mode;
 mod session;
-mod signals;
-mod system_wall;
-mod tape;
 
 use anyhow::Result;
 
@@ -29,40 +23,44 @@ async fn main() -> Result<()> {
     // Structured logging for every subcommand (to stderr, so stdout stays clean for data
     // output). Live subcommands additionally serve the Prometheus endpoint (CONVENTIONS §5,
     // docs/OBSERVABILITY.md). The guard is held for the process lifetime.
-    let _telemetry = vitals::init(vitals::Config::logs_only());
+    let telemetry = vitals::init(vitals::Config::logs_only());
     let mut args = std::env::args().skip(1);
     match args.next().as_deref() {
-        Some("tape") => tape::run(args.next().and_then(|s| s.parse().ok())).await,
+        Some("tape") => match args.next().and_then(|s| s.parse().ok()) {
+            Some(secs) => mode::tape::run(Some(secs)).await,
+            None => mode::tape::run(None).await,
+        },
         Some("record") => match args.next() {
-            Some(path) => record::run(path, args.next().and_then(|s| s.parse().ok())).await,
+            Some(path) => mode::record::run(path, args.next().and_then(|s| s.parse().ok())).await,
             None => usage(),
         },
         Some("replay") => match args.next() {
-            Some(path) => replay::run(path),
+            Some(path) => mode::replay::run(path),
             None => usage(),
         },
         Some("signals") => match (args.next(), args.next()) {
-            (Some(path), Some(out)) => signals::run(path, out),
+            (Some(path), Some(out)) => mode::signals::run(path, out),
             _ => usage(),
         },
         Some("archive-signals") => match (args.next(), args.next()) {
-            (Some(dir), Some(out)) => signals::archive(dir, out),
+            (Some(dir), Some(out)) => mode::signals::archive(dir, out),
             _ => usage(),
         },
         Some("probe") => match (args.next(), args.next()) {
-            (Some(channel), Some(coin)) => probe::run(channel, coin).await,
+            (Some(channel), Some(coin)) => mode::probe::run(channel, coin).await,
             _ => usage(),
         },
         Some("config") => match args.next() {
-            Some(path) => config::run(path).await,
+            Some(path) => mode::config::run(path).await,
             None => usage(),
         },
         Some("backtest") => match args.next() {
-            Some(path) => backtest::run(path, args.collect()).await,
+            Some(path) => mode::backtest::run(path, args.collect()).await,
             None => usage(),
         },
         _ => usage(),
     }
+    .map(|_| std::mem::drop(telemetry))
 }
 
 fn usage() -> Result<()> {

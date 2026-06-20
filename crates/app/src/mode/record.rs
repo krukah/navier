@@ -9,9 +9,9 @@ use base::{Clock, WallClock};
 use record::{Recorder, SegmentHeader};
 use venue::MarketEvent;
 
-use crate::mono_clock::MonoClock;
+use crate::clock::MonoClock;
+use crate::clock::SystemWall;
 use crate::session::{HL_WS, configured_universe, metrics_addr, spawn_reader};
-use crate::system_wall::SystemWall;
 
 /// Record the live feed to a versioned journal at `path`, stopping after `secs` (or on Ctrl-C).
 pub(crate) async fn run(path: String, secs: Option<u64>) -> Result<()> {

@@ -5,8 +5,8 @@ use anyhow::{Result, anyhow};
 use base::Universe;
 use venue::MarketEvent;
 
-use crate::mono_clock::MonoClock;
-use crate::system_wall::SystemWall;
+use crate::clock::MonoClock;
+use crate::clock::SystemWall;
 
 pub(crate) const HL_WS: &str = "wss://api.hyperliquid.xyz/ws";
 const HL_INFO: &str = "https://api.hyperliquid.xyz/info";

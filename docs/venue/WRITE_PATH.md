@@ -44,44 +44,58 @@ flowchart TD
   W1 --> W2["WP-2 · action_hash + phantom-agent EIP-712 + signer"]
   W2 --> W3["WP-3 · nonce manager"]
   W3 --> W4["WP-4 · OrderPlan -> L1Action translation"]
-  W4 --> W5["WP-5 · ExecutionSink (sync sign+enqueue) + WS post + REST fallback"]
-  W5 --> W6["WP-6 · scheduleCancel dead-man's switch + ping"]
-  W6 --> W7["WP-7 · approveAgent user-signed + app subcommand"]
-  W7 --> W8["WP-8 · testnet smoke — HALT, needs account"]
+  W4 --> W5["WP-5 · Execution sink (sync sign+enqueue)"]
+  W5 --> W6["WP-6 · scheduleCancel DeadMansSwitch"]
+  W6 --> W7["WP-7 · approveAgent user-signed"]
+  W7 --> TX["transport loop · WS post + REST fallback"]
+  TX --> W8["WP-8 · testnet smoke — HALT, needs account"]
 ```
 
-| # | Task | Test | Risk |
-| --- | --- | --- | --- |
-| WP-0 | Pin an SDK commit; extract `(action, nonce, key) -> hash -> {r,s,v}` golden vectors | — | the oracle for everything below |
-| WP-1 | `Network`, `L1Action` wire model + per-order struct (`a/b/p/s/r/t/c`, `{limit:{tif:"Alo"}}`, `grouping:"na"`), msgpack encode | bytes == SDK hash preimage | **highest** — field order, px/sz strings |
-| WP-2 | `action_hash` = keccak(msgpack ++ nonce_be8 ++ vault_byte ++ expires_after) → phantom-agent EIP-712 → `{r,s,v}` | `{r,s,v}` == SDK, bit-for-bit | the signing gate |
-| WP-3 | per-agent nonce cursor: strictly-increasing ms, bump-on-collision | monotonicity + collision bump | window exhaustion under load |
-| WP-4 | translate venue `OrderAction`/`PlaceOrder` → `L1Action`; coalesce into fewest `batchModify`s | hand-built expectations | IP-weight discipline (`1 + floor(n/40)`) |
-| WP-5 | `/exchange` envelope + WS `post` sender (≤100 inflight, id-correlated) + REST fallback + `ExecutionSink` impl | mock-WS integration | the async boundary (above) |
-| WP-6 | `scheduleCancel` arm/refresh (≥5s spacing, 10/day) + ~50s ping | orchestration test | refresh cadence vs 5s floor |
-| WP-7 | user-signed scheme (`approveAgent`): domain `HyperliquidSignTransaction`/42161, no action hash, no `expiresAfter` | golden vector | master-key path — isolate it |
-| WP-8 | `app` wires agent creds + `Network::Testnet`; first tiny `Alo` order → cancel → batchModify → arm scheduleCancel | manual testnet smoke | **crosses the halt line** — account + go-ahead |
+**Status — the offline code track (WP-0..WP-7) is complete and on `write/hyperliquid-write-path`.** Every
+signed action is proven byte-for-byte against the Python SDK; nothing sends. The async transport loop and WP-8
+sit below the halt line: they need a live endpoint/account and explicit go-ahead.
 
-## File layout in `hyperliquid` (one type per file, mirroring the flat read-path convention)
+| # | Delivered | Status |
+| --- | --- | --- |
+| WP-0 | `(action, nonce, key) → hash → {r,s,v}` golden vectors (`tests/golden/`) | ✅ 11 vectors, 3 cross-checked vs the SDK's own tests |
+| WP-1 | `Network`/`Tif`/`OrderWire` + the `L1Action` catalog; msgpack via `rmp-serde` `with_struct_map` | ✅ |
+| WP-2 | `action_hash` → phantom-agent EIP-712 (`alloy`) → `AgentWallet::sign_l1` `{r,s,v}` | ✅ golden, byte-for-byte |
+| WP-3 | `Nonce` per-agent cursor — strictly-increasing ms, bump-on-collision, no backward skew | ✅ unit |
+| WP-4 | `translate(asset, &OrderPlan) → Vec<L1Action>`; `wire_decimal`; `ModifyTarget` (requote-by-cloid) | ✅ unit |
+| WP-5 | `ExchangeRequest`/`PostRequest`/`Network` URLs + `Execution` impl `ExecutionSink` (sync sign+enqueue) | ✅ unit + JSON-shape |
+| WP-6 | `DeadMansSwitch` `scheduleCancel` arm/refresh (≥5s spacing/future); the ~50s ping is already in `reader.rs` | ✅ unit |
+| WP-7 | user-signed `approveAgent`: `MasterWallet` + hand-rolled EIP-712 (`HyperliquidSignTransaction`/**421614**) | ✅ 4 golden (named/unnamed × net) |
+| — | **transport loop**: async WS `post` (≤100 inflight, id-correlated) + REST `/exchange` fallback + reconnect | ⏳ folded into WP-8 — offline-untestable |
+| WP-8 | `app` → `Network::Testnet`, first `Alo` order → cancel → batchModify → arm scheduleCancel; `navier approve-agent` CLI | ⛔ **HALT** — account + go-ahead |
+
+## File layout in `hyperliquid` (one type per file, as shipped)
 
 ```
-network.rs         Network { Mainnet, Testnet } — source byte 'a'/'b', chain string, endpoints
-action.rs          L1Action enum (Order/Cancel/CancelByCloid/Modify/BatchModify/ScheduleCancel)
-order_wire.rs      per-order {a,b,p,s,r,t,c} + OrderType {limit:{tif}}; tif.rs holds Tif
-modify_target.rs   ModifyTarget (oid|cloid, untagged) — how a batchModify names its target
-wire_decimal.rs    base mantissa -> wire px/sz string (trailing-zero strip; inverse of from_decimal_str)
-nonce.rs           per-agent strictly-increasing ms cursor
-agent_wallet.rs    AgentWallet { key, address, nonce cursor }
-action_hash.rs     msgpack ++ nonce_be8 ++ vault_byte ++ expires_after -> keccak256
-phantom_agent.rs   EIP-712 Exchange domain + Agent type -> digest
-signer.rs          ActionSigner impl -> Signature
-signature.rs       Signature { r, s, v } wire shape
-translate.rs       venue OrderAction/PlaceOrder -> L1Action (AssetId->a, Exec->p/s, Cloid->c)
-exchange.rs        {action, nonce, signature, vaultAddress?, expiresAfter?} envelope
-post.rs            WS post sender task (<=100 inflight, id correlation, REST /exchange fallback)
-execution.rs       ExecutionSink impl (translate -> sign -> enqueue)
-schedule_cancel.rs dead-man's-switch arm/refresh helper
-user_signed.rs     approveAgent / user-signed actions (separate EIP-712 scheme)
+network.rs            Network { Mainnet, Testnet } — source byte 'a'/'b', chain, REST/WS URLs
+tif.rs                Tif { Alo, Ioc, Gtc }
+order_wire.rs         OrderWire {a,b,p,s,r,t,c} + private OrderType {limit:{tif}}
+modify_target.rs      ModifyTarget (oid | cloid, untagged) — how a batchModify names its target
+order_action.rs       OrderAction  (type:"order")
+cancel_action.rs      CancelAction (type:"cancel", {a,o})
+cancel_by_cloid_action.rs  CancelByCloidAction (type:"cancelByCloid", {asset,cloid})
+batch_modify_action.rs     BatchModifyAction (type:"batchModify", {oid:ModifyTarget, order})
+schedule_cancel_action.rs  ScheduleCancelAction (type:"scheduleCancel", time?)
+l1_action.rs          L1Action — untagged enum over the five action structs
+action_hash.rs        msgpack ++ nonce_be8 ++ vault_byte ++ expires_after -> keccak256
+phantom_agent.rs      EIP-712 Exchange/1/1337/0x0 + Agent type -> digest (alloy sol!)
+signature.rs          Signature { r, s, v } — minimal-hex r/s; serde -> {r,s,v}
+sign_error.rs         SignError
+agent_wallet.rs       AgentWallet — sign_l1 (agent key)
+nonce.rs              Nonce — per-agent strictly-increasing ms cursor
+wire_decimal.rs       base mantissa -> wire px/sz string (inverse of from_decimal_str)
+translate.rs          venue OrderPlan -> Vec<L1Action> (AssetId->a, Exec->p/s, Cloid->c hex)
+exchange.rs           ExchangeRequest {action, nonce, signature, vaultAddress?, expiresAfter?}
+post_request.rs       PostRequest — WS post frame {method:"post", id, request:{type,payload}}
+execution.rs          Execution<C: WallClock> impl ExecutionSink (translate -> sign -> try_send)
+dead_mans_switch.rs   DeadMansSwitch — scheduleCancel arm/refresh policy
+user_signed.rs        the HyperliquidSignTransaction EIP-712 digest (hand-rolled) + ABI word helpers
+approve_agent.rs      ApproveAgent action + its EIP-712 hashStruct
+master_wallet.rs      MasterWallet — approve_agent (master key, user-signed; operator, once)
 ```
 
 ## Test strategy — golden vectors are the spine

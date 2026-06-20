@@ -134,7 +134,7 @@ separate steps; the numbering is RUNTIME §3's logical order.) Each box reads **
 — a lowercase action, the `CamelCase` type it produces (or a plain concept), and the owning crate
 (also its fill colour). The **thick border** marks the hot path; the ingress/egress **rings**
 (parallelograms) are the async↔sync boundary; the control plane (`sign + send`) closes the loop past
-egress — off the hot path, so it stays in prose. `engine::Pipeline` orchestrates. A per-iteration
+egress — off the hot path; **§8 draws it**. `engine::Pipeline` orchestrates. A per-iteration
 telemetry sample (`IterSample` → the `vitals` drain, RUNTIME §10) is pushed wait-free at the loop
 boundary — on the hot path but off the data flow, so it too stays in prose, never a `tracing`/`metrics`
 macro in-loop (CONVENTIONS §3, §5).
@@ -456,6 +456,72 @@ flowchart TD
     vz --> figs
     rep -.->|"transcribe fitted values"| toml
     toml --> cfg
+
+    classDef kBase fill:#e3e6ea,stroke:#5f6368,color:#102a43;
+    classDef kSub fill:#b2dfdb,stroke:#00897b,color:#102a43;
+    classDef kVenue fill:#d1c4e9,stroke:#5e35b1,color:#102a43;
+    classDef kDecide fill:#c8e6c9,stroke:#2e7d32,color:#102a43;
+    classDef kExec fill:#ffe0b2,stroke:#ef6c00,color:#102a43;
+    classDef kEngine fill:#bbdefb,stroke:#1565c0,color:#102a43;
+    classDef kSim fill:#f8bbd0,stroke:#c2185b,color:#102a43;
+    classDef kApp fill:#fff3b0,stroke:#f9a825,color:#102a43;
+    classDef kResearch fill:#d7ccc8,stroke:#6d4c41,color:#3e2723;
+    classDef kHot stroke-width:3px;
+    classDef kGhost stroke-dasharray:4 3;
+```
+
+---
+
+## 8. The write path (control plane)
+
+What §2 leaves off past the egress ring: how an `OrderPlan` becomes a signed, accepted exchange
+action. All of it is **`hyperliquid`-purple, off the hot path** — no thick borders here — and it is
+encoded once, against the wire (CLAUDE §5.4). The engine pushes a plan onto the **egress ring**
+(`engine`-blue boundary, the handoff from the hot path); from there `translate` maps it to the
+`L1Action` catalog, `AgentWallet::sign_l1` produces the action hash (msgpack ++ nonce ++ vault ++
+expires → keccak) → phantom-agent EIP-712 digest → secp256k1 `{r,s,v}`, reading a strictly-increasing
+`Nonce` off the `WallClock` at the edge, and bundles an `ExchangeRequest`.
+
+The **bounded channel is the single async↔sync seam** (a boundary parallelogram, like the rings in
+§2): `submit` stays synchronous — translate + sign are CPU-only — and `try_send`s the ready request,
+so the decision path never blocks on I/O and a full channel is backpressure. The **send half is
+dashed (deferred to WP-8)**: it needs a live endpoint, so the async WS `post` (≤100 inflight) with
+REST `/exchange` fallback is built at first light, not blind. The `DeadMansSwitch` feeds the same
+signing path a `scheduleCancel` on a refresh timer (the venue cancels everything if we die);
+`MasterWallet`'s user-signed `approveAgent` mints the agent once, operator-run, off to the side.
+
+The **dashed edge is a parity assertion, not data flow** (same as §5's `ε_sig`): every signed action
+is proven **byte-for-byte against the Python SDK's golden vectors** — the wire analogue of the
+replay-parity gate. A single wrong msgpack byte flips the hash, and the venue rejects it silently.
+
+```mermaid
+flowchart TB
+    egr[/"egress ring · OrderPlan<br/>(engine)"/]:::kEngine
+    subgraph signp["sign · synchronous (CPU only)"]
+        direction TB
+        tr["translate →<br/>L1Action"]:::kVenue
+        sg("AgentWallet::sign_l1<br/>action_hash · EIP-712 · Nonce/WallClock"):::kVenue
+        req(["ExchangeRequest<br/>{action, nonce, r,s,v}"]):::kVenue
+    end
+    ch[/"bounded channel<br/>async↔sync seam"/]:::kVenue
+    subgraph sendp["send · asynchronous (deferred · WP-8)"]
+        direction TB
+        ws("WS post · ≤100 inflight"):::kVenue
+        rest("REST /exchange · fallback"):::kVenue
+    end
+    hl["Hyperliquid /exchange"]:::kVenue
+    dms("DeadMansSwitch<br/>scheduleCancel refresh"):::kVenue
+    mw("MasterWallet::approve_agent<br/>user-signed · operator, once"):::kVenue
+    sdk(["Python SDK<br/>golden vectors"]):::kVenue
+
+    egr --> tr --> sg --> req --> ch
+    ch --> ws --> hl
+    ws -. "unhealthy" .-> rest --> hl
+    dms -->|"ScheduleCancelAction"| sg
+    mw -. "mints the agent (once)" .-> hl
+    sg -. "byte-for-byte" .-> sdk
+
+    class ws,rest,sdk kGhost
 
     classDef kBase fill:#e3e6ea,stroke:#5f6368,color:#102a43;
     classDef kSub fill:#b2dfdb,stroke:#00897b,color:#102a43;

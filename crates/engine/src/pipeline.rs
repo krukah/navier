@@ -6,8 +6,8 @@ use base::*;
 use oms::Oms;
 use risk::{Limits, RiskGate};
 use signal::{
-    CDF, EwmaVol, ExpDecay, Snapshot, Features, LevelWeights, Normal, Substrate,
-    SubstrateConfig, VolEstimator,
+    CDF, EwmaVol, ExpDecay, Features, LevelWeights, Normal, Snapshot, Substrate, SubstrateConfig,
+    VolEstimator,
 };
 use strategy::{Allocator, Budget, IntentBuf, Inventory, InventoryView, Portfolio, Strategy};
 use venue::{MarketEvent, OrderPlan};
@@ -274,12 +274,7 @@ mod tests {
             true
         }
 
-        fn on_features(
-            &mut self,
-            snap: &Snapshot<'_>,
-            _: &InventoryView<'_>,
-            out: &mut IntentBuf,
-        ) {
+        fn on_features(&mut self, snap: &Snapshot<'_>, _: &InventoryView<'_>, out: &mut IntentBuf) {
             use strategy::QuoteIntent;
             if let Some(micro) = snap.microprice(BTC) {
                 let bid = Pxx::from_mantissa((micro * 1e8) as i64 - 100_000_000);

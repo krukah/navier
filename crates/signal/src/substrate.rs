@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use base::{AssetId, Exec, Level, MonoInstant, Notional, Price, SCALE_DECIMALS, Side};
 use book::Book;
 
+use crate::cdf::Cdf;
 use crate::cvd::Cvd;
 use crate::depth_imbalance::DepthImbalance;
 use crate::ewma_vol::EwmaVol;
@@ -13,9 +14,11 @@ use crate::fair::Fair;
 use crate::features::Features;
 use crate::funding_ctx::FundingCtx;
 use crate::horizon::Horizon;
+use crate::level_weights::LevelWeights;
 use crate::multi_ofi::MultiOfi;
 use crate::sigma::Sigma;
 use crate::standard_normal::StandardNormal;
+use crate::vol_estimator::VolEstimator;
 use crate::vpin::Vpin;
 
 /// The injected signal parameters (SIGNALS §10 dev/paper priors), with **per-instrument**
@@ -120,31 +123,40 @@ impl SubstrateConfig {
     }
 }
 
-/// One instrument's accumulator bundle.
-struct AssetSignals {
+/// One instrument's accumulator bundle, generic over the signal policy families it folds
+/// through — depth weights `W`, the VPIN bulk-classification distribution `C`, and the σ
+/// estimator `E` — so each seam (CONVENTIONS §11) stays open up to here. The families are
+/// cloned in from the [`Substrate`]'s prototypes: they are uniform across the universe (only
+/// the VPIN bucket varies per instrument, ADR-0005), so a prototype clone == a fresh build.
+struct AssetSignals<W, C, E> {
     book: Book,
     cvd: Cvd,
-    ofi: MultiOfi<ExpDecay>,
-    vpin: Vpin<StandardNormal>,
-    sigma: Sigma<EwmaVol>,
+    ofi: MultiOfi<W>,
+    vpin: Vpin<C>,
+    sigma: Sigma<E>,
     funding: Option<FundingCtx>,
 }
 
-impl AssetSignals {
+impl<W, C, E> AssetSignals<W, C, E>
+where
+    W: LevelWeights,
+    C: Cdf,
+    E: VolEstimator,
+{
     fn new(
+        weights: W,
+        cdf: C,
+        estimators: [E; 3],
         levels: u8,
-        rho: f64,
-        vpin_bucket: Notional,
-        vpin_window: u8,
-        halflives: [u64; 3],
+        bucket: Notional,
+        window: u8,
     ) -> Self {
-        let [q, r, c] = halflives;
         Self {
             book: Book::new(),
             cvd: Cvd::new(),
-            ofi: MultiOfi::new(levels, ExpDecay::new(rho)),
-            vpin: Vpin::new(vpin_bucket, vpin_window, StandardNormal),
-            sigma: Sigma::ewma(q, r, c),
+            ofi: MultiOfi::new(levels, weights),
+            vpin: Vpin::new(bucket, window, cdf),
+            sigma: Sigma::new(estimators),
             funding: None,
         }
     }
@@ -157,16 +169,45 @@ impl AssetSignals {
 /// the same `apply_*` calls, so live and replay fold signals through **one** implementation
 /// (the parity contract, ADR-0003). Allocates per-tick scratch on materialize for now;
 /// steady-state buffer reuse is later runtime work.
-pub struct Substrate {
+pub struct Substrate<W = ExpDecay, C = StandardNormal, E = EwmaVol> {
     config: SubstrateConfig,
-    assets: BTreeMap<AssetId, AssetSignals>,
+    weights: W,
+    cdf: C,
+    estimators: [E; 3],
+    assets: BTreeMap<AssetId, AssetSignals<W, C, E>>,
 }
 
-impl Substrate {
-    /// A substrate with the given signal config.
+impl Substrate<ExpDecay, StandardNormal, EwmaVol> {
+    /// A substrate with the given signal config over the **default** policy families —
+    /// [`ExpDecay`] depth weights, the [`StandardNormal`] VPIN classifier, and per-horizon
+    /// EWMA σ — built from the config priors (`rho`, half-lives). The generic
+    /// [`Substrate::with_policies`] injects alternates behind the same seams (CONVENTIONS §11).
     pub fn new(config: SubstrateConfig) -> Self {
+        let [q, r, c] = config.halflives();
+        Self::with_policies(
+            ExpDecay::new(config.rho()),
+            StandardNormal,
+            [EwmaVol::new(q), EwmaVol::new(r), EwmaVol::new(c)],
+            config,
+        )
+    }
+}
+
+impl<W, C, E> Substrate<W, C, E>
+where
+    W: LevelWeights + Clone,
+    C: Cdf + Clone,
+    E: VolEstimator + Clone,
+{
+    /// A substrate over explicit signal policy families — depth `weights`, the VPIN
+    /// bulk-classification `cdf`, and the per-horizon σ `estimators` — each cloned into every
+    /// instrument's bundle. [`Substrate::new`] picks the calibrated defaults.
+    pub fn with_policies(weights: W, cdf: C, estimators: [E; 3], config: SubstrateConfig) -> Self {
         Self {
             config,
+            weights,
+            cdf,
+            estimators,
             assets: BTreeMap::new(),
         }
     }
@@ -247,7 +288,7 @@ impl Substrate {
             .unwrap_or(0);
         let mut fair = vec![Fair::from_book(&Book::new()); len];
         let mut features = vec![Features::default(); len];
-        let depth = DepthImbalance::new(self.config.levels(), ExpDecay::new(self.config.rho()));
+        let depth = DepthImbalance::new(self.config.levels(), self.weights.clone());
         let window = self.config.ofi_window();
         for (asset, s) in self.assets.iter_mut() {
             let i = asset.index() as usize;
@@ -267,19 +308,23 @@ impl Substrate {
         (fair, features)
     }
 
-    fn signals(&mut self, asset: AssetId) -> &mut AssetSignals {
+    fn signals(&mut self, asset: AssetId) -> &mut AssetSignals<W, C, E> {
         let levels = self.config.levels();
-        let rho = self.config.rho();
         let bucket = self.config.vpin_bucket(asset);
         let window = self.config.vpin_window();
-        let halflives = self.config.halflives();
+        let weights = self.weights.clone();
+        let cdf = self.cdf.clone();
+        let estimators = self.estimators.clone();
         self.assets
             .entry(asset)
-            .or_insert_with(|| AssetSignals::new(levels, rho, bucket, window, halflives))
+            .or_insert_with(|| AssetSignals::new(weights, cdf, estimators, levels, bucket, window))
     }
 }
 
-impl AssetSignals {
+impl<W, C, E> AssetSignals<W, C, E>
+where
+    E: VolEstimator,
+{
     /// Sample σ on the current mid (sampling on mid, not microprice — SIGNALS §6.1).
     fn sample_vol(&mut self, t: MonoInstant) {
         if let Some(mid) = self.book.mid() {

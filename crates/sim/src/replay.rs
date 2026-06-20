@@ -3,7 +3,10 @@
 
 use base::{AssetId, MonoInstant};
 use book::Book;
-use signal::{Fair, Horizon, Substrate, SubstrateConfig};
+use signal::{
+    Cdf, EwmaVol, ExpDecay, Fair, Horizon, LevelWeights, StandardNormal, Substrate,
+    SubstrateConfig, VolEstimator,
+};
 use venue::{MarketDataSource, MarketEvent};
 
 use crate::feature_row::FeatureRow;
@@ -27,8 +30,8 @@ pub enum SnapshotFold {
 /// session (or a live vs sim run) must produce row sequences that agree under
 /// [`FeatureRow::parity_eq`] — exact for fixed-point, within `ε_sig` for floats (RESEARCH §4.2).
 /// Folding through one `Substrate` is what makes live==sim structural, not coincidental.
-pub struct Replay {
-    substrate: Substrate,
+pub struct Replay<W = ExpDecay, C = StandardNormal, E = EwmaVol> {
+    substrate: Substrate<W, C, E>,
     fold: SnapshotFold,
 }
 
@@ -44,22 +47,39 @@ fn key(event: &MarketEvent) -> (AssetId, MonoInstant) {
     }
 }
 
-impl Default for Replay {
+impl Default for Replay<ExpDecay, StandardNormal, EwmaVol> {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Replay {
-    /// A harness with the default signal config (SIGNALS §10 priors).
+impl Replay<ExpDecay, StandardNormal, EwmaVol> {
+    /// A harness with the default signal config and policy families (SIGNALS §10 priors).
     pub fn new() -> Self {
         Self::with_config(SubstrateConfig::default())
     }
 
-    /// A harness with an explicit signal config (windows, weights, half-lives — SIGNALS §10).
+    /// A harness with an explicit signal config (windows, weights, half-lives — SIGNALS §10),
+    /// over the default policy families.
     pub fn with_config(config: SubstrateConfig) -> Self {
         Self {
             substrate: Substrate::new(config),
+            fold: SnapshotFold::default(),
+        }
+    }
+}
+
+impl<W, C, E> Replay<W, C, E>
+where
+    W: LevelWeights + Clone,
+    C: Cdf + Clone,
+    E: VolEstimator + Clone,
+{
+    /// A harness over an explicit signal [`Substrate`] — the research entry point for swapping a
+    /// depth-weight, σ-estimator, or VPIN-classification family behind its seam (CONVENTIONS §11).
+    pub fn with_substrate(substrate: Substrate<W, C, E>) -> Self {
+        Self {
+            substrate,
             fold: SnapshotFold::default(),
         }
     }

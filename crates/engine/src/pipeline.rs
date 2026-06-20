@@ -5,7 +5,10 @@ use std::collections::BTreeMap;
 use base::*;
 use oms::Oms;
 use risk::{Limits, RiskGate};
-use signal::{FeatureSnapshot, Features, Substrate, SubstrateConfig};
+use signal::{
+    Cdf, EwmaVol, ExpDecay, FeatureSnapshot, Features, LevelWeights, StandardNormal, Substrate,
+    SubstrateConfig, VolEstimator,
+};
 use strategy::{Allocator, Budget, IntentBuf, Inventory, InventoryView, Portfolio, Strategy};
 use venue::{MarketEvent, OrderPlan};
 
@@ -15,15 +18,19 @@ use venue::{MarketEvent, OrderPlan};
 /// [`OrderPlan`] per instrument that changed.
 ///
 /// The substrate is the *same* code `sim` replays through, so live and replay fold signals
-/// identically (parity, ADR-0003). Generic over a single [`Strategy`] type `S` (a homogeneous
-/// fleet) — heterogeneous MM+CARRY+PREDICTION composition needs dynamic dispatch and lands
-/// when those families do. Allocates per-tick scratch for now; the pinned busy-spin thread,
-/// the egress ring, and steady-state buffer reuse are later runtime work.
-pub struct Pipeline<S> {
-    substrate: Substrate,
+/// identically (parity, ADR-0003). Generic over every seam it composes (CONVENTIONS §11): the
+/// [`Strategy`] type `S` (a homogeneous fleet for now — heterogeneous MM+CARRY+PREDICTION
+/// composition needs dynamic dispatch and lands when those families do), the [`Allocator`] `A`
+/// (default [`Portfolio`]), and the signal [`Substrate`]'s policy families `W`/`C`/`E`
+/// (depth weights / VPIN distribution / σ estimator — defaults `ExpDecay`/`StandardNormal`/
+/// `EwmaVol`). Default type params keep every default call site (`Pipeline<S>`, `Pipeline::new`)
+/// unchanged. Allocates per-tick scratch for now; the pinned busy-spin thread, the egress ring,
+/// and steady-state buffer reuse are later runtime work.
+pub struct Pipeline<S, A = Portfolio, W = ExpDecay, C = StandardNormal, E = EwmaVol> {
+    substrate: Substrate<W, C, E>,
     inventories: BTreeMap<AssetId, Inventory>,
     strategies: Vec<S>,
-    allocator: Portfolio,
+    allocator: A,
     risk: RiskGate,
     oms: Oms,
     budget: Budget,
@@ -31,12 +38,13 @@ pub struct Pipeline<S> {
     intents: IntentBuf,
 }
 
-impl<S> Pipeline<S>
+impl<S> Pipeline<S, Portfolio, ExpDecay, StandardNormal, EwmaVol>
 where
     S: Strategy,
 {
     /// Wire the pipeline from its strategies, the per-instrument composition [`Budget`], the
-    /// risk [`Limits`], and the [`Oms`], with the default signal config (SIGNALS §10 priors).
+    /// risk [`Limits`], and the [`Oms`], with the default [`Portfolio`] allocator and the
+    /// default signal config + policy families (SIGNALS §10 priors).
     pub fn new(strategies: Vec<S>, budget: Budget, limits: Limits, oms: Oms) -> Self {
         Self::with_config(strategies, budget, limits, oms, SubstrateConfig::default())
     }
@@ -50,11 +58,42 @@ where
         oms: Oms,
         config: SubstrateConfig,
     ) -> Self {
+        Self::with_components(
+            strategies,
+            budget,
+            limits,
+            oms,
+            Portfolio::default(),
+            Substrate::new(config),
+        )
+    }
+}
+
+impl<S, A, W, C, E> Pipeline<S, A, W, C, E>
+where
+    S: Strategy,
+    A: Allocator,
+    W: LevelWeights + Clone,
+    C: Cdf + Clone,
+    E: VolEstimator + Clone,
+{
+    /// As [`Pipeline::with_config`], but over explicit seams — the [`Allocator`] `A` and a
+    /// pre-built signal [`Substrate`] (its depth-weight / σ-estimator / VPIN-distribution
+    /// families). Both stay swappable behind their seams (CONVENTIONS §11); [`Portfolio`] + the
+    /// default families are the canonical impls [`Pipeline::new`] picks.
+    pub fn with_components(
+        strategies: Vec<S>,
+        budget: Budget,
+        limits: Limits,
+        oms: Oms,
+        allocator: A,
+        substrate: Substrate<W, C, E>,
+    ) -> Self {
         Self {
-            substrate: Substrate::new(config),
+            substrate,
             inventories: BTreeMap::new(),
             strategies,
-            allocator: Portfolio::default(),
+            allocator,
             risk: RiskGate::default(),
             oms,
             budget,

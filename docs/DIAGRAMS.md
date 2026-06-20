@@ -113,8 +113,8 @@ graph TD
 ## 2. The engine spin loop (hot path)
 
 One tick, on the core-pinned engine thread, allocation-free in steady state (RUNTIME §3). Read
-top-to-bottom: the `ingress ring` feeds in, the eight hot stages run **1→8** down a 2-column grid
-(each row left→right), the `egress ring` publishes, and the control plane (`sign + send`) closes the
+top-to-bottom: the `ingress ring` feeds in, the eight hot stages run **1→8** straight down a single
+column, the `egress ring` publishes, and the control plane (`sign + send`) closes the
 loop back to `ingress` — one venue round-trip per tick (the `↺` node). The **thick border** marks the
 hot path: every stage 1–8 runs on the pinned engine thread. The ingress/egress **rings**
 (parallelograms) are the async↔sync boundary; `sign + send` past egress is `engine` code on the tokio
@@ -124,33 +124,21 @@ side, plain-bordered. Each stage names its owning crate in parentheses **and** i
 ```mermaid
 flowchart TB
     ing[/"ingress ring"/]:::kEngine
-    subgraph r1[" "]
-        direction LR
-        s1["1 · drain ingress<br/>(engine)"]:::kEngine --> s2["2 · apply to book<br/>(book)"]:::kSub
-    end
-    subgraph r2[" "]
-        direction LR
-        s3["3 · signals →<br/>FeatureSnapshot (signal)"]:::kSub --> s4["4 · inventory ←<br/>own fills (engine)"]:::kEngine
-    end
-    subgraph r3[" "]
-        direction LR
-        s5["5 · strategies →<br/>IntentBuf (strategy)"]:::kDecide --> s6["6 · Allocator →<br/>TargetBook (strategy)"]:::kDecide
-    end
-    subgraph r4[" "]
-        direction LR
-        s7["7 · RiskGate →<br/>approved book (risk)"]:::kDecide --> s8["8 · OMS diff →<br/>OrderPlan (oms)"]:::kExec
-    end
+    s1["1 · drain ingress (engine)"]:::kEngine
+    s2["2 · apply to book (book)"]:::kSub
+    s3["3 · signals → FeatureSnapshot (signal)"]:::kSub
+    s4["4 · inventory ← own fills (engine)"]:::kEngine
+    s5["5 · strategies → IntentBuf (strategy)"]:::kDecide
+    s6["6 · Allocator → TargetBook (strategy)"]:::kDecide
+    s7["7 · RiskGate → approved book (risk)"]:::kDecide
+    s8["8 · OMS diff → OrderPlan (oms)"]:::kExec
     egr[/"egress ring"/]:::kEngine
-    cp["sign + send<br/>(control plane)"]:::kEngine
-    loop(["↺ next tick → ingress<br/>(one venue RTT)"]):::kEngine
+    cp["sign + send (control plane)"]:::kEngine
+    loop(["↺ next tick → ingress (one venue RTT)"]):::kEngine
 
-    ing --> r1 --> r2 --> r3 --> r4 --> egr --> cp --> loop
+    ing --> s1 --> s2 --> s3 --> s4 --> s5 --> s6 --> s7 --> s8 --> egr --> cp --> loop
 
     class s1,s2,s3,s4,s5,s6,s7,s8 kHot
-    style r1 fill:none,stroke:none
-    style r2 fill:none,stroke:none
-    style r3 fill:none,stroke:none
-    style r4 fill:none,stroke:none
 
     classDef kBase fill:#e3e6ea,stroke:#5f6368,color:#102a43;
     classDef kSub fill:#b2dfdb,stroke:#00897b,color:#102a43;

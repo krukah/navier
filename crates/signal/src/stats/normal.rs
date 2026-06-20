@@ -2,7 +2,7 @@
 
 use std::f64::consts::PI;
 
-use crate::cdf::CDF;
+use crate::stats::CDF;
 
 /// The standard-normal CDF `Φ`, the default bulk-volume-classification distribution
 /// (Easley–López de Prado–O'Hara 2012). Evaluated via the Abramowitz–Stegun 26.2.17 rational

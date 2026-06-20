@@ -1,6 +1,6 @@
 //! Exponential-decay depth weighting (SIGNALS §3, §10) — the default [`LevelWeights`].
 
-use crate::level_weights::LevelWeights;
+use crate::stats::LevelWeights;
 
 /// Exponential decay `w_ℓ = ρ^ℓ` (`ℓ` = rank from the touch), the default depth-weight family
 /// (SIGNALS §10, prior `ρ = 0.5`). `ρ = 1` weights all levels equally; `ρ → 0` collapses to

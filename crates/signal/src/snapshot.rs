@@ -2,10 +2,10 @@
 
 use base::{AssetId, MonoInstant};
 
-use crate::fair::Fair;
 use crate::features::Features;
 use crate::funding::Funding;
-use crate::horizon::Horizon;
+use crate::signals::Fair;
+use crate::stats::Horizon;
 
 /// The immutable, per-engine-tick view of all computed signals, shared by every strategy and
 /// risk (SIGNALS §1). It borrows the substrate's two per-instrument buffers — the closed-form

@@ -25,20 +25,35 @@ colour tells you which crate owns the thing in every diagram.
 
 ```mermaid
 flowchart TB
-    subgraph roles["shape = role"]
+    subgraph roles["shape = role · (one neutral colour — only the shape varies)"]
         direction LR
-        r1{{"trait / seam"}} ~~~ r2("impl") ~~~ r3(["data / buffer"]) ~~~ r4["module / stage"] ~~~ r5[/"boundary / ring"/]
+        r1{{"trait / seam"}}:::kEx ~~~ r2("impl"):::kEx ~~~ r3(["data / buffer"]):::kEx ~~~ r4["module / stage"]:::kEx ~~~ r5[/"boundary / ring"/]:::kEx
     end
-    subgraph borderG["border = lifecycle"]
+    subgraph borderG["border = lifecycle · (one colour, one shape — only the border varies)"]
         direction LR
-        b1["hot path"]:::kHot ~~~ b2["future / placeholder"]:::kGhost ~~~ b3["live &amp; built"]
+        b1["hot path"]:::kEx ~~~ b2["future / placeholder"]:::kEx ~~~ b3["live &amp; built"]:::kEx
     end
-    subgraph fams["fill = crate family"]
-        direction LR
-        f1["base"]:::kBase ~~~ f2["book · signal"]:::kSub ~~~ f3["venue · hyperliquid"]:::kVenue ~~~ f4["strategy · risk"]:::kDecide ~~~ f5["oms · record"]:::kExec ~~~ f6["engine"]:::kEngine ~~~ f7["sim"]:::kSim ~~~ f8["app"]:::kApp ~~~ f9["research"]:::kResearch
+    subgraph fams["fill = crate family · (one shape, one border — only the colour varies)"]
+        direction TB
+        subgraph famsA[" "]
+            direction LR
+            f1["base"]:::kBase ~~~ f2["book · signal"]:::kSub ~~~ f3["venue · hyperliquid"]:::kVenue ~~~ f4["strategy · risk"]:::kDecide ~~~ f5["oms · record"]:::kExec
+        end
+        subgraph famsB[" "]
+            direction LR
+            f6["engine"]:::kEngine ~~~ f7["sim"]:::kSim ~~~ f8["app"]:::kApp ~~~ f9["research"]:::kResearch
+        end
+        famsA ~~~ famsB
     end
     roles ~~~ borderG
     borderG ~~~ fams
+
+    class b1 kHot
+    class b2 kGhost
+    style famsA fill:none,stroke:none
+    style famsB fill:none,stroke:none
+
+    classDef kEx fill:#eceff1,stroke:#78909c,color:#102a43;
     classDef kBase fill:#e3e6ea,stroke:#5f6368,color:#102a43;
     classDef kSub fill:#b2dfdb,stroke:#00897b,color:#102a43;
     classDef kVenue fill:#d1c4e9,stroke:#5e35b1,color:#102a43;

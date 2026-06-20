@@ -72,35 +72,3 @@ impl Pxx {
         Ok(Pxx(mantissa))
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn mantissa_round_trips() {
-        assert_eq!(Pxx::from_mantissa(123_456_789).mantissa(), 123_456_789);
-    }
-
-    #[test]
-    fn decimal_strings_parse_exactly() {
-        assert_eq!(
-            Pxx::from_decimal_str("104250.0").unwrap().as_f64(),
-            104_250.0
-        );
-        assert_eq!(Pxx::from_decimal_str("0.04321").unwrap().as_f64(), 0.043_21);
-        assert_eq!(
-            Pxx::from_decimal_str("142").unwrap(),
-            Pxx::from_mantissa(142 * 100_000_000)
-        );
-    }
-
-    #[test]
-    fn decimal_strings_reject_garbage() {
-        assert!(Pxx::from_decimal_str("").is_err());
-        assert!(Pxx::from_decimal_str("abc").is_err());
-        assert!(Pxx::from_decimal_str("1.2.3").is_err());
-        assert!(Pxx::from_decimal_str("0").is_err()); // non-positive price
-        assert!(Pxx::from_decimal_str("1.123456789").is_err()); // too many fractional digits
-    }
-}

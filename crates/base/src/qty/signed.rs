@@ -45,19 +45,3 @@ impl SignedQty {
         Qty::from_mantissa(self.mantissa().abs())
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn sign_follows_side() {
-        let long = SignedQty::new(Side::Bid, Qty::from_mantissa(500));
-        let short = SignedQty::new(Side::Ask, Qty::from_mantissa(500));
-        assert_eq!(long.mantissa(), 500);
-        assert_eq!(short.mantissa(), -500);
-        assert_eq!(long.side(), Some(Side::Bid));
-        assert_eq!(short.side(), Some(Side::Ask));
-        assert_eq!(SignedQty::zero().side(), None);
-    }
-}

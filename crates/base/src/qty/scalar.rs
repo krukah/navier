@@ -54,15 +54,3 @@ impl Qty {
         Ok(Qty(mantissa))
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn decimal_strings_parse_exactly() {
-        // Size zero is a valid level removal.
-        assert_eq!(Qty::from_decimal_str("0").unwrap().mantissa(), 0);
-        assert_eq!(Qty::from_decimal_str("1.25").unwrap().as_f64(), 1.25);
-    }
-}

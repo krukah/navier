@@ -44,32 +44,3 @@ impl QtyQuote<'_> {
         Qty::round(self.raw, self.ins, mode)
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::instrument::AssetId;
-
-    fn btc() -> Instrument {
-        Instrument::new(AssetId::new(0), "BTC", 5, 50)
-    }
-
-    fn sol() -> Instrument {
-        Instrument::new(AssetId::new(2), "SOL", 2, 20)
-    }
-
-    #[test]
-    fn rejects_non_finite_and_non_positive_qty() {
-        let i = btc();
-        assert!(i.qty(f64::NAN).nearest().is_err());
-        assert!(i.qty(0.0).nearest().is_err());
-        assert!(i.qty(-0.5).nearest().is_err());
-    }
-
-    #[test]
-    fn rounds_to_sz_decimals() {
-        // SOL szDecimals = 2: 1.2399 -> 1.24 nearest, 1.23 down.
-        assert_eq!(sol().qty(1.2399).nearest().unwrap().as_f64(), 1.24);
-        assert_eq!(sol().qty(1.2399).down().unwrap().as_f64(), 1.23);
-    }
-}

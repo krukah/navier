@@ -33,6 +33,9 @@ mod qty;
 mod side;
 mod time;
 
+#[cfg(test)]
+mod tests;
+
 pub use book::*;
 pub use error::*;
 pub use fixed::{Rounding, SCALE_DECIMALS};

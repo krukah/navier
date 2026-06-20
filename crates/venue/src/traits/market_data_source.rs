@@ -1,6 +1,6 @@
 //! Inbound market + account data source trait. SKETCH (ADR-0004).
 
-use crate::market_event::MarketEvent;
+use crate::dto::MarketEvent;
 
 /// Inbound market + account data, normalized to `base` vocabulary. The concrete
 /// implementation drives normalized [`MarketEvent`]s toward the ingress ring.

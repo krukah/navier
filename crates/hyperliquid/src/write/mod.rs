@@ -10,6 +10,7 @@
 mod action_hash;
 mod agent_wallet;
 mod approve_agent;
+mod approve_agent_request;
 mod batch_modify_action;
 mod cancel_action;
 mod cancel_by_cloid_action;
@@ -36,6 +37,7 @@ mod wire_decimal;
 pub use action_hash::*;
 pub use agent_wallet::*;
 pub use approve_agent::*;
+pub use approve_agent_request::*;
 pub use batch_modify_action::*;
 pub use cancel_action::*;
 pub use cancel_by_cloid_action::*;

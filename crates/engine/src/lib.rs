@@ -17,6 +17,9 @@ mod ingress_tx;
 mod pipeline;
 mod ring;
 
+#[cfg(test)]
+mod tests;
+
 pub use engine::Engine;
 pub use ingress_rx::IngressRx;
 pub use ingress_tx::IngressTx;

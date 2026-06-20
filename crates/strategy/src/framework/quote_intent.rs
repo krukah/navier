@@ -104,38 +104,3 @@ impl QuoteIntent {
         self.urgency
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn intent() -> QuoteIntent {
-        QuoteIntent::new(
-            StrategyId::new(1),
-            AssetId::new(0),
-            Side::Bid,
-            Exec::new(Pxx::from_mantissa(100), Qty::from_mantissa(5)),
-        )
-    }
-
-    #[test]
-    fn defaults_to_a_passive_maker_quote() {
-        let q = intent();
-        assert!(q.is_maker_only());
-        assert!(!q.is_reduce_only());
-        assert_eq!(q.urgency(), Urgency::Normal);
-        assert_eq!(q.price(), Pxx::from_mantissa(100));
-    }
-
-    #[test]
-    fn builders_flip_only_their_own_field() {
-        let q = intent()
-            .taking()
-            .reduce_only()
-            .with_urgency(Urgency::Urgent);
-        assert!(!q.is_maker_only());
-        assert!(q.is_reduce_only());
-        assert_eq!(q.urgency(), Urgency::Urgent);
-        assert_eq!(q.side(), Side::Bid); // untouched
-    }
-}

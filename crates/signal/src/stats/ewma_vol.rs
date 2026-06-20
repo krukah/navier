@@ -41,24 +41,3 @@ impl VolEstimator for EwmaVol {
         self.v
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn first_return_seeds_the_variance() {
-        let mut e = EwmaVol::new(10);
-        e.update(0.02, 5);
-        assert!((e.variance() - 0.0004).abs() <= 1e-12); // r² = 0.02²
-    }
-
-    #[test]
-    fn half_life_halves_the_old_weight() {
-        // dt == halflife ⇒ λ = ½: v = ½·r1² + ½·r2².
-        let mut e = EwmaVol::new(10);
-        e.update(0.02, 0); // seed v = 4e-4
-        e.update(0.0, 10); // r2 = 0 ⇒ v = ½·4e-4 + ½·0 = 2e-4
-        assert!((e.variance() - 0.0002).abs() <= 1e-12);
-    }
-}

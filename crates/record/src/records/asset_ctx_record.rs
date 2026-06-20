@@ -82,29 +82,3 @@ impl AssetCtxRecord {
         })
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use base::{MonoInstant, WallMs};
-
-    fn stamps() -> Stamps {
-        Stamps::new(
-            MonoInstant::new(42),
-            WallMs::new(1_700_000_000_001),
-            Some(WallMs::new(1_700_000_000_000)),
-        )
-    }
-
-    #[test]
-    fn asset_ctx_round_trips() {
-        let r = AssetCtxRecord::new(
-            stamps(),
-            AssetId::new(0),
-            Pxx::from_mantissa(50),
-            Pxx::from_mantissa(51),
-            -1234,
-        );
-        assert_eq!(AssetCtxRecord::decode(&r.encode()), Some(r));
-    }
-}

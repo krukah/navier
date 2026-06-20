@@ -29,6 +29,9 @@ mod snapshot;
 mod stats;
 mod substrate;
 
+#[cfg(test)]
+mod tests;
+
 pub use features::Features;
 pub use funding::Funding;
 pub use signals::{CVD, DepthImbalance, Fair, MultiOfi, Ofi, Vpin};

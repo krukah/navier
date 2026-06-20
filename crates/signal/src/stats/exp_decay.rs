@@ -22,16 +22,3 @@ impl LevelWeights for ExpDecay {
         self.rho.powi(rank as i32)
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn halves_each_level_at_rho_one_half() {
-        let w = ExpDecay::new(0.5);
-        assert_eq!(w.weight(0), 1.0);
-        assert_eq!(w.weight(1), 0.5);
-        assert_eq!(w.weight(2), 0.25);
-    }
-}

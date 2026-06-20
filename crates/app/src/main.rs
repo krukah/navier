@@ -16,6 +16,9 @@ mod clock;
 mod mode;
 mod session;
 
+#[cfg(test)]
+mod tests;
+
 use anyhow::Result;
 
 #[tokio::main]

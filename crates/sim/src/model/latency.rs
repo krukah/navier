@@ -36,28 +36,3 @@ impl LatencyModel for Latency {
         MonoInstant::new(occurred.nanos().saturating_add(self.feed))
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn offsets_push_action_and_feed_times_forward() {
-        let latency = Latency::new(50, 30);
-        assert_eq!(
-            latency.acts_at(MonoInstant::new(1_000)),
-            MonoInstant::new(1_050)
-        );
-        assert_eq!(
-            latency.seen_at(MonoInstant::new(2_000)),
-            MonoInstant::new(2_030)
-        );
-    }
-
-    #[test]
-    fn zero_latency_is_the_identity() {
-        let latency = Latency::zero();
-        assert_eq!(latency.acts_at(MonoInstant::new(7)), MonoInstant::new(7));
-        assert_eq!(latency.seen_at(MonoInstant::new(7)), MonoInstant::new(7));
-    }
-}

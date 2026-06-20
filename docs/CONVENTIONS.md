@@ -171,6 +171,7 @@ Layered, with parity as the apex. Each layer is a CI gate.
 
 Conventions for tests themselves:
 
+- **Tests live in a standalone `src/tests/` tree that mirrors the module layout**, not inline at the tail of each source file: one file per source module/group (`src/tests/pxx.rs` ↔ `src/pxx/`), nested `mod`s for grouped leaves, wired in with `#[cfg(test)] mod tests;` in `lib.rs`. Test bodies reach the crate's `pub`/`pub(crate)` surface only; a test that must exercise a module's **leaf-private** internals stays inline in that module as a documented exception (`// kept inline: exercises private …`) — never widen an item's visibility just to relocate its test.
 - Tests are deterministic — seeded RNG, virtual clock, no wall-clock assertions, no sleeps-as-synchronization. A flaky test is a bug filed and fixed, not retried.
 - `unwrap`/`expect` are fine **in test code** (not production code) where a failure is the test failing.
 - Fixtures (recorded reference sessions, golden byte files) are versioned with the format version they target; see [./RECORDING.md](./RESEARCH.md).
@@ -245,7 +246,7 @@ Applies to **every** Rust file in the repo. `cargo fmt` does not enforce most of
 - **`where` clauses for trait bounds**, never inline `<T: Bound>`.
 - **No `pub` fields.** Expose data through shallow one-liner accessors returning `&T`/`&mut T` (or a `Copy` for small newtypes). Preserves encapsulation; makes refactoring internals painless.
 - **Re-export from the parent module.** A `pub` symbol's parent `lib.rs`/`mod` re-exports it (`mod foo; pub use foo::*;`) unless it collides.
-- **One file, one type.** Each `struct`/`enum`/`trait`/`union` lives in its own module named the snake_case of the type (`OrderPlan` → `order_plan.rs`), carrying its impls, trait impls, and unit tests. Private helper types get their own file too. Non-type items (free fns, consts) sit with the type they serve, or — when shared — in a purpose-named helper file holding no type (e.g. `scale.rs`); keep those `pub(crate)`. `lib.rs`/`mod.rs` is a table of contents: one `mod` + one re-export per file.
+- **One file, one type.** Each `struct`/`enum`/`trait`/`union` lives in its own module named the snake_case of the type (`OrderPlan` → `order_plan.rs`), carrying its impls and trait impls (unit tests live in the crate's mirrored `src/tests/` tree, §6). Private helper types get their own file too. Non-type items (free fns, consts) sit with the type they serve, or — when shared — in a purpose-named helper file holding no type (e.g. `scale.rs`); keep those `pub(crate)`. `lib.rs`/`mod.rs` is a table of contents: one `mod` + one re-export per file.
 - **Types are all you need.** Encode invariants and state in the type system — newtypes, enums, making illegal states unrepresentable — so the compiler enforces correctness and runtime guards shrink to the boundaries. The signature tells the whole story; reach for a new type before a comment or a defensive check. A value that has been validated should have a type that says so.
 - **Code as prose.** A function reads top-to-bottom like a sentence: chained iterators and methods, expressions over statement-soup, names that carry the meaning. If a line needs a comment to explain *what* it does, rename or restructure until it explains itself; reserve comments for *why*.
 
@@ -291,6 +292,17 @@ The seam table answers *should this be a trait?* This rule answers the next ques
 - **Two constructors per consumer:** a generic injector (`with_policies` / `with_allocator` / `with_substrate`) over `T: Trait`, and a concrete-default constructor (`new` / `Default`) on the defaulted type that builds the canonical impl. Established by `Sigma::new`/`Sigma::ewma`, `Portfolio::new`/`Default`, `Substrate::with_policies`/`new`.
 - **Prototype-and-clone** when a generic consumer mints many `T: Trait` instances whose params are uniform (a bare bound has no constructor): hold one `T` prototype and clone it — `Substrate` clones its `W`/`C`/`[E; 3]` into each instrument's bundle.
 - **Composition roots** (where concretes are picked, and genericity legitimately ends): `app` (the venue — selects `hyperliquid`); a consumer's concrete-default constructor (`Substrate::new`, `Pipeline::new`); test/bench harnesses. A root *chooses* an impl; it does not *bake one into a struct's type* — the generic seam is still there for the next caller.
+
+---
+
+## 12. Documentation & diagrams
+
+Docs are part of the codebase, held to the same bar; the spec leads the code, and when they drift the doc is fixed.
+
+- **Terse markdown.** Short declarative sentences, lists over paragraphs, one idea per line. Cut hedging and restatement; if a section can be a table or three bullets, make it one. Trim verbose prose as you touch it.
+- **Bias toward diagrams.** When explaining structure, data flow, or a state machine, reach for a **mermaid** diagram before a paragraph — it usually carries the idea better. The visual map is [./DIAGRAMS.md](./DIAGRAMS.md); follow its visual language (§0: colour = crate, shape = role, border = lifecycle) so new diagrams stay consistent, and add the diagram there (or alongside the spec it explains).
+- **Diagrams must render.** Valid syntax, labels with special characters quoted. Verify before committing with the mermaid CLI (no install): `npx -p @mermaid-js/mermaid-cli mmdc -i docs/<doc>.md -o /tmp/<doc>.svg` — each ` ```mermaid ` block becomes `<doc>-N.svg`, and a syntax error prints ❌ with the cause. A broken diagram is worse than none.
+- **Doc comments.** Every public item carries one; `cargo doc` builds clean with `rustdoc::broken_intra_doc_links` denied (§7).
 
 ---
 

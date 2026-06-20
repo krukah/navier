@@ -1,0 +1,73 @@
+mod microprice_maker {
+    use base::*;
+    use book::Book;
+    use signal::{Fair, Snapshot};
+
+    use crate::{IntentBuf, InventoryView, MicropriceMaker, MmParams, Strategy};
+
+    const BTC: AssetId = AssetId::new(0);
+
+    fn px(v: f64) -> Pxx {
+        Pxx::from_mantissa((v * 1e8) as i64)
+    }
+
+    fn qty(v: f64) -> Qty {
+        Qty::from_mantissa((v * 1e8) as i64)
+    }
+
+    fn lvl(price: f64, size: f64) -> Level {
+        Level::new(px(price), qty(size))
+    }
+
+    fn maker() -> MicropriceMaker {
+        // 2 rungs/side, $1 to the touch, $1 step, 0.5 size.
+        MicropriceMaker::new(
+            StrategyId::new(1),
+            vec![BTC],
+            MmParams::new(px(1.0), px(1.0), 2, qty(0.5)),
+        )
+    }
+
+    #[test]
+    fn rests_a_symmetric_ladder_around_the_microprice() {
+        let mut book = Book::new();
+        book.apply_snapshot(&[lvl(100.0, 1.0)], &[lvl(100.0, 1.0)]); // balanced ⇒ microprice 100.0
+        let fair = [Fair::from_book(&book)];
+        let snap = Snapshot::new(&fair, MonoInstant::new(0));
+        let inv = InventoryView::new(&[]);
+        let mut out = IntentBuf::new();
+        maker().on_features(&snap, &inv, &mut out);
+
+        // 2 rungs per side → 4 intents; bids at 99 and 98, asks at 101 and 102.
+        assert_eq!(out.len(), 4);
+        let bids: Vec<_> = out
+            .iter()
+            .filter(|q| q.side() == Side::Bid)
+            .map(|q| q.price())
+            .collect();
+        let asks: Vec<_> = out
+            .iter()
+            .filter(|q| q.side() == Side::Ask)
+            .map(|q| q.price())
+            .collect();
+        assert_eq!(bids, [px(99.0), px(98.0)]);
+        assert_eq!(asks, [px(101.0), px(102.0)]);
+        assert!(out.iter().all(|q| q.is_maker_only() && q.qty() == qty(0.5)));
+    }
+
+    #[test]
+    fn a_degraded_book_yields_no_quotes() {
+        let fair = [Fair::from_book(&Book::new())]; // empty book ⇒ no microprice
+        let snap = Snapshot::new(&fair, MonoInstant::new(0));
+        let mut out = IntentBuf::new();
+        maker().on_features(&snap, &InventoryView::new(&[]), &mut out);
+        assert!(out.is_empty());
+    }
+
+    #[test]
+    fn quotes_only_enabled_assets() {
+        let maker = maker();
+        assert!(maker.enabled(BTC));
+        assert!(!maker.enabled(AssetId::new(9)));
+    }
+}

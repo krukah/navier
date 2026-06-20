@@ -108,35 +108,3 @@ impl OwnOrderRecord {
         })
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use base::{MonoInstant, Pxx, Qty, WallMs};
-
-    fn stamps() -> Stamps {
-        Stamps::new(
-            MonoInstant::new(42),
-            WallMs::new(1_700_000_000_001),
-            Some(WallMs::new(1_700_000_000_000)),
-        )
-    }
-
-    fn lvl(px: i64, sz: i64) -> Exec {
-        Exec::new(Pxx::from_mantissa(px), Qty::from_mantissa(sz))
-    }
-
-    #[test]
-    fn own_order_round_trips() {
-        let r = OwnOrderRecord::new(
-            stamps(),
-            AssetId::new(0),
-            Cloid::new(0xdead_beef),
-            Some(Oid::new(99)),
-            OrderStatus::Resting,
-            Side::Bid,
-            lvl(100, 3),
-        );
-        assert_eq!(OwnOrderRecord::decode(&r.encode()), Some(r));
-    }
-}

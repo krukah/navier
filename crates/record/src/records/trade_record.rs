@@ -71,32 +71,3 @@ impl TradeRecord {
         })
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::{L2SnapshotRecord, OwnOrderRecord};
-    use base::{MonoInstant, Pxx, Qty, WallMs};
-
-    fn stamps() -> Stamps {
-        Stamps::new(
-            MonoInstant::new(42),
-            WallMs::new(1_700_000_000_001),
-            Some(WallMs::new(1_700_000_000_000)),
-        )
-    }
-
-    #[test]
-    fn trade_round_trips() {
-        let exec = Exec::new(Pxx::from_mantissa(101), Qty::from_mantissa(9));
-        let r = TradeRecord::new(stamps(), AssetId::new(2), Side::Ask, exec);
-        assert_eq!(TradeRecord::decode(&r.encode()), Some(r));
-    }
-
-    #[test]
-    fn short_payloads_decode_to_none() {
-        assert_eq!(TradeRecord::decode(&[0u8; 4]), None);
-        assert_eq!(L2SnapshotRecord::decode(&[0u8; 2]), None);
-        assert_eq!(OwnOrderRecord::decode(&[0u8; 8]), None);
-    }
-}

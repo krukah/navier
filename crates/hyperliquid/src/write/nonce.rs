@@ -40,38 +40,3 @@ impl Default for Nonce {
         Self::new()
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn ms(v: u64) -> WallMs {
-        WallMs::new(v)
-    }
-
-    #[test]
-    fn tracks_wall_clock_when_advancing() {
-        let mut nonce = Nonce::new();
-        assert_eq!(nonce.next(ms(1_000)), 1_000);
-        assert_eq!(nonce.next(ms(1_001)), 1_001);
-        assert_eq!(nonce.next(ms(2_000)), 2_000);
-        assert_eq!(nonce.last(), 2_000);
-    }
-
-    #[test]
-    fn bumps_on_collision_within_a_millisecond() {
-        let mut nonce = Nonce::new();
-        assert_eq!(nonce.next(ms(1_000)), 1_000);
-        assert_eq!(nonce.next(ms(1_000)), 1_001);
-        assert_eq!(nonce.next(ms(1_000)), 1_002);
-    }
-
-    #[test]
-    fn never_regresses_under_backward_skew() {
-        let mut nonce = Nonce::new();
-        assert_eq!(nonce.next(ms(5_000)), 5_000);
-        assert_eq!(nonce.next(ms(4_000)), 5_001); // clock jumped back — still strictly increasing
-        assert_eq!(nonce.next(ms(4_500)), 5_002);
-        assert_eq!(nonce.next(ms(9_000)), 9_000); // wall passes the cursor — tracks it again
-    }
-}

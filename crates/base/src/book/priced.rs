@@ -12,13 +12,13 @@ use crate::qty::Qty;
 /// a generic consumer needs the bound.
 pub trait Priced: Copy {
     /// The price.
-    fn price(self) -> Pxx;
+    fn pxx(self) -> Pxx;
 
     /// The size.
     fn qty(self) -> Qty;
 
     /// The quote-currency notional `price · qty`.
     fn notional(self) -> Notional {
-        Notional::of(self.price(), self.qty())
+        Notional::of(self.pxx(), self.qty())
     }
 }

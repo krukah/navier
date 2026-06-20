@@ -1,14 +1,13 @@
 //! The venue-valid order/position size newtype.
 //!
-//! Like [`Price`](crate::price::Price), an integer-mantissa fixed-point type: no `f64`
+//! Like [`Pxx`](crate::pxx::Pxx), an integer-mantissa fixed-point type: no `f64`
 //! ever represents a size on the order path (CONVENTIONS §1). Rounding to the
 //! instrument's `szDecimals` is enforced in the constructor, exactly once, via
 //! [`Instrument::qty`](crate::Instrument::qty).
 
 use crate::error::CoreError;
+use crate::fixed::{Rounding, SCALE, SCALE_DECIMALS, parse_scaled, round_to_decimals};
 use crate::instrument::Instrument;
-use crate::rounding::{Rounding, round_to_decimals};
-use crate::scale::{SCALE, SCALE_DECIMALS, parse_scaled};
 
 /// A venue-valid order/position size, rounded to the instrument's `szDecimals`. Built from
 /// raw math via [`Instrument::qty`](crate::Instrument::qty), from a venue string via

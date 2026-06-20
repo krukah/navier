@@ -1,16 +1,16 @@
-//! Fixed-point scaling primitives shared by the money/size newtypes ([`Price`], [`Qty`],
+//! Fixed-point scaling primitives shared by the money/size newtypes ([`Pxx`], [`Qty`],
 //! `Notional`): the mantissa scale and exact decimal-string parsing. No `f64` round-trip.
 //!
-//! [`Price`]: crate::price::Price
+//! [`Pxx`]: crate::pxx::Pxx
 //! [`Qty`]: crate::qty::Qty
 
 use crate::error::CoreError;
 
-/// Decimal places in the fixed-point mantissa backing [`Price`] and [`Qty`]. Large
+/// Decimal places in the fixed-point mantissa backing [`Pxx`] and [`Qty`]. Large
 /// enough to represent any venue-valid perp price/size exactly (perps cap at
 /// `MAX_DECIMALS = 6`).
 ///
-/// [`Price`]: crate::price::Price
+/// [`Pxx`]: crate::pxx::Pxx
 /// [`Qty`]: crate::qty::Qty
 pub const SCALE_DECIMALS: u32 = 8;
 

@@ -1,6 +1,6 @@
 //! Per-instrument venue metadata and the venue rounding constants.
 
-use crate::asset_id::AssetId;
+use crate::instrument::AssetId;
 
 /// Maximum decimal places allowed in a perp price *before* the `szDecimals` deduction.
 /// HL price validity is: `<= MAX_SIG_FIGS` significant figures **and**

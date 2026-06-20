@@ -1,9 +1,8 @@
 //! One maker level of a composed target book.
 
-use crate::exec::Exec;
+use crate::book::{Exec, Priced};
 use crate::notional::Notional;
-use crate::price::Pxx;
-use crate::priced::Priced;
+use crate::pxx::Pxx;
 use crate::qty::Qty;
 
 /// One resting maker (`Alo`) level of a [`TargetBook`](crate::TargetBook): an order line

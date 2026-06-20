@@ -1,7 +1,7 @@
 //! The composed, per-instrument resting book.
 
+use crate::book::TargetLevel;
 use crate::side::Side;
-use crate::target_level::TargetLevel;
 
 /// The one venue-facing target book composed per instrument: a single set of maker-only
 /// quotes, bids and asks each best-first. Shared `base` vocabulary — the Allocator emits it

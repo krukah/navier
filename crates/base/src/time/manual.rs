@@ -1,7 +1,7 @@
 //! A hand-advanced [`Clock`] for tests and sim warm-up.
 
-use crate::clock::Clock;
-use crate::mono_instant::MonoInstant;
+use crate::time::Clock;
+use crate::time::MonoInstant;
 
 /// A hand-advanced [`Clock`] for tests and sim warm-up. Time only moves when
 /// [`ManualClock::advance`] or [`ManualClock::set`] is called, so decision sequences

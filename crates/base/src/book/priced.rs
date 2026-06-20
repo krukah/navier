@@ -1,7 +1,7 @@
 //! The shared price/size read interface over any `(price, qty)` carrier.
 
 use crate::notional::Notional;
-use crate::price::Pxx;
+use crate::pxx::Pxx;
 use crate::qty::Qty;
 
 /// The one read interface over a `(price, size)` carrier — an order line ([`Exec`](crate::Exec))

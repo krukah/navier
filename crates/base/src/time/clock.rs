@@ -1,6 +1,6 @@
 //! The injectable monotonic time source for the hot path.
 
-use crate::mono_instant::MonoInstant;
+use crate::time::MonoInstant;
 
 /// Monotonic time source for the hot path. Injectable so sim drives a virtual clock and
 /// tests mock it; production reads the TSC (valid only because engine threads are

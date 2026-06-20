@@ -2,8 +2,7 @@
 //! startup (ADR-0005). Resolves `coin → AssetId` for the WS reader and names assets back
 //! for display/telemetry. Small (a curated handful), so lookups scan.
 
-use crate::asset_id::AssetId;
-use crate::instrument::Instrument;
+use crate::instrument::{AssetId, Instrument};
 
 /// The validated set of instruments navier trades/records this session.
 #[derive(Clone, Debug, Default)]

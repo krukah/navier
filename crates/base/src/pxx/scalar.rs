@@ -1,19 +1,20 @@
 //! The venue-valid, tick-aware price newtype.
 //!
 //! The single most load-bearing convention in the codebase (CONVENTIONS §1): no `f64`
-//! ever represents a price on the order path. [`Price`] is an integer-mantissa fixed-
+//! ever represents a price on the order path. [`Pxx`] is an integer-mantissa fixed-
 //! point type, and venue rounding is enforced *in the constructor, exactly once* — float
 //! math is permitted only inside signal/strategy code and is converted via
 //! [`Instrument::price`](crate::Instrument::price) before any intent leaves a strategy.
 
 use crate::error::CoreError;
+use crate::fixed::{
+    Rounding, SCALE, SCALE_DECIMALS, parse_scaled, round_to_decimals, round_to_sig_figs,
+};
 use crate::instrument::{Instrument, MAX_SIG_FIGS};
-use crate::rounding::{Rounding, round_to_decimals, round_to_sig_figs};
-use crate::scale::{SCALE, SCALE_DECIMALS, parse_scaled};
 
 /// A venue-valid, tick-aware price. Integer-mantissa fixed point; built from raw math via
 /// [`Instrument::price`](crate::Instrument::price), from a venue string via
-/// [`Price::from_decimal_str`], or directly via [`Price::from_mantissa`].
+/// [`Pxx::from_decimal_str`], or directly via [`Pxx::from_mantissa`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Pxx(i64);
 

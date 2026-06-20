@@ -1,9 +1,9 @@
 //! The quote-currency notional newtype and the venue min-notional floor.
 
 use crate::error::CoreError;
-use crate::price::Pxx;
+use crate::fixed::SCALE_I128;
+use crate::pxx::Pxx;
 use crate::qty::Qty;
-use crate::scale::SCALE_I128;
 
 /// The `$10` minimum order notional, as a [`Notional`] mantissa (scaled by
 /// `10^SCALE_DECIMALS`).
@@ -44,7 +44,7 @@ impl Notional {
     }
 
     /// Construct directly from a mantissa scaled by `10^SCALE_DECIMALS` (e.g. a configured
-    /// notional budget/bucket), mirroring [`Price::from_mantissa`](crate::Price::from_mantissa).
+    /// notional budget/bucket), mirroring [`Pxx::from_mantissa`](crate::Pxx::from_mantissa).
     pub const fn from_mantissa(mantissa: i128) -> Self {
         Notional(mantissa)
     }
@@ -63,7 +63,7 @@ impl Notional {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::asset_id::AssetId;
+    use crate::instrument::AssetId;
     use crate::instrument::Instrument;
 
     fn sol() -> Instrument {

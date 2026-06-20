@@ -1,6 +1,6 @@
 //! The injectable wall-clock source, used only at the edges.
 
-use crate::wall_ms::WallMs;
+use crate::time::WallMs;
 
 /// Wall-clock source, used only at the edges (CONVENTIONS §3).
 pub trait WallClock {

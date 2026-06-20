@@ -1,32 +1,32 @@
-//! The price builder minted by an instrument: [`Instrument::price`] → [`PriceQuote`] →
+//! The price builder minted by an instrument: [`Instrument::price`] → [`PxxQuote`] →
 //! a rounding terminal. Encapsulates `(instrument, rounding)` and puts the maker-rounding
 //! intent at the call site (CONVENTIONS §1, §10).
 
 use crate::error::CoreError;
+use crate::fixed::Rounding;
 use crate::instrument::Instrument;
-use crate::price::Pxx;
-use crate::rounding::Rounding;
+use crate::pxx::Pxx;
 use crate::side::Side;
 
 impl Instrument {
-    /// Begin building a venue-valid [`Price`] for this instrument from raw math. Choose a
-    /// rounding terminal on the returned [`PriceQuote`] (e.g. `.nearest()`,
+    /// Begin building a venue-valid [`Pxx`] for this instrument from raw math. Choose a
+    /// rounding terminal on the returned [`PxxQuote`] (e.g. `.nearest()`,
     /// `.passive(side)`).
-    pub fn price(&self, raw: f64) -> PriceQuote<'_> {
-        PriceQuote { ins: self, raw }
+    pub fn price(&self, raw: f64) -> PxxQuote<'_> {
+        PxxQuote { ins: self, raw }
     }
 }
 
 /// A pending price conversion: raw math plus the instrument whose tick rules govern it.
 /// Inert until a rounding terminal is called, which yields the rounded, venue-valid
-/// [`Price`] (or [`CoreError::InvalidPrice`] for non-finite/non-positive input).
-#[must_use = "a PriceQuote does nothing until a rounding terminal (e.g. .nearest()) is called"]
-pub struct PriceQuote<'ins> {
+/// [`Pxx`] (or [`CoreError::InvalidPrice`] for non-finite/non-positive input).
+#[must_use = "a PxxQuote does nothing until a rounding terminal (e.g. .nearest()) is called"]
+pub struct PxxQuote<'ins> {
     ins: &'ins Instrument,
     raw: f64,
 }
 
-impl PriceQuote<'_> {
+impl PxxQuote<'_> {
     /// Round to the nearest valid price.
     pub fn nearest(self) -> Result<Pxx, CoreError> {
         self.rounding(Rounding::Nearest)
@@ -60,7 +60,7 @@ impl PriceQuote<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::asset_id::AssetId;
+    use crate::instrument::AssetId;
 
     fn btc() -> Instrument {
         // BTC-like: szDecimals = 5 ⇒ max 1 price decimal, and <=5 sig figs.

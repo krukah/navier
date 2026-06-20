@@ -2,9 +2,9 @@
 //! rounding terminal. Encapsulates `(instrument, rounding)` (CONVENTIONS §1, §10).
 
 use crate::error::CoreError;
+use crate::fixed::Rounding;
 use crate::instrument::Instrument;
 use crate::qty::Qty;
-use crate::rounding::Rounding;
 
 impl Instrument {
     /// Begin building a venue-valid [`Qty`] for this instrument from raw math. Choose a
@@ -48,7 +48,7 @@ impl QtyQuote<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::asset_id::AssetId;
+    use crate::instrument::AssetId;
 
     fn btc() -> Instrument {
         Instrument::new(AssetId::new(0), "BTC", 5, 50)

@@ -21,6 +21,8 @@ pub fn parse_message(text: &str) -> Result<Inbound, ParseError> {
         "bbo" => Inbound::Bbo(serde_json::from_value(envelope.data)?),
         "trades" => Inbound::Trades(serde_json::from_value(envelope.data)?),
         "activeAssetCtx" => Inbound::AssetCtx(serde_json::from_value(envelope.data)?),
+        "orderUpdates" => Inbound::OrderUpdates(serde_json::from_value(envelope.data)?),
+        "userFills" => Inbound::UserFills(serde_json::from_value(envelope.data)?),
         _ => Inbound::Other,
     })
 }

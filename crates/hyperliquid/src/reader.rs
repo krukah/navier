@@ -68,6 +68,18 @@ where
                 sink(normalize_asset_ctx(&ctx, asset, t_mono)?);
             }
         }
+        Inbound::OrderUpdates(orders) => {
+            for event in normalize_order_updates(&orders, resolve, t_mono)? {
+                vitals::metrics::feed_event("order_updates");
+                sink(event);
+            }
+        }
+        Inbound::UserFills(fills) => {
+            for event in normalize_user_fills(&fills, resolve, t_mono)? {
+                vitals::metrics::feed_event("user_fills");
+                sink(event);
+            }
+        }
         Inbound::Other => {}
     }
     Ok(())

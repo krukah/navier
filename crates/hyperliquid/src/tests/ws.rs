@@ -71,3 +71,40 @@ mod subscribe {
         assert!(subscribe_trades("SOL").contains(r#""coin":"SOL""#));
     }
 }
+
+mod user_channels {
+    use crate::{Inbound, parse_message, subscribe_order_updates, subscribe_user_fills};
+
+    #[test]
+    fn parses_a_user_fills_frame() {
+        let text = r#"{"channel":"userFills","data":{"user":"0xabc","isSnapshot":true,
+            "fills":[{"coin":"BTC","px":"50000","sz":"0.001","side":"B","oid":77,"cloid":"0x00000000000000000000000000000001","time":1}]}}"#;
+        let Inbound::UserFills(data) = parse_message(text).unwrap() else {
+            panic!("expected a userFills frame");
+        };
+        assert!(data.is_snapshot);
+        assert_eq!(data.fills.len(), 1);
+        assert_eq!(
+            data.fills[0].cloid.as_deref(),
+            Some("0x00000000000000000000000000000001")
+        );
+    }
+
+    #[test]
+    fn parses_an_order_updates_frame() {
+        let text = r#"{"channel":"orderUpdates","data":[{"order":{"coin":"BTC","oid":77,"cloid":"0x00000000000000000000000000000001"},"status":"open"}]}"#;
+        let Inbound::OrderUpdates(orders) = parse_message(text).unwrap() else {
+            panic!("expected an orderUpdates frame");
+        };
+        assert_eq!(orders.len(), 1);
+        assert_eq!(orders[0].order.oid, 77);
+        assert_eq!(orders[0].status, "open");
+    }
+
+    #[test]
+    fn user_subscriptions_key_by_address_not_coin() {
+        assert!(subscribe_user_fills("0xabc").contains(r#""type":"userFills""#));
+        assert!(subscribe_user_fills("0xabc").contains(r#""user":"0xabc""#));
+        assert!(subscribe_order_updates("0xabc").contains(r#""type":"orderUpdates""#));
+    }
+}

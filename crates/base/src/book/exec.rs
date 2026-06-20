@@ -32,11 +32,11 @@ impl Exec {
 }
 
 impl Priced for Exec {
-    fn price(self) -> Pxx {
-        self.price
+    fn pxx(self) -> Pxx {
+        self.price()
     }
 
     fn qty(self) -> Qty {
-        self.qty
+        self.qty()
     }
 }

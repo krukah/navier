@@ -8,19 +8,19 @@ use crate::qty::Qty;
 /// One aggregated `(price, size)` rung of an L2 book.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Level {
-    price: Pxx,
+    pxx: Pxx,
     qty: Qty,
 }
 
 impl Level {
     /// A level at `price` holding total resting size `qty`.
-    pub const fn new(price: Pxx, qty: Qty) -> Self {
-        Self { price, qty }
+    pub const fn new(pxx: Pxx, qty: Qty) -> Self {
+        Self { pxx, qty }
     }
 
     /// The level price.
     pub const fn price(self) -> Pxx {
-        self.price
+        self.pxx
     }
 
     /// The total resting size at this level.
@@ -30,11 +30,11 @@ impl Level {
 }
 
 impl Priced for Level {
-    fn price(self) -> Pxx {
-        self.price
+    fn pxx(self) -> Pxx {
+        self.price()
     }
 
     fn qty(self) -> Qty {
-        self.qty
+        self.qty()
     }
 }

@@ -6,14 +6,14 @@
 
 ## 0. Frame
 
-`signal` ([ARCHITECTURE](./ARCHITECTURE.md)) computes every feature **once per affected event** over the book / trade / funding / cross-venue streams and writes the result into an immutable, read-only [`FeatureSnapshot`](./GLOSSARY.md#featuresnapshot) ([ADR-0002](./DECISIONS.md#adr-0002)). It depends only on [base](./GLOSSARY.md#base) and [book](./GLOSSARY.md#book); it computes in the engine spin loop, allocation-free and syscall-free in steady state ([RUNTIME](./RUNTIME.md), [CONVENTIONS](./CONVENTIONS.md)).
+`signal` ([ARCHITECTURE](./ARCHITECTURE.md)) computes every feature **once per affected event** over the book / trade / funding / cross-venue streams and writes the result into an immutable, read-only [`Snapshot`](./GLOSSARY.md#featuresnapshot) ([ADR-0002](./DECISIONS.md#adr-0002)). It depends only on [base](./GLOSSARY.md#base) and [book](./GLOSSARY.md#book); it computes in the engine spin loop, allocation-free and syscall-free in steady state ([RUNTIME](./RUNTIME.md), [CONVENTIONS](./CONVENTIONS.md)).
 
 The framing from the canon is load-bearing here. The venue is reached over WebSocket/REST across the public internet; RTT to the matching engine dominates the wire (tens of ms). navier's edge is **determinism, low jitter, reliability, and headroom** — never tick-to-trade speed. So this doc is not about computing features _faster_ than anyone; it is about computing them **identically everywhere** and **without perturbing the hot loop**, so that a feature researched in a notebook equals the feature computed live, bit-for-bit where the type system allows and within a documented tolerance `ε_sig` ([RESEARCH §4.3](./RESEARCH.md)) where floating-point reduction order differs.
 
 Two invariants govern everything below:
 
 1. **One definition per signal.** A signal is defined _once_ here. Either Rust computes it live and Python mirrors the same definition (parity-checkable), or — for hot-path-only stateful accumulators — Rust computes it and Python reads the **recorded Rust output** rather than reimplementing it ([§9](#9-the-parity-contract), [RESEARCH §4.3, §5](./RESEARCH.md)). There are never two implementations of one signal.
-2. **Float in, newtype out.** Signal math is `f64` internally; the moment a value leaves a strategy on a [`QuoteIntent`](./GLOSSARY.md#quoteintent) it is a tick/lot-valid [`Price`/`Qty`/`Notional`](./GLOSSARY.md#price--qty--notional) newtype ([CONVENTIONS](./CONVENTIONS.md)). The substrate itself exposes `f64` feature values plus the fixed-point `Price` for the [microprice](#2-mid-weighted-mid-microprice) anchor; the boundary discipline is the strategy's, but the parity contract for the `f64` values is _here_.
+2. **Float in, newtype out.** Signal math is `f64` internally; the moment a value leaves a strategy on a [`QuoteIntent`](./GLOSSARY.md#quoteintent) it is a tick/lot-valid [`Pxx`/`Qty`/`Notional`](./GLOSSARY.md#pxx--qty--notional) newtype ([CONVENTIONS](./CONVENTIONS.md)). The substrate itself exposes `f64` feature values plus the fixed-point `Pxx` for the [microprice](#2-mid-weighted-mid-microprice) anchor; the boundary discipline is the strategy's, but the parity contract for the `f64` values is _here_.
 
 ### 0.1 Notation (used verbatim throughout)
 
@@ -36,17 +36,17 @@ Two invariants govern everything below:
 | `ε_sig`                     | per-signal float parity tolerance ([RESEARCH §4.3](./RESEARCH.md))                                   |
 | `L`                         | number of book levels in a multi-level feature                                                       |
 
-All sizes/prices in the _definitions_ are the venue-normalized [base](./GLOSSARY.md#base) quantities; level prices are tick-valid `Price`, level sizes lot-valid `Qty`. Where a formula divides or accumulates, [§9.1](#91-determinism-rules) pins the reduction so the `f64` result is reproducible.
+All sizes/prices in the _definitions_ are the venue-normalized [base](./GLOSSARY.md#base) quantities; level prices are tick-valid `Pxx`, level sizes lot-valid `Qty`. Where a formula divides or accumulates, [§9.1](#91-determinism-rules) pins the reduction so the `f64` result is reproducible.
 
 ---
 
-## 1. The `FeatureSnapshot` as the shared substrate
+## 1. The `Snapshot` as the shared substrate
 
-The `FeatureSnapshot` is the immutable, per-engine-tick, read-only view of all computed signals and fair value that [strategies](./GLOSSARY.md#strategy) and [risk](./GLOSSARY.md#risk) consume. It is the [signal substrate](./GLOSSARY.md#signal-substrate): every strategy reads the _same_ fair value and feature set, so no strategy recomputes [microprice](#2-mid-weighted-mid-microprice)/OFI/funding and no two strategies disagree about fair value. This reconciles directly with the [ADR-0002](./DECISIONS.md#adr-0002) sketch — this section pins the _behavioral_ contract that sketch implies.
+The `Snapshot` is the immutable, per-engine-tick, read-only view of all computed signals and fair value that [strategies](./GLOSSARY.md#strategy) and [risk](./GLOSSARY.md#risk) consume. It is the [signal substrate](./GLOSSARY.md#signal-substrate): every strategy reads the _same_ fair value and feature set, so no strategy recomputes [microprice](#2-mid-weighted-mid-microprice)/OFI/funding and no two strategies disagree about fair value. This reconciles directly with the [ADR-0002](./DECISIONS.md#adr-0002) sketch — this section pins the _behavioral_ contract that sketch implies.
 
 Contract:
 
-- **Immutable / read-only per tick.** Constructed once at tick entry; strategies receive `&FeatureSnapshot`. There is no `&mut` path and no interior mutability a strategy can reach. Two reads of the same field in the same tick return the same value. Strategies cannot perturb it ([FRAMEWORK §2.1](./strategy/FRAMEWORK.md)).
+- **Immutable / read-only per tick.** Constructed once at tick entry; strategies receive `&Snapshot`. There is no `&mut` path and no interior mutability a strategy can reach. Two reads of the same field in the same tick return the same value. Strategies cannot perturb it ([FRAMEWORK §2.1](./strategy/FRAMEWORK.md)).
 - **Borrows engine buffers — no allocation.** The snapshot holds references into the substrate's owned, pre-sized accumulator buffers (book ladders, signal state). Constructing it is a pointer-assembly, not a copy or an allocation ([CONVENTIONS §1](./CONVENTIONS.md), [RUNTIME](./RUNTIME.md)). It is therefore lifetime-bound to the tick.
 - **Keyed by [`AssetId`](./GLOSSARY.md#assetid--instrument).** Every accessor takes an `AssetId`; the substrate maintains per-instrument state for the config-driven universe ([ADR-0005](./DECISIONS.md#adr-0005)). A multi-instrument tick exposes one coherent view across all assets that changed.
 - **One consistent fair value per tick.** The microprice and all derived features reflect the book _after_ the tick's [`MarketEvent`s](./GLOSSARY.md#marketevent) are applied. This is what lets the [Allocator](./GLOSSARY.md#allocator--portfolio) compose strategies coherently: MM, CARRY, and PREDICTION are quoting around the same anchor.
@@ -75,36 +75,36 @@ A signal is conceptually `fn(stream state) → value`, realized as an **incremen
 | **Funding context**                                          | [§7](#7-funding-feature)             | CARRY, MM (reservation hygiene)                                                 |
 | **Cross-venue lead-lag**                                     | [§8](#8-cross-marketspot-lead-lag)   | PREDICTION                                                                      |
 
-### 1.3 The `FeatureSnapshot` (SKETCH)
+### 1.3 The `Snapshot` (SKETCH)
 
 ```rust
 // SKETCH — illustrative shape, not binding (ADR-0004). Consistent with the ADR-0002 sketch.
 // Read-only fair-value/feature view shared by all strategies & risk for ONE engine tick.
 // Borrows engine buffers; constructed once per tick; no per-strategy allocation.
-pub struct FeatureSnapshot<'a> {
+pub struct Snapshot<'a> {
     fair: &'a [FairValue],      // microprice (anchor), mid, spread — indexed by AssetId
     book: &'a [BookFeatures],   // best-level I, multi-level I^(L), depth ladders
     flow: &'a [FlowFeatures],   // multi-level OFI, signed CVD/trade-flow over windows
     tox:  &'a [Toxicity],       // VPIN-style gauge + recent-burst flags
     vol:  &'a [Volatility],     // σ at each configured horizon (per asset)
-    fund: &'a [FundingCtx],     // HL hourly rate on ORACLE px, next-funding ts, oracle vs mark
+    fund: &'a [Funding],     // HL hourly rate on ORACLE px, next-funding ts, oracle vs mark
     lead: &'a [LeadLag],        // leading-venue microprice + freshness; exogenous nudge
     t_engine: EngineInstant,    // monotonic TSC read at tick entry (injectable Clock)
 }
 
-impl<'a> FeatureSnapshot<'a> {
-    pub fn mid(&self, a: AssetId) -> Price;
-    pub fn spread(&self, a: AssetId) -> Price;
+impl<'a> Snapshot<'a> {
+    pub fn mid(&self, a: AssetId) -> Pxx;
+    pub fn spread(&self, a: AssetId) -> Pxx;
     pub fn imbalance(&self, a: AssetId) -> f64;                 // best-level I ∈ [0,1]
     pub fn imbalance_multi(&self, a: AssetId, levels: u8) -> f64; // I^(L), §3
-    pub fn microprice(&self, a: AssetId) -> Price;             // the quote-centering anchor
+    pub fn microprice(&self, a: AssetId) -> Pxx;             // the quote-centering anchor
     pub fn ofi(&self, a: AssetId, levels: u8) -> f64;          // multi-level OFI, §4
     pub fn cvd(&self, a: AssetId) -> f64;
     pub fn flow(&self, a: AssetId, window: Window) -> f64;     // signed flow over w
     pub fn vpin(&self, a: AssetId) -> f64;
     pub fn sigma(&self, a: AssetId, h: Horizon) -> f64;        // §6 — horizon explicit, never defaulted
-    pub fn funding(&self, a: AssetId) -> FundingCtx;           // §7
-    pub fn lead_microprice(&self, a: AssetId) -> Option<Price>;// §8; None ⇒ feed stale
+    pub fn funding(&self, a: AssetId) -> Funding;           // §7
+    pub fn lead_microprice(&self, a: AssetId) -> Option<Pxx>;// §8; None ⇒ feed stale
     // ... pure projections only; no &mut self, no strategy-reachable interior mutability.
 }
 ```
@@ -152,7 +152,7 @@ P_micro = lim_{i→∞} E[ M_{t+i} | I_t, S_t ] = M + g(I, S)
 3. **Enforce the symmetry constraint.** The map is antisymmetric under bid/ask reflection: `g(I, S) = −g(1−I, S)`. In particular `g(½, S) = 0` for all `S` (a balanced book has microprice = mid). Estimation must impose this (fit on the folded statistic `½[g(I,S) − g(1−I,S)]`), both to halve the data requirement and to guarantee the live anchor is unbiased.
 4. **Materialize for live.** The fitted `g` table/params are committed as versioned config and read by the substrate; live computes `P_micro = M + g(bucket(I), bucket(S))` by table lookup — allocation-free, deterministic, and identical to the research definition.
 
-Until calibrated, the substrate may serve `P_micro := P_wmid` as a documented stand-in (the `g ≡ (I−½)·S` approximation); MM consumes `P_micro` as an opaque `Price` field either way ([MARKET_MAKING §1.1](./strategy/MARKET_MAKING.md)). The exact discretization (`n_I`, `n_S`, bucket edges) and the table-vs-parametric choice are deferred to research ([Open questions](#open-questions)).
+Until calibrated, the substrate may serve `P_micro := P_wmid` as a documented stand-in (the `g ≡ (I−½)·S` approximation); MM consumes `P_micro` as an opaque `Pxx` field either way ([MARKET_MAKING §1.1](./strategy/MARKET_MAKING.md)). The exact discretization (`n_I`, `n_S`, bucket edges) and the table-vs-parametric choice are deferred to research ([Open questions](#open-questions)).
 
 ![Microprice − mid vs imbalance](../figures/micro.svg)
 
@@ -333,7 +333,7 @@ The concrete horizon timescales (the `Δt`/half-life behind `Quote`/`Risk`/`Carr
 The substrate exposes the HL [funding](./GLOSSARY.md#funding-hyperliquid) context as a read-only feature; the **carry math itself is deferred to [FUNDING_CARRY.md](./strategy/FUNDING_CARRY.md)** — this section pins only what the snapshot _carries_.
 
 ```
-FundingCtx (per AssetId):
+Funding (per AssetId):
     F_now        : current hourly rate, on the ORACLE price        # F > 0 ⇒ longs pay shorts
     F_realized   : running avg_premium since the hour boundary     # what THIS hour's payment is based on
     F_pred       : predicted next-interval rate (forecast feature)  # see below
@@ -363,7 +363,7 @@ Pinned mechanics:
 - **The leading-venue microprice uses the same `g(I,S)` definition as [§2](#2-mid-weighted-mid-microprice)**, computed on that venue's book — so "microprice" means one thing across venues and the cross-venue basis is apples-to-apples.
 - **These external feeds MUST be recorded for parity ([ADR-0003](./DECISIONS.md#adr-0003)).** The cross-venue feed is an external input; if it is not recorded it cannot be replayed, and _any_ backtest of lead-lag is fiction. The recorder captures lead-venue microprice/BBO/trades under `cross_venue/` with the same three-clock discipline (monotonic + wall + venue) so cross-venue alignment is reconstructable ([RESEARCH §1.1](./RESEARCH.md)).
 - **Stale-feed safety.** A stale lead is worse than no lead (a confident wrong answer). When the feed is stale the substrate sets `lead_fresh = false` / returns `None` from `lead_microprice`, and the lead-lag contribution decays to zero. Feed disconnection is a [connectivity-state](./GLOSSARY.md#kill-switch--connectivity-state) input to [RISK](./RISK.md).
-- **Async ticks ⇒ Hayashi–Yoshida in research.** Cross-venue ticks are asynchronous and sparse; the lead-lag relationship (`β_LL`, lead time) is fit in research with the async-tick-correct Hayashi–Yoshida estimator, **not** the hot path ([PREDICTION §1.4](./strategy/PREDICTION.md), [RESEARCH §2](./RESEARCH.md)). Live ingestion is a control-plane concern: cross-venue WS feeds ingress on tokio, normalize to `base` types, cross the ingress ring as `MarketEvent`s, and appear in the same `FeatureSnapshot`.
+- **Async ticks ⇒ Hayashi–Yoshida in research.** Cross-venue ticks are asynchronous and sparse; the lead-lag relationship (`β_LL`, lead time) is fit in research with the async-tick-correct Hayashi–Yoshida estimator, **not** the hot path ([PREDICTION §1.4](./strategy/PREDICTION.md), [RESEARCH §2](./RESEARCH.md)). Live ingestion is a control-plane concern: cross-venue WS feeds ingress on tokio, normalize to `base` types, cross the ingress ring as `MarketEvent`s, and appear in the same `Snapshot`.
 
 Which venue leads is regime- and instrument-dependent and evolves (**TODO-VERIFY**, [GLOSSARY](./GLOSSARY.md#lead-lag), [PREDICTION Open questions](./strategy/PREDICTION.md)); re-validate per traded instrument before any `β_LL` is trusted live.
 
@@ -373,7 +373,7 @@ Which venue leads is regime- and instrument-dependent and evolves (**TODO-VERIFY
 
 This is the heart of the substrate. **Every signal has ONE definition** ([ADR-0003](./DECISIONS.md#adr-0003)). The split:
 
-- **Rust (`signal`) computes it live**, allocation-free in the spin loop, into the `FeatureSnapshot`.
+- **Rust (`signal`) computes it live**, allocation-free in the spin loop, into the `Snapshot`.
 - **Python research mirrors the same definition** on recorded `lake/market_data` (parity-checkable signals), **OR** Python reads the **recorded Rust output** (`lake/signals/sig=*/`) for hot-path-only stateful accumulators it cannot faithfully reimplement ([RESEARCH §4.3, §5](./RESEARCH.md)).
 
 There are never two implementations of one signal. Drift is a build failure, not a footnote.
@@ -383,7 +383,7 @@ There are never two implementations of one signal. Drift is a build failure, not
 Same inputs → same features, live == sim == research ([CONVENTIONS §4](./CONVENTIONS.md)):
 
 - **Float accumulation order is fixed and documented per signal.** OFI sums in strict event order; CVD sums in strict trade order; multi-level `I^(L)`/`OFI^(L)` sum ascending from the touch (`ℓ = 1..L`); EWMA folds in sample order. Where live batches events and replay feeds them singly, the _order_ must still match — the parity tolerance `ε_sig` exists only to absorb the residual reduction-order difference, not to paper over a different summation order ([RESEARCH §4.2–4.3](./RESEARCH.md)).
-- **Fixed-point where it matters.** Anything that reaches an intent — prices, sizes, the microprice `Price` anchor — is a `base` fixed-point newtype and parity is **exact** (`Δ = 0`). The `ε_sig` tolerance applies _only_ to intermediate `f64` feature values (σ, OFI, VPIN, raw `g` before rounding to a `Price`) ([CONVENTIONS](./CONVENTIONS.md), [RESEARCH §4.3](./RESEARCH.md)).
+- **Fixed-point where it matters.** Anything that reaches an intent — prices, sizes, the microprice `Pxx` anchor — is a `base` fixed-point newtype and parity is **exact** (`Δ = 0`). The `ε_sig` tolerance applies _only_ to intermediate `f64` feature values (σ, OFI, VPIN, raw `g` before rounding to a `Pxx`) ([CONVENTIONS](./CONVENTIONS.md), [RESEARCH §4.3](./RESEARCH.md)).
 - **No look-ahead.** A feature at time `t` reads only events with ordering key `≤ t`. The microprice at `t+h` never leaks into features at `t`; cross-venue features at `t` use only lead-venue data timestamped `≤ t` after the recorded feed delay (reconstructed from the three clocks, never idealized synchronous ticks) ([PREDICTION §4.2](./strategy/PREDICTION.md)).
 - **Timestamp / event-ordering discipline.** The **monotonic** engine clock is the intra-box ordering authority; **wall** aligns cross-source/cross-restart; **venue** time decomposes feed latency. Every recorded event carries all three ([RESEARCH §1.2](./RESEARCH.md)). Replay drives the virtual `Clock` from the recorded monotonic stream so tick boundaries match live exactly. Within-tick ties break by a documented, stable order (e.g. ingress arrival index) — never by hash-map iteration order or wall-clock.
 - **Degenerate / boundary cases are pinned.** Empty/locked book (`V_bid+V_ask = 0` ⇒ `I` undefined ⇒ fall back to `M`, set `degraded`), resync after a gap (re-seed accumulators from the next L2 snapshot; tick-rule seed re-anchored, [§5.2](#52-aggressor-side-sourcing-the-parity-critical-classifier)), partial trailing VPIN bucket (excluded until closed, [§5.3](#53-vpin)) — all handled identically in live and research, because the _fold logic must match `book`'s reconstruction exactly_, itself a parity surface ([RESEARCH §2](./RESEARCH.md)).
@@ -407,9 +407,9 @@ A signal too hot-path-coupled to reimplement faithfully in Python (the stateful 
 ```rust
 // SKETCH — shape and intent only, not binding (ADR-0004).
 
-/// A feature accumulator: deterministic local update, pure read into the FeatureSnapshot.
+/// A feature accumulator: deterministic local update, pure read into the Snapshot.
 pub trait Signal {
-    type Output;                          // f64 feature, or a fixed-point Price for the anchor
+    type Output;                          // f64 feature, or a fixed-point Pxx for the anchor
 
     fn id(&self) -> SignalId;
 
@@ -461,9 +461,9 @@ These resolve the open items above enough to **build** the substrate. Spec/defin
 - **Multi-level OFI ([§4.2–4.3](#42-queue-reallocation-handling-price-moves-across-levels)) — DECIDED (spec, v1).** `OFI^(L) = Σ_{ℓ=1..L} w_ℓ · e_ℓ`, where `e_ℓ` applies the best-level event rule ([§4.1](#41-best-level-event-contribution)) to level `ℓ` **by index** (the `ℓ`-th price/size before→after); a level appearing/disappearing at index `ℓ` (book grew/shrank) contributes `+`/`−` its size. This is the Cont et al. multi-level OFI, and it reduces **exactly** to [§4.1](#41-best-level-event-contribution) at `L = 1` — the canonical anchor, verified against the best-level rule in the golden vector. The §4.2 reallocation concern (a mid-book insert/delete shifts indices and can transiently double-count a deeper level) is **accepted for v1**: it touches only deeper levels, is bounded by the decaying weight `w_ℓ`, and the `β`/R² that consumes OFI is calibrated on data regardless. A fully book-aware, price-keyed reference that satisfies §4.2 exactly needs `> L` book state and is a deferred refinement (the earlier windowed price-keyed sketch was dropped — it mishandles the touch boundary and does not reduce to §4.1). Hot-path-only accumulator → Python reads the **recorded output** ([§9.3](#93-recording-a-rust-only-hot-path-signal)), never reimplemented. Reference: CKS (2014); multi-level per Cont et al. (2023). The `β ≈ 1/(2D)` impact slope remains calibration.
 - **Multi-level weights `w_ℓ`, `u_ℓ` ([§3](#3-multi-level-imbalance), [§4.3](#43-multi-level-aggregation)) — DECIDED (prior).** Exponential decay `w_ℓ ∝ ρ^(ℓ−1)`, **`ρ = 0.5`, `L = 5`**, by level index (not price-distance) for v1. Same family for `I^(L)` and `OFI^(L)`.
 - **VPIN `V` / `n` / `σ_ΔP` ([§5.3](#53-vpin)) — DECIDED (prior).** Bucket unit = **notional USDC** (cross-asset comparable); `V = trailing-day notional / 50` (≈50 buckets/day, ELO convention), per-asset, dev placeholder until a session is recorded; **`n = 50`** buckets in the rolling window; `σ_ΔP` = stdev of bucket close-to-close `ΔP` over those `n` buckets.
-- **VPIN BVC constant ([§5.3](#53-vpin)) — DECIDED (resolves TODO-VERIFY).** The bulk-volume classifier uses the **standard-normal CDF** `Z` (Easley–López de Prado–O'Hara 2012), **behind a `Cdf` (sampling) trait** so the distribution is a swappable seam — a Student-`t(df)` impl is a drop-in future tunable, not a code change to VPIN.
-- **Trait seams (design) — DECIDED.** Each pluggable policy/decision in the substrate is a trait with a single default impl, not a hard-coded constant: the BVC distribution (`Cdf`), the multi-level weight family (`LevelWeights`, default `ExpDecay`), and the σ estimator family (`VolEstimator`, default `EwmaVol`). Reduces each to its essence and keeps the deferred/calibration choice behind an interface rather than a TODO.
-- **Shared accumulator trait (`Reseed`/`Accumulator`) — EVALUATED, deliberately NOT introduced.** A trait unifying `Cvd`/`Ofi`/`MultiOfi`/`Vpin`/`Sigma` was considered (SIGNALS §9.4 sketch) and skipped: their `update` inputs are heterogeneous (signed trade vs book touch vs top-`L` levels vs mid), `reseed` takes different args (or none, or does not exist for σ), and — decisively — **nothing consumes them polymorphically**: the `Substrate` holds each concretely with a distinct role. A unifying trait would be an abstraction with no caller (trait-for-trait's-sake), which the "be judicious" rule guards against. The genuine *policy* seams inside the accumulators (`Cdf`, `LevelWeights`, `VolEstimator`) are where traits earn their keep; the accumulators themselves stay concrete. Revisit only if a dynamic signal registry / hot-reloadable signal set appears.
+- **VPIN BVC constant ([§5.3](#53-vpin)) — DECIDED (resolves TODO-VERIFY).** The bulk-volume classifier uses the **standard-normal CDF** `Z` (Easley–López de Prado–O'Hara 2012), **behind a `CDF` (sampling) trait** so the distribution is a swappable seam — a Student-`t(df)` impl is a drop-in future tunable, not a code change to VPIN.
+- **Trait seams (design) — DECIDED.** Each pluggable policy/decision in the substrate is a trait with a single default impl, not a hard-coded constant: the BVC distribution (`CDF`), the multi-level weight family (`LevelWeights`, default `ExpDecay`), and the σ estimator family (`VolEstimator`, default `EwmaVol`). Reduces each to its essence and keeps the deferred/calibration choice behind an interface rather than a TODO.
+- **Shared accumulator trait (`Reseed`/`Accumulator`) — EVALUATED, deliberately NOT introduced.** A trait unifying `CVD`/`Ofi`/`MultiOfi`/`Vpin`/`Sigma` was considered (SIGNALS §9.4 sketch) and skipped: their `update` inputs are heterogeneous (signed trade vs book touch vs top-`L` levels vs mid), `reseed` takes different args (or none, or does not exist for σ), and — decisively — **nothing consumes them polymorphically**: the `Substrate` holds each concretely with a distinct role. A unifying trait would be an abstraction with no caller (trait-for-trait's-sake), which the "be judicious" rule guards against. The genuine *policy* seams inside the accumulators (`CDF`, `LevelWeights`, `VolEstimator`) are where traits earn their keep; the accumulators themselves stay concrete. Revisit only if a dynamic signal registry / hot-reloadable signal set appears.
 - **σ estimator + horizons ([§6](#6-volatility-σ)) — DECIDED (estimator binding, half-lives prior).** **EWMA** of mid log-returns, sampled on each BBO/touch change, with time-aware decay `λ = 2^(−Δt/halflife_h)` (per §6; true half-life — `λ = ½` at `Δt = halflife`; deterministic under irregular spacing). Half-lives **`Quote = 10s`, `Risk = 60s`, `Carry = 1800s`**; σ exposed in price units (`√v · mid`). Behind a `VolEstimator` seam (`EwmaVol` default) so realized-vol / range-based estimators are drop-ins. AS≡GLFT share `Quote` (settled).
 - **Cross-venue lead-lag ([§8](#8-cross-marketspot-lead-lag)) — DECIDED: deferred (scope).** Not built in this pass: it feeds only PREDICTION (out of scope), needs net-new external WS ingestion + a `cross_venue/` recording schema, and the leading venue is regime-dependent (TODO-VERIFY). Revisit with PREDICTION; if pursued, ingest Binance + OKX + Coinbase, record under `cross_venue/`, fit `β_LL` with Hayashi–Yoshida.
 

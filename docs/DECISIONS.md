@@ -55,20 +55,20 @@ We run several genuinely different edges (spread capture, funding carry, short-h
 
 ### Decision
 
-Model each strategy as a self-contained implementor of a common `Strategy` trait that consumes an immutable, read-only `FeatureSnapshot` plus its own inventory/position view and emits a set of `QuoteIntent`s — **desired exposure and quotes around fair value, never raw orders.** Strategies do **not** talk to the venue, the OMS, risk, or each other. A **Portfolio/Allocator** layer deterministically composes per-strategy intents into a single net **target book** per instrument (netting desired inventory, merging/deduping price levels, sizing under shared capital, resolving direction conflicts) _before_ anything reaches risk/OMS. MM is strategy #1; carry and prediction are peers. The Allocator is itself a first-class, documented, testable component.
+Model each strategy as a self-contained implementor of a common `Strategy` trait that consumes an immutable, read-only `Snapshot` plus its own inventory/position view and emits a set of `QuoteIntent`s — **desired exposure and quotes around fair value, never raw orders.** Strategies do **not** talk to the venue, the OMS, risk, or each other. A **Portfolio/Allocator** layer deterministically composes per-strategy intents into a single net **target book** per instrument (netting desired inventory, merging/deduping price levels, sizing under shared capital, resolving direction conflicts) _before_ anything reaches risk/OMS. MM is strategy #1; carry and prediction are peers. The Allocator is itself a first-class, documented, testable component.
 
 SKETCH (illustrative, not binding — field-level detail firms up at implementation):
 
 ```rust
 /// Read-only fair-value/feature view shared by all strategies for one engine tick.
 /// Borrows engine buffers; no allocation.
-pub struct FeatureSnapshot<'a> { /* microprice, mid, spread, imbalance, multi-level
+pub struct Snapshot<'a> { /* microprice, mid, spread, imbalance, multi-level
     OFI, CVD/trade-flow, VPIN-style toxicity, funding ctx (rate, next-funding,
     oracle/mark px), lead-lag; keyed by AssetId */ }
 
 /// A strategy's desired exposure + quotes; NOT an order. Expressed around fair value.
 pub struct QuoteIntent {
-    pub asset: AssetId, pub side: Side, pub price: Price, pub qty: Qty,
+    pub asset: AssetId, pub side: Side, pub price: Pxx, pub qty: Qty,
     pub maker_only: bool, pub reduce_only: bool, pub urgency: Urgency,
     pub source: StrategyId, // originating strategy tag
 }
@@ -76,8 +76,8 @@ pub struct QuoteIntent {
 pub trait Strategy {
     type Params;
     fn id(&self) -> StrategyId;
-    fn on_features(&mut self, snap: &FeatureSnapshot<'_>, inv: &InventoryView, out: &mut IntentBuf);
-    fn target_inventory(&self, snap: &FeatureSnapshot<'_>) -> SignedQty;
+    fn on_features(&mut self, snap: &Snapshot<'_>, inv: &InventoryView, out: &mut IntentBuf);
+    fn target_inventory(&self, snap: &Snapshot<'_>) -> SignedQty;
 }
 ```
 
@@ -90,7 +90,7 @@ Purity makes strategies testable in isolation and identical across live/sim/rese
 ### Consequences
 
 - We need a `QuoteIntent` rich enough to express skew, size, urgency, and reduce-only/maker-only constraints, plus a deterministic composition policy. The Allocator's conflict-resolution and weighting policy is documented and tested, not ad hoc.
-- Strategies must be pure functions of `(FeatureSnapshot, inventory, params)` wherever possible, so research and sim reproduce live decisions bit-for-bit (supports ADR-0003).
+- Strategies must be pure functions of `(Snapshot, inventory, params)` wherever possible, so research and sim reproduce live decisions bit-for-bit (supports ADR-0003).
 - `strategy` has **no** venue/OMS/risk dependency — strategies physically cannot reach the wire.
 - Composition collapses N strategies into one shared resting book per instrument; the OMS diffs that single book into a minimal `OrderPlan`.
 
@@ -186,7 +186,7 @@ Majors give the deepest books and the most reliable cross-venue lead-lag signal;
 - Instrument onboarding is a **config + validation** step (confirm `szDecimals`, `MAX_DECIMALS = 6` perp price rounding, **$10 min notional**, margin table) — not a code change.
 - Liquidity/turnover thresholds and a **review cadence** for the alt set are documented in the risk doc ([./RISK.md](./RISK.md)).
 - Capital, rate-limit budget, and open-order caps are **shared across the universe** and must be allocated per instrument by the Allocator (ADR-0002).
-- Price/Qty/Notional are fixed-point newtypes that enforce tick/lot, the HL rounding rule (≤5 sig figs **and** ≤ `MAX_DECIMALS − szDecimals` decimals), and the $10 min-notional at the type level — never `f64` on the order path.
+- Pxx/Qty/Notional are fixed-point newtypes that enforce tick/lot, the HL rounding rule (≤5 sig figs **and** ≤ `MAX_DECIMALS − szDecimals` decimals), and the $10 min-notional at the type level — never `f64` on the order path.
 
 ### Alternatives considered
 

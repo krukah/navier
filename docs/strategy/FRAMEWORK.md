@@ -2,7 +2,7 @@
 
 > Canon: see [ADR-0002](../DECISIONS.md#adr-0002) (strategies first-class, distinct, composable), [ADR-0006](../DECISIONS.md#adr-0006) (the three edge theses), and [ADR-0003](../DECISIONS.md#adr-0003) (live/sim/research parity). Terminology is defined once in [../../GLOSSARY.md](../GLOSSARY.md) and used verbatim here. This document is a **spec**, not implementation; every Rust block is a **SKETCH** — illustrative shape, not compiled, not binding at field level (per [ADR-0004](../DECISIONS.md#adr-0004)).
 
-This is the heart of the system. Everything else — the [runtime](../RUNTIME.md), the [venue layer](../venue/HYPERLIQUID.md), the [OMS](../OMS.md) — exists to deliver a clean `FeatureSnapshot` to strategies and to faithfully execute the composed quotes that come back. This document specifies the contract: how signals are computed once and shared, how strategies consume them as pure functions, how distinct strategies stay self-contained yet compose into one set of resting orders per instrument, and how the whole thing is parameterized and hot-reloaded.
+This is the heart of the system. Everything else — the [runtime](../RUNTIME.md), the [venue layer](../venue/HYPERLIQUID.md), the [OMS](../OMS.md) — exists to deliver a clean `Snapshot` to strategies and to faithfully execute the composed quotes that come back. This document specifies the contract: how signals are computed once and shared, how strategies consume them as pure functions, how distinct strategies stay self-contained yet compose into one set of resting orders per instrument, and how the whole thing is parameterized and hot-reloaded.
 
 ## 0. The compositional thesis (why this shape)
 
@@ -11,7 +11,7 @@ The instinct comes from game solvers: a solver is not a monolith, it is a small 
 navier is built on the same instinct, transposed to market making:
 
 - **Signals are the abstraction layer** — composable, cacheable, pure-ish functions over the book/trade/funding streams that bucket raw microstructure into a compact, shared fair-value-and-feature view ([§2](#2-the-signal-substrate)). Every strategy reads the _same_ abstraction. No strategy recomputes microprice; no two strategies disagree about fair value.
-- **A `Strategy` is the local update rule** — a pure function of `(FeatureSnapshot, InventoryView, Params) → QuoteIntent`s ([§3](#3-the-strategy-trait)). Like a CFR node update, it is identical in live, sim, and research, and that identity is the thing that makes a backtest believable ([ADR-0003](../DECISIONS.md#adr-0003)).
+- **A `Strategy` is the local update rule** — a pure function of `(Snapshot, InventoryView, Params) → QuoteIntent`s ([§3](#3-the-strategy-trait)). Like a CFR node update, it is identical in live, sim, and research, and that identity is the thing that makes a backtest believable ([ADR-0003](../DECISIONS.md#adr-0003)).
 - **The Allocator is the composition operator** — the deterministic fold that takes N strategies' intents and produces one net target book per instrument ([§4](#4-composition-the-allocator)). It is the analogue of the tree walk that composes per-node regrets into a coherent profile: the strategies do not know about each other; composition happens once, in one documented place.
 
 The payoff is the same payoff CFR gets from purity: testability in isolation, reproducibility across contexts, and the ability to add a strategy (or a signal) without touching the others or the execution machinery. MM is strategy #1; CARRY and PREDICTION are peers ([ADR-0006](../DECISIONS.md#adr-0006)). They are _genuinely distinct_ in objective — spread under inventory risk, funding basis, short-horizon edge — yet they all reduce to "desired exposure + desired quotes around a fair value," which is exactly why they compose.
@@ -26,7 +26,7 @@ flowchart TB
     s1 --> s2["[2] recompute affected signals<br/>(signal)"]
     s2 --> s3["[3] update InventoryView from own fills<br/>(oms loopback)"]
     s3 --> s4
-    snap["FeatureSnapshot"] -.-> s4
+    snap["Snapshot"] -.-> s4
     subgraph s4["[4] for each enabled Strategy — on_features(&snap, &inv, &mut buf) · strategy"]
         direction TB
         mm["MM ─▶ QuoteIntents"]
@@ -41,19 +41,19 @@ flowchart TB
 
 Three hard rules the framework lives under, inherited from the canon ([conventions](../DECISIONS.md#conventions)):
 
-1. **Strategies are pure and reach nothing.** A `Strategy` sees a read-only `FeatureSnapshot`, a read-only `InventoryView`, and its own `Params`. It cannot touch the venue, the OMS, [risk](../ARCHITECTURE.md), or another strategy. It emits `QuoteIntent`s, never wire actions. This is what makes it a CFR-style local rule.
-2. **Allocation-free in the loop.** Strategies write into a reused `IntentBuf`; the `FeatureSnapshot` borrows engine buffers; the Allocator works in pre-sized scratch. `smallvec` for bounded inline collections, a `bumpalo` arena bulk-reset each tick for transients. No global allocator hits inside steps 3–6.
-3. **Float in, newtype out.** Signal and strategy math may use `f64` internally; every value that leaves a strategy as a `QuoteIntent` price/size is converted to a tick/lot-valid [base](../ARCHITECTURE.md) `Price`/`Qty` newtype, which enforces HL rounding (≤5 sig figs **and** ≤ `MAX_DECIMALS−szDecimals` decimals, `MAX_DECIMALS=6` for perps) and the $10 min-notional at the type level. See [../HYPERLIQUID.md](../venue/HYPERLIQUID.md#price-rounding).
+1. **Strategies are pure and reach nothing.** A `Strategy` sees a read-only `Snapshot`, a read-only `InventoryView`, and its own `Params`. It cannot touch the venue, the OMS, [risk](../ARCHITECTURE.md), or another strategy. It emits `QuoteIntent`s, never wire actions. This is what makes it a CFR-style local rule.
+2. **Allocation-free in the loop.** Strategies write into a reused `IntentBuf`; the `Snapshot` borrows engine buffers; the Allocator works in pre-sized scratch. `smallvec` for bounded inline collections, a `bumpalo` arena bulk-reset each tick for transients. No global allocator hits inside steps 3–6.
+3. **Float in, newtype out.** Signal and strategy math may use `f64` internally; every value that leaves a strategy as a `QuoteIntent` price/size is converted to a tick/lot-valid [base](../ARCHITECTURE.md) `Pxx`/`Qty` newtype, which enforces HL rounding (≤5 sig figs **and** ≤ `MAX_DECIMALS−szDecimals` decimals, `MAX_DECIMALS=6` for perps) and the $10 min-notional at the type level. See [../HYPERLIQUID.md](../venue/HYPERLIQUID.md#price-rounding).
 
 ## 2. The signal substrate
 
-A single shared substrate ([signal](../ARCHITECTURE.md)) computes every feature **once per affected event** into an immutable `FeatureSnapshot`, so all strategies see one consistent fair value and feature set. This is the parity contract ([ADR-0003](../DECISIONS.md#adr-0003)): a signal's definition is identical in live Rust and in the Python/Polars research that reads recorded data. Full signal mathematics live in [../SIGNALS.md](../SIGNALS.md); this section specifies how signals behave _as a substrate_ — composable, cacheable, pure-ish — and what the framework guarantees about them.
+A single shared substrate ([signal](../ARCHITECTURE.md)) computes every feature **once per affected event** into an immutable `Snapshot`, so all strategies see one consistent fair value and feature set. This is the parity contract ([ADR-0003](../DECISIONS.md#adr-0003)): a signal's definition is identical in live Rust and in the Python/Polars research that reads recorded data. Full signal mathematics live in [../SIGNALS.md](../SIGNALS.md); this section specifies how signals behave _as a substrate_ — composable, cacheable, pure-ish — and what the framework guarantees about them.
 
 ### 2.1 Signals as composable, cacheable, pure-ish functions
 
 A signal is conceptually `fn(stream state) -> value`, but the streams are high-rate and the engine is allocation- and syscall-free, so signals are realized as **incrementally-updated accumulators** with a pure _read_ and an impure-but-local _update_:
 
-- **Pure read.** Reading a signal's current value out of the `FeatureSnapshot` is a pure projection of substrate state. Two reads in the same tick return the same value; strategies cannot perturb it.
+- **Pure read.** Reading a signal's current value out of the `Snapshot` is a pure projection of substrate state. Two reads in the same tick return the same value; strategies cannot perturb it.
 - **Local update.** `update(&mut self, event)` folds one `MarketEvent` into the accumulator. It is "pure-ish": deterministic in `(prior state, event)`, no I/O, no clock except the injectable engine `Clock`, no allocation. Given the same event stream from the same seed state it produces the same trajectory — the property the [sim](../ARCHITECTURE.md) parity harness asserts.
 - **Cacheable / memoized within a tick.** A derived signal (e.g. microprice) is computed once when its inputs change and cached for the rest of the tick. Strategies that all want microprice pay for it once. This is the same memoization discipline as caching infoset abstractions in a solver: compute the bucket once, read it many times.
 - **Composable.** Signals form a small DAG: `imbalance` and `spread` feed `microprice`; per-level OFI feeds aggregate OFI; trades feed CVD and VPIN; funding/asset-ctx feeds the carry context. The substrate recomputes only the sub-DAG touched by the current event batch (dirty-flag propagation), never the whole set.
@@ -83,30 +83,30 @@ P^micro   = M + g(I, S)                        # g estimated, NOT closed-form (s
 
 `g(I,S)` is the data-estimated adjustment (Stoikov's Markov-chain limit of `E[M_{t+i} | I, S]`); `wmid` is the analytic first cut. The substrate exposes both so research can compare; live MM centers on `P^micro`. See [../SIGNALS.md](../SIGNALS.md#microprice).
 
-### 2.3 The `FeatureSnapshot` (SKETCH)
+### 2.3 The `Snapshot` (SKETCH)
 
 ```rust
 // SKETCH — illustrative shape, not binding (ADR-0004).
 // Read-only fair-value/feature view shared by all strategies for ONE engine tick.
 // Borrows engine buffers; constructed once per tick, never allocated per-strategy.
-pub struct FeatureSnapshot<'a> {
+pub struct Snapshot<'a> {
     // keyed/indexed by AssetId; below is the per-instrument view a strategy reads.
     fair: &'a FairValue,        // microprice (anchor), mid, spread
     book: &'a BookFeatures,     // imbalance I (best + multi-level), depth ladders
     flow: &'a FlowFeatures,     // multi-level OFI, signed CVD/trade-flow
     tox:  &'a Toxicity,         // VPIN-style gauge, recent burst flags
     vol:  &'a Volatility,       // short-horizon σ (per horizon)
-    fund: &'a FundingCtx,       // HL hourly rate on ORACLE px, next-funding time, oracle vs mark
+    fund: &'a Funding,       // HL hourly rate on ORACLE px, next-funding time, oracle vs mark
     lead: &'a LeadLag,          // leading-venue microprice + estimated betas/horizons
     t_engine: EngineInstant,    // monotonic TSC read at tick entry (injectable Clock)
 }
 
-impl<'a> FeatureSnapshot<'a> {
-    pub fn microprice(&self, a: AssetId) -> Price;     // the quote-centering anchor
+impl<'a> Snapshot<'a> {
+    pub fn microprice(&self, a: AssetId) -> Pxx;     // the quote-centering anchor
     pub fn sigma(&self, a: AssetId, h: Horizon) -> f64;
     pub fn ofi(&self, a: AssetId, levels: u8) -> f64;
-    pub fn funding(&self, a: AssetId) -> FundingCtx;   // rate (hourly, oracle px), next ts
-    pub fn lead_microprice(&self, a: AssetId) -> Option<Price>;
+    pub fn funding(&self, a: AssetId) -> Funding;   // rate (hourly, oracle px), next ts
+    pub fn lead_microprice(&self, a: AssetId) -> Option<Pxx>;
     // ... pure projections; no &mut self, no interior mutability that strategies can reach.
 }
 ```
@@ -115,7 +115,7 @@ A signal that is **Rust-only on the hot path** (an accumulator too hot to reimpl
 
 ## 3. The `Strategy` trait
 
-A `Strategy` is a first-class, self-contained, pure implementor of one trait. It maps `(FeatureSnapshot, InventoryView, Params)` to a set of `QuoteIntent`s and a desired exposure. It is the unit you write, test, calibrate, and toggle independently.
+A `Strategy` is a first-class, self-contained, pure implementor of one trait. It maps `(Snapshot, InventoryView, Params)` to a set of `QuoteIntent`s and a desired exposure. It is the unit you write, test, calibrate, and toggle independently.
 
 ### 3.1 The trait (SKETCH)
 
@@ -126,7 +126,7 @@ A `Strategy` is a first-class, self-contained, pure implementor of one trait. It
 pub struct QuoteIntent {
     pub asset:       AssetId,
     pub side:        Side,
-    pub price:       Price,        // tick-valid newtype; centered on FeatureSnapshot fair value
+    pub price:       Pxx,        // tick-valid newtype; centered on Snapshot fair value
     pub qty:         Qty,          // lot-valid newtype; ≥ $10 notional enforced downstream
     pub maker_only:  bool,         // MM/CARRY: true (Alo). PREDICTION may set false for a take.
     pub reduce_only: bool,
@@ -146,12 +146,12 @@ pub trait Strategy {
 
     /// THE local rule. Pure in (snap, inv, self.params). No I/O, no alloc, no clock
     /// except via snap.t_engine. Writes desired quotes into `out`.
-    fn on_features(&mut self, snap: &FeatureSnapshot<'_>, inv: &InventoryView, out: &mut IntentBuf);
+    fn on_features(&mut self, snap: &Snapshot<'_>, inv: &InventoryView, out: &mut IntentBuf);
 
     /// Desired signed exposure this strategy wants for an instrument, independent of its
     /// quote ladder. The Allocator sums these into a net target inventory. (e.g. CARRY tilts
     /// toward the side that collects funding; MM targets ~0 or a carry-biased anchor.)
-    fn target_inventory(&self, snap: &FeatureSnapshot<'_>, a: AssetId) -> SignedQty;
+    fn target_inventory(&self, snap: &Snapshot<'_>, a: AssetId) -> SignedQty;
 
     /// Optional: reload params atomically between ticks (§6). Default: swap self.params.
     fn reload(&mut self, params: Self::Params);
@@ -255,7 +255,7 @@ The reload path is control-plane work; the engine only does an atomic pointer re
 
 Because a `Strategy` is a pure function and a signal is a deterministic accumulator, three levels of test fall out for free, mirroring how a CFR update is tested in isolation, in a sampled rollout, and in the full solve:
 
-1. **Unit** — each signal and each strategy tested as a pure function: hand-built `FeatureSnapshot` + `InventoryView` + `Params` → assert exact `QuoteIntent`s. No engine, no venue.
+1. **Unit** — each signal and each strategy tested as a pure function: hand-built `Snapshot` + `InventoryView` + `Params` → assert exact `QuoteIntent`s. No engine, no venue.
 2. **Composition** — feed crafted multi-strategy intents to the Allocator → assert the exact net target book (netting, dedupe, conflict policy, budget clamps, tick/lot/min-notional). The Allocator is itself a unit-testable pure fold.
 3. **Replay-parity** — the first-class CI artifact ([ADR-0003](../DECISIONS.md#adr-0003)): [sim](../ARCHITECTURE.md) replays a recorded session through the **same** [signal](../ARCHITECTURE.md)/[strategy](../ARCHITECTURE.md)/[risk](../ARCHITECTURE.md)/[oms](../ARCHITECTURE.md) code paths, driven by a virtual `Clock`, and asserts that signals and intents match what was emitted live, tick-for-tick. A Python/Polars recomputation of a signal must equal the Rust live value within a documented tolerance. Drift here is a build failure, not a footnote. See [../SIM.md](../RESEARCH.md).
 

@@ -15,7 +15,7 @@ strategies → Allocator (compose) → risk (gate) → OMS (diff) → egress rin
 The gate sits inside the engine spin loop (step 7 of the hot path in [./RUNTIME.md](./RUNTIME.md)): after composition, before OMS diffing. Consequences:
 
 - **It is allocation-free and syscall-free in steady state.** Limits live in pre-sized, core-local structures. No `.await`, no lock, no heap hit. Volatility-driven recomputation reuses owned buffers.
-- **It is deterministic.** Same `(composed target, inventory view, FeatureSnapshot, limit config, risk state)` → same decision. This is the parity invariant ([ADR-0003](./DECISIONS.md#adr-0003)): the gate runs identically in live, [./SIM.md](./RESEARCH.md) replay, and research, because it reads the same `base` types and the same `Clock`.
+- **It is deterministic.** Same `(composed target, inventory view, Snapshot, limit config, risk state)` → same decision. This is the parity invariant ([ADR-0003](./DECISIONS.md#adr-0003)): the gate runs identically in live, [./SIM.md](./RESEARCH.md) replay, and research, because it reads the same `base` types and the same `Clock`.
 - **It is the single chokepoint.** There is no "fast path" around risk. A strategy cannot reach the wire ([ADR-0002](./DECISIONS.md#adr-0002) consequence). The gate is the last place exposure is bounded inside our box before the venue-side `scheduleCancel` dead-man's switch becomes the only remaining backstop.
 
 The gate consumes signals (`signal`) for volatility and toxicity, hence `risk` depends on `base` and `signal` only — never on a strategy, never on `hyperliquid`.
@@ -45,7 +45,7 @@ pub trait RiskGate {
         asset: AssetId,
         target: &mut TargetBook,        // composed maker quotes (clamped/scaled/vetoed in place)
         inv: &InventoryView,            // looped-back fills → current position
-        snap: &FeatureSnapshot<'_>,     // mark/oracle, sigma, VPIN, OFI, funding ctx
+        snap: &Snapshot<'_>,     // mark/oracle, sigma, VPIN, OFI, funding ctx
         now: EngineTime,                // injectable Clock (TSC-backed; virtual in sim)
     ) -> Verdict;
 
@@ -169,7 +169,7 @@ If `margin_buffer` falls below `margin_buffer_min`, posture escalates to `Defens
 
 ## 4. Toxicity, volatility, and predictive widening
 
-The gate is not only a static limiter; it widens/pulls defensively on signal. These hooks read `FeatureSnapshot` (`signal`) and modulate clamps. They overlap with MM's own adverse-selection widening ([./MARKET_MAKING.md](./strategy/MARKET_MAKING.md)) but live in risk as a _floor_: even if a strategy fails to widen, the gate does.
+The gate is not only a static limiter; it widens/pulls defensively on signal. These hooks read `Snapshot` (`signal`) and modulate clamps. They overlap with MM's own adverse-selection widening ([./MARKET_MAKING.md](./strategy/MARKET_MAKING.md)) but live in risk as a _floor_: even if a strategy fails to widen, the gate does.
 
 ### 4.1 Volatility scaling
 
@@ -297,7 +297,7 @@ Clock skew matters because nonces must be ms timestamps within `(T−2d, T+1d)` 
 
 ### 7.4 Funding-spike handling
 
-HL funding is **hourly**, paid on the **oracle** price (not mark, not Binance's 8h convention — [../GLOSSARY.md](./GLOSSARY.md), [./HYPERLIQUID.md](./venue/HYPERLIQUID.md)): `payment = size · oracle_px · rate`, with `F = avg_premium + clamp(interest − premium, ±0.0005)`, capped at 4%/hour. The gate watches the predicted/observed funding context in `FeatureSnapshot`:
+HL funding is **hourly**, paid on the **oracle** price (not mark, not Binance's 8h convention — [../GLOSSARY.md](./GLOSSARY.md), [./HYPERLIQUID.md](./venue/HYPERLIQUID.md)): `payment = size · oracle_px · rate`, with `F = avg_premium + clamp(interest − premium, ±0.0005)`, capped at 4%/hour. The gate watches the predicted/observed funding context in `Snapshot`:
 
 ```
 expected_funding_cost = |q| · oracle_px · F        # per hour, on current inventory

@@ -13,12 +13,12 @@ Every diagram below speaks the same three-channel language. Each channel carries
 so the diagrams read richly alone and cohere when read together — a crate keeps its colour from
 the DAG through the spin loop, the substrate, and the parity gate.
 
-| channel         | encodes             | values                                                                                                                        |
-| --------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| channel         | encodes             | values                                                                                                                                 |
+| --------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | **fill colour** | owning crate family | `base`/`vitals` · `book`/`signal` · `venue`/`hyperliquid` · `strategy`/`risk` · `oms`/`record` · `engine` · `sim` · `app` · `research` |
-| **shape**       | node role           | hexagon = trait/seam · rounded = impl · stadium = data/buffer · rectangle = module/stage · parallelogram = boundary/ring      |
-| **border**      | lifecycle           | thick = hot path (engine thread) · dashed = future/placeholder · plain = live & built                                         |
-| **dashed edge** | _not_ data flow     | a parity / equivalence assertion                                                                                              |
+| **shape**       | node role           | hexagon = trait/seam · rounded = impl · stadium = data/buffer · rectangle = module/stage · parallelogram = boundary/ring               |
+| **border**      | lifecycle           | thick = hot path (engine thread) · dashed = future/placeholder · plain = live & built                                                  |
+| **dashed edge** | _not_ data flow     | a parity / equivalence assertion                                                                                                       |
 
 So: all traits share the hexagon shape; all spin-loop stages share the thick hot-path border;
 colour tells you which crate owns the thing in every diagram. Each panel below is a controlled
@@ -128,7 +128,7 @@ graph TD
 One tick, on the core-pinned engine thread, allocation-free in steady state (RUNTIME §3). It's a
 **DAG, not a strict line**: `drain` (1) splits the batch by event type — market data down the
 `book → signal` chain (2→3), our own fills into `inventory` (4) — and both branches **rejoin at the
-strategies** (5), which read the `FeatureSnapshot` and the inventory view together. From there it's
+strategies** (5), which read the `Snapshot` and the inventory view together. From there it's
 linear: `allocate → risk-gate → diff → egress`. (In the code these are one per-event routing pass, not
 separate steps; the numbering is RUNTIME §3's logical order.) Each box reads **`verb → Output (crate)`**
 — a lowercase action, the `CamelCase` type it produces (or a plain concept), and the owning crate
@@ -144,7 +144,7 @@ flowchart TB
     ing[/"ingress ring"/]:::kEngine
     s1["1 · drain →<br/>MarketEvents (engine)"]:::kEngine
     s2["2 · apply →<br/>Book (book)"]:::kSub
-    s3["3 · compute →<br/>FeatureSnapshot (signal)"]:::kSub
+    s3["3 · compute →<br/>Snapshot (signal)"]:::kSub
     s4["4 · fold fills →<br/>inventory (engine)"]:::kEngine
     s5["5 · run →<br/>IntentBuf (strategy)"]:::kDecide
     s6["6 · allocate →<br/>TargetBook (strategy)"]:::kDecide
@@ -211,7 +211,7 @@ flowchart TB
         direction LR
         subgraph gSignal["signal"]
             direction LR
-            Cdf{{"Cdf"}}:::kSub --> StandardNormal("StandardNormal"):::kSub & StudentT("Student-t"):::kSub
+            CDF{{"CDF"}}:::kSub --> Normal("Normal"):::kSub & StudentT("Student-t"):::kSub
             LevelWeights{{"LevelWeights"}}:::kSub --> ExpDecay("ExpDecay"):::kSub
             VolEstimator{{"VolEstimator"}}:::kSub --> EwmaVol("EwmaVol"):::kSub
         end
@@ -223,7 +223,7 @@ flowchart TB
         end
         subgraph gRisk["risk"]
             direction LR
-            RiskCheck{{"RiskCheck"}}:::kDecide --> PriceBand("PriceBand"):::kDecide & FatFinger("FatFinger"):::kDecide & ReduceOnly("ReduceOnly"):::kDecide & InventoryCap("InventoryCap"):::kDecide & MinNotional("MinNotional"):::kDecide
+            RiskCheck{{"RiskCheck"}}:::kDecide --> PxxBand("PriceBand"):::kDecide & FatFinger("FatFinger"):::kDecide & ReduceOnly("ReduceOnly"):::kDecide & InventoryCap("InventoryCap"):::kDecide & MinNotional("MinNotional"):::kDecide
         end
         gSignal ~~~ gStrat
         gStrat ~~~ gRisk
@@ -252,7 +252,7 @@ flowchart TB
 ## 4. The signal substrate
 
 `signal::Substrate` owns per-instrument book reconstruction + the accumulators, and
-materializes the two per-tick buffers a `FeatureSnapshot` borrows. The closed-form `Fair`
+materializes the two per-tick buffers a `Snapshot` borrows. The closed-form `Fair`
 (microprice/mid/spread/imbalance) and the derived `Features` (the stateful signals).
 
 Everything inside is `signal`-teal — one crate. Shape carries the internal structure: the three
@@ -266,16 +266,16 @@ flowchart TD
     subgraph Substrate["signal::Substrate"]
         subgraph AssetSignals["per AssetId — AssetSignals"]
             Book["Book"]:::kSub
-            Cvd["Cvd"]:::kSub
+            CVD["CVD"]:::kSub
             MultiOfi{{"MultiOfi ·<br/>LevelWeights seam"}}:::kSub
-            Vpin{{"Vpin ·<br/>Cdf seam"}}:::kSub
+            Vpin{{"Vpin ·<br/>CDF seam"}}:::kSub
             Sigma{{"Sigma ·<br/>VolEstimator seam"}}:::kSub
-            FundingCtx["FundingCtx"]:::kSub
+            Funding["Funding"]:::kSub
         end
     end
     fairbuf(["Fair buffer<br/>(closed-form)"]):::kSub
     featbuf(["Features buffer<br/>(derived)"]):::kSub
-    snap(["FeatureSnapshot<br/>(read-only, by AssetId)"]):::kSub
+    snap(["Snapshot<br/>(read-only, by AssetId)"]):::kSub
     consumers["strategies + risk<br/>read by AssetId"]:::kDecide
 
     cfg --> Substrate
@@ -427,7 +427,7 @@ flowchart TD
     jrnl(["tier-1 journal<br/>navier record"]):::kExec
     arch(["HL l2Book archive (.lz4)"]):::kExec
     s3(["Reservoir fills<br/>S3 requester-pays"]):::kExec
-    sig(["signal-output CSV<br/>navier signals · archive-signals"]):::kApp
+    sig(["signal-output CSV<br/>navier signals · archive"]):::kApp
 
     cal("calibrate<br/>VPIN bucket · σ/spread · OFI β"):::kResearch
     mic("microprice<br/>g(I,S) forward-drift"):::kResearch

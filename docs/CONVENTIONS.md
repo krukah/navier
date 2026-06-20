@@ -35,7 +35,7 @@ No bare primitive crosses a public boundary if it carries a unit, an identity, o
 
 ```rust
 // SKETCH — base. Shapes only; field/repr detail not binding.
-pub struct Price(/* fixed-point, tick-aware */);
+pub struct Pxx(/* fixed-point, tick-aware */);
 pub struct Qty(/* fixed-point, lot-aware */);
 pub struct Notional(/* fixed-point */);
 
@@ -48,7 +48,7 @@ pub struct SignedQty(/* Qty + Side, or a signed fixed-point */); // inventory / 
 
 Rules:
 
-- **`Price`, `Qty`, `Notional` are fixed-point integer-backed newtypes.** Never `f64` for a price or a size that touches an intent, a target book, an `OrderPlan`, the OMS, the recorder, or the wire. Binary floating point cannot represent decimal ticks exactly; accumulating fills in `f64` drifts. Use an integer mantissa scaled per instrument. **TODO-VERIFY**: choose the backing representation — fixed scale `i64` mantissa vs a decimal crate (`rust_decimal`) vs a hand-rolled `i128` scaled type — benchmarked against the hot-loop alloc/branch budget. Whatever is chosen, arithmetic is checked or saturating, never silently wrapping.
+- **`Pxx`, `Qty`, `Notional` are fixed-point integer-backed newtypes.** Never `f64` for a price or a size that touches an intent, a target book, an `OrderPlan`, the OMS, the recorder, or the wire. Binary floating point cannot represent decimal ticks exactly; accumulating fills in `f64` drifts. Use an integer mantissa scaled per instrument. **TODO-VERIFY**: choose the backing representation — fixed scale `i64` mantissa vs a decimal crate (`rust_decimal`) vs a hand-rolled `i128` scaled type — benchmarked against the hot-loop alloc/branch budget. Whatever is chosen, arithmetic is checked or saturating, never silently wrapping.
 - **Float is permitted only inside signal/strategy math** (`signal` feature computation, AS/GLFT reservation-price arithmetic). The moment a value leaves a strategy as part of a `QuoteIntent`, it is converted to a tick/lot-valid newtype. Conversion is the _only_ place rounding happens, and it is a fallible, explicit call — see below.
 - **`AssetId`, `Cloid`, `Oid` are distinct newtypes** and are not interchangeable, not `usize`, not raw `u*` at call sites. The OMS keys believed resting state by `Cloid`/`Oid`; mixing them is a class of bug we delete at compile time.
 - `Side` is an enum, never a `bool` or a sign-carrying integer at API boundaries. `SignedQty` carries direction for inventory and `target_inventory`.
@@ -57,14 +57,14 @@ Rules:
 
 Tick/lot/precision rounding and the min-notional floor are enforced where a newtype is built from raw math, and nowhere else. HL price rounding is: **≤5 significant figures AND ≤ `MAX_DECIMALS − szDecimals` decimal places, with `MAX_DECIMALS = 6` for perps**; min order notional is **`$10`**. (See [./HYPERLIQUID.md](./venue/HYPERLIQUID.md) for the authoritative statement and **TODO-VERIFY** of edge cases.)
 
-The instrument is the factory for its own valid prices/sizes: it owns the tick rules, so it mints `Price`/`Qty` and the rounding terminal reads at the call site. This keeps `(instrument, rounding)` encapsulated rather than threaded as positional args.
+The instrument is the factory for its own valid prices/sizes: it owns the tick rules, so it mints `Pxx`/`Qty` and the rounding terminal reads at the call site. This keeps `(instrument, rounding)` encapsulated rather than threaded as positional args.
 
 ```rust
 // fallible, rounded construction via the Instrument factory builder.
 let bid = inst.price(raw).passive(Side::Bid)?;   // bid→down, ask→up — never round through the spread
 let px  = inst.price(raw).nearest()?;            // also: .down() / .up() / .rounding(mode)
 let sz  = inst.qty(raw).down()?;                 // never over-size
-// enforces ≤5 sig figs AND ≤ (MAX_DECIMALS − szDecimals) decimals (Price), szDecimals (Qty).
+// enforces ≤5 sig figs AND ≤ (MAX_DECIMALS − szDecimals) decimals (Pxx), szDecimals (Qty).
 // Notional floor checked at intent → target-book conversion, not deep in the wire layer.
 ```
 
@@ -141,7 +141,7 @@ Determinism is a correctness property, not a nicety (ADR-0003, canon `crossCutti
 - No wall-clock, no `HashMap` iteration order, no thread-timing, no RNG-without-seeded-injectable-source inside a decision. Iterate ordered collections (`BTreeMap`) or sort explicitly where order matters for output.
 - All nondeterminism is injected behind a trait so sim/tests substitute it: `Clock` (virtual clock in sim), any randomness (seeded), any external feed (recorded in sim).
 - **Signal definitions are the parity contract.** A feature computed in `signal` (Rust) must equal the feature computed in Python/Polars on the recorded data. Where a signal is Rust-only on the hot path, Python **reads its recorded output** rather than reimplementing it — never two implementations of one signal. See [./SIGNALS.md](./SIGNALS.md) and [./RESEARCH.md](./RESEARCH.md).
-- Strategies are **pure functions** of `(FeatureSnapshot, InventoryView, Params)` wherever possible (ADR-0002), so research and sim reproduce live decisions. Hidden mutable state in a strategy that is not part of its declared params is a parity bug.
+- Strategies are **pure functions** of `(Snapshot, InventoryView, Params)` wherever possible (ADR-0002), so research and sim reproduce live decisions. Hidden mutable state in a strategy that is not part of its declared params is a parity bug.
 - The recorded on-disk format (`record`) carries **monotonic + wall + venue timestamps** on every event so sim/research reconstruct ordering deterministically. The format is versioned and self-describing; see [./RECORDING.md](./RESEARCH.md).
 
 ---
@@ -163,7 +163,7 @@ Observability lives on the **control plane and a dedicated low-priority drain**,
 
 Layered, with parity as the apex. Each layer is a CI gate.
 
-1. **Unit tests** — every signal and every strategy as a **pure function**. Given a fixed `FeatureSnapshot` / `InventoryView` / `Params`, assert exact intents/features. The Allocator is unit-tested as a first-class component: opposing intents net (consistent with HL STP "expire maker"), same-side levels dedupe/aggregate, conflicts resolve per the documented priority policy, output respects tick/lot and `$10` min-notional. Newtype rounding/min-notional constructors are unit-tested at boundaries (just-below/just-above a tick, sub-`$10` notional, max-sig-fig edge).
+1. **Unit tests** — every signal and every strategy as a **pure function**. Given a fixed `Snapshot` / `InventoryView` / `Params`, assert exact intents/features. The Allocator is unit-tested as a first-class component: opposing intents net (consistent with HL STP "expire maker"), same-side levels dedupe/aggregate, conflicts resolve per the documented priority policy, output respects tick/lot and `$10` min-notional. Newtype rounding/min-notional constructors are unit-tested at boundaries (just-below/just-above a tick, sub-`$10` notional, max-sig-fig edge).
 2. **Property tests** — `proptest`/`quickcheck` for invariants that must hold over all inputs: newtype round-trip and rounding monotonicity; book reconstruction invariants (bids strictly below asks, no crossed book after applying any snapshot+diff sequence); OMS diff produces a plan that, applied to believed state, yields exactly the target book; Allocator composition is order-independent where the policy claims it is. **TODO-VERIFY**: settle on `proptest` vs `quickcheck` (lean `proptest` for shrinking + the `proptest-derive` ergonomics).
 3. **Golden / snapshot tests** — for serialization that is signature-critical: msgpack action bytes, EIP-712 signing payloads, JSON we emit, the recorded on-disk format. Use `insta` (or committed golden fixtures). A change to a golden file is a deliberate, reviewed event because the bytes are what the venue verifies. See [./HYPERLIQUID.md](./venue/HYPERLIQUID.md).
 4. **Replay / parity tests (apex, first-class CI artifact)** — `sim` replays a recorded session through the **same** `signal` / `strategy` / `risk` / `oms` code paths used live, with a virtual `Clock`, and asserts that signals and intents match the live-recorded ones bit-for-bit (within a documented tolerance for float-derived features). This is the guarantee that a Python-researched signal behaves identically in live Rust (ADR-0003). It runs in CI on a committed reference session. See [./RESEARCH.md](./RESEARCH.md) and [./SIMULATION.md](./RESEARCH.md).
@@ -242,7 +242,7 @@ Applies to **every** Rust file in the repo. `cargo fmt` does not enforce most of
 - **Method chains over serial reassignment.** The cleanest fn is one chained statement.
 - **Iterators over explicit `for`/`while`/`loop`.** Use chained iterators + short closures; explicit loops only for side effects, mutation, or `async`.
 - **No needless type hints.** Let inference work; reach for turbofish when it fails, explicit hints only as last resort.
-- **Use the `base` newtypes** (`Price`/`Qty`/`Notional`/`SignedQty`/`Side`) — never bare `f64`/integers for money, size, or direction on the order path (§1). Float lives only inside signal/strategy math.
+- **Use the `base` newtypes** (`Pxx`/`Qty`/`Notional`/`SignedQty`/`Side`) — never bare `f64`/integers for money, size, or direction on the order path (§1). Float lives only inside signal/strategy math.
 - **`where` clauses for trait bounds**, never inline `<T: Bound>`.
 - **No `pub` fields.** Expose data through shallow one-liner accessors returning `&T`/`&mut T` (or a `Copy` for small newtypes). Preserves encapsulation; makes refactoring internals painless.
 - **Re-export from the parent module.** A `pub` symbol's parent `lib.rs`/`mod` re-exports it (`mod foo; pub use foo::*;`) unless it collides.
@@ -256,7 +256,7 @@ Applies to **every** Rust file in the repo. `cargo fmt` does not enforce most of
 
 ## 11. Trait seams
 
-A **pluggable policy, decision, or dependency** is a trait with a default impl — **even when there is only one impl today**. The trait makes it hot-swappable, reduces it to its essence (the minimal interface), and parks a deferred/calibration choice behind an interface instead of a TODO. **Be judicious:** plain data (`Price`/`Qty`/`Notional`/`Level`/`Exec`/`TargetBook`/`QuoteIntent`/`Features`/`FeatureRow`) stays an accessor struct, and a set of similar-looking types with heterogeneous signatures and no polymorphic consumer is *not* a seam (a trait there is abstraction without a caller). One trait per file (§10).
+A **pluggable policy, decision, or dependency** is a trait with a default impl — **even when there is only one impl today**. The trait makes it hot-swappable, reduces it to its essence (the minimal interface), and parks a deferred/calibration choice behind an interface instead of a TODO. **Be judicious:** plain data (`Pxx`/`Qty`/`Notional`/`Level`/`Exec`/`TargetBook`/`QuoteIntent`/`Features`/`FeatureRow`) stays an accessor struct, and a set of similar-looking types with heterogeneous signatures and no polymorphic consumer is *not* a seam (a trait there is abstraction without a caller). One trait per file (§10).
 
 The current seams (trait → default impl → what varies):
 
@@ -268,7 +268,7 @@ The current seams (trait → default impl → what varies):
 | `Allocator` | strategy | `Portfolio` | composition operator |
 | `ConflictPolicy` | strategy | `SumMerge` | same-level priority/weighting (ALLOCATOR §4.2, open) |
 | `RiskCheck` | risk | `PriceBand`/`FatFinger`/`ReduceOnly`/`InventoryCap`/`MinNotional` | the pre-trade checks (compose more) |
-| `Cdf` | signal | `StandardNormal` | VPIN bulk-classification distribution (Student-t) |
+| `CDF` | signal | `Normal` | VPIN bulk-classification distribution (Student-t) |
 | `LevelWeights` | signal | `ExpDecay` | multi-level depth weighting |
 | `VolEstimator` | signal | `EwmaVol` | σ estimator family (realized/range-based) |
 | `FillModel` | sim | `MakerFill` (conservative) · `ImmediateFill` (optimistic) | fill model (queue/optimistic/L4) |
@@ -279,14 +279,14 @@ Deliberately **concrete** (one canonical behavior or pure data — not a policy)
 
 - The `base` vocabulary (the newtypes/DTOs above) — data, exposed through accessors.
 - `book::Book` — the single correct L2 reconstruction (tie-breaks pinned, RESEARCH §2); not a policy.
-- The `signal` accumulators (`Cvd`/`Ofi`/`MultiOfi`/`Vpin`/`Sigma`/`Fair`/`DepthImbalance`/`FundingCtx`/`Substrate`) — each a single concrete *algorithm* (no unifying accumulator trait; evaluated and rejected, SIGNALS §10), but **generic over** its internal policy seam, not collapsing it: `MultiOfi<W>`, `Vpin<C>`, `Sigma<E>`, `DepthImbalance<W>`, and `Substrate<W, C, E>` (default type params = the calibrated defaults). The algorithm is concrete; the policy stays least-presumptive (see below).
+- The `signal` accumulators (`CVD`/`Ofi`/`MultiOfi`/`Vpin`/`Sigma`/`Fair`/`DepthImbalance`/`Funding`/`Substrate`) — each a single concrete *algorithm* (no unifying accumulator trait; evaluated and rejected, SIGNALS §10), but **generic over** its internal policy seam, not collapsing it: `MultiOfi<W>`, `Vpin<C>`, `Sigma<E>`, `DepthImbalance<W>`, and `Substrate<W, C, E>` (default type params = the calibrated defaults). The algorithm is concrete; the policy stays least-presumptive (see below).
 - `oms::Oms` — the single diff algorithm; tolerances are data.
 - `record` (journal reader/writer/format) — the single on-disk codec; the rkyv-vs-bincode codec choice is a deferred TODO-VERIFY that would become a seam if it changes.
 - `engine::Engine` — concrete orchestration (the runtime thread/ring wiring). `engine::Pipeline<S, A = Portfolio, W, C, E>` and `sim::Replay<W, C, E>` are themselves **generic over** their seams (Pipeline over the `Allocator` *and* the signal families `W`/`C`/`E`; Replay over the families) with default type params, so live/replay stay swappable while default call sites are unchanged.
 
 ### Least Presumptive Impl (consumer side)
 
-The seam table answers *should this be a trait?* This rule answers the next question: *given a seam, does the consumer stay generic over it?* **It must.** Wherever a type can be generic over a trait it depends on, it **is** — carrying a type parameter, never naming the concrete impl in its own type. Genericity ends only at a declared **composition root**, where the concrete is finally chosen. A seam defined but collapsed one layer up (a leaf `Vpin<C>` held as a hard-coded `Vpin<StandardNormal>`) is the bug this rule deletes.
+The seam table answers *should this be a trait?* This rule answers the next question: *given a seam, does the consumer stay generic over it?* **It must.** Wherever a type can be generic over a trait it depends on, it **is** — carrying a type parameter, never naming the concrete impl in its own type. Genericity ends only at a declared **composition root**, where the concrete is finally chosen. A seam defined but collapsed one layer up (a leaf `Vpin<C>` held as a hard-coded `Vpin<Normal>`) is the bug this rule deletes.
 
 - **Static generics + a default type param**, not `Box<dyn>`. `Foo<P: Trait = Default>` is zero-cost, inlines on the hot path, and leaves every default call site (`Foo`, `Foo::new`) byte-for-byte unchanged. Reserve `dyn` for genuinely *heterogeneous runtime* composition — a `Vec<Box<dyn RiskCheck>>` folded in order, not a single swappable policy.
 - **Two constructors per consumer:** a generic injector (`with_policies` / `with_allocator` / `with_substrate`) over `T: Trait`, and a concrete-default constructor (`new` / `Default`) on the defaulted type that builds the canonical impl. Established by `Sigma::new`/`Sigma::ewma`, `Portfolio::new`/`Default`, `Substrate::with_policies`/`new`.
@@ -310,7 +310,7 @@ Docs are part of the codebase, held to the same bar; the spec leads the code, an
 
 Deliberately deferred; resolve before or during implementation. External facts marked **TODO-VERIFY** are unconfirmed against the live venue / a fresh benchmark.
 
-- **Fixed-point backing for `Price`/`Qty`/`Notional`** — scaled `i64`/`i128` mantissa vs `rust_decimal`, benchmarked against the hot-loop budget (§1). Decides the entire money representation.
+- **Fixed-point backing for `Pxx`/`Qty`/`Notional`** — scaled `i64`/`i128` mantissa vs `rust_decimal`, benchmarked against the hot-loop budget (§1). Decides the entire money representation.
 - **Hot-path queue choice** — `disruptor` (lowest latency + batch + integrated pinning, burns a core) vs `rtrb` (minimal wait-free SPSC) — run a micro-benchmark on the target box with real message sizes/core layout before locking in. **TODO-VERIFY**: no neutral 2026 head-to-head benchmark located; `rtrb` chunked/zero-copy API method names unverified.
 - **Global allocator** — whether to install `jemalloc`/`mimalloc` process-wide for the control plane, given the hot loop must never hit the allocator regardless (§3). **TODO-VERIFY**.
 - **Clock backend default** — `quanta` (cross-platform) vs `minstant` (Linux-x86, ~10ns vs ~31ns) behind the `tsc-minstant` feature; decide once we know the prod arch in ap-northeast-1. **TODO-VERIFY** the per-call latencies on the target box.

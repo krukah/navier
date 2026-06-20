@@ -16,7 +16,7 @@ Three flows, one set of types:
 
 ```mermaid
 flowchart TB
-    types["base domain types<br/>Price / Qty / AssetId / Cloid / timestamps / Clock"]
+    types["base domain types<br/>Pxx / Qty / AssetId / Cloid / timestamps / Clock"]
 
     subgraph LIVE["LIVE (Rust)"]
         live["engine + real venue feeds<br/>record writes the format"]
@@ -51,7 +51,7 @@ The recorder captures everything needed to deterministically reconstruct the boo
 
 | Category                | Events                                                                                                      | Why captured                                                                                                                                                                                                                             |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Book**                | L2 snapshot (`isSnapshot`) + L2 diffs                                                                       | Reconstruct the full book deterministically in `book`; microprice, imbalance, OFI all derive from this. The opening snapshot is mandatory or the diff stream is uninterpretable.                                                  |
+| **Book**                | L2 snapshot (`isSnapshot`) + L2 diffs                                                                       | Reconstruct the full book deterministically in `book`; microprice, imbalance, OFI all derive from this. The opening snapshot is mandatory or the diff stream is uninterpretable.                                                         |
 | **BBO**                 | best bid/offer updates                                                                                      | Cheap top-of-book stream; lets sim/research reconstruct spread/mid without replaying full L2 when a coarse view suffices.                                                                                                                |
 | **Trades**              | public prints (px, sz, side/aggressor, time)                                                                | Signed trade-flow / CVD, VPIN volume buckets, realized-spread / adverse-selection labeling.                                                                                                                                              |
 | **Funding / asset-ctx** | `activeAssetCtx`: funding rate, oracle px, mark px, open interest, premium                                  | CARRY reservation pricing and funding accrual in sim. Funding is **hourly on the oracle price** (not 8h, not mark) — capture oracle _and_ mark separately, never conflate (see [../GLOSSARY.md](./GLOSSARY.md), "Mark vs oracle price"). |
@@ -158,17 +158,17 @@ Conventions:
 
 ## 1.5 Historical archive ingestion (third data tier) — BUILT (HL official L2)
 
-Self-recording the live WS (§1) gives fidelity and is the **only** valid input to the parity gate (§4.2) — it tests our own capture→replay path against itself. It does **not** give *scale*: a calibration like the OFI impact slope `β` (SIGNALS §4.4) wants thousands of intervals, and dribbling out live captures is the slow way there. Public historical archives are the scale play. This tier ingests them for **calibration only**; parity stays self-recorded.
+Self-recording the live WS (§1) gives fidelity and is the **only** valid input to the parity gate (§4.2) — it tests our own capture→replay path against itself. It does **not** give _scale_: a calibration like the OFI impact slope `β` (SIGNALS §4.4) wants thousands of intervals, and dribbling out live captures is the slow way there. Public historical archives are the scale play. This tier ingests them for **calibration only**; parity stays self-recorded.
 
 **The resolution rule (decides which source serves which signal).** A signal's data need is set by its time resolution:
 
-| Calibration target | Needs | Archive fit |
-| --- | --- | --- |
-| OFI `β`/R² (§4.4), microprice `g(I,S)` (§2.3) | sub-second book deltas | only a **sub-second** L2 archive; 1-min is useless here |
-| VPIN bucket `V`, CVD | trade/fill tape | fills datasets — well served |
-| realized σ, spread stats | mid series / candles | 1s candles or any L2 — fine |
-| funding carry | hourly funding on oracle | `/info` `fundingHistory` REST (no S3) |
-| live==sim parity (§4.2) | our normalized WS stream | **self-record only** — never archive |
+| Calibration target                            | Needs                    | Archive fit                                             |
+| --------------------------------------------- | ------------------------ | ------------------------------------------------------- |
+| OFI `β`/R² (§4.4), microprice `g(I,S)` (§2.3) | sub-second book deltas   | only a **sub-second** L2 archive; 1-min is useless here |
+| VPIN bucket `V`, CVD                          | trade/fill tape          | fills datasets — well served                            |
+| realized σ, spread stats                      | mid series / candles     | 1s candles or any L2 — fine                             |
+| funding carry                                 | hourly funding on oracle | `/info` `fundingHistory` REST (no S3)                   |
+| live==sim parity (§4.2)                       | our normalized WS stream | **self-record only** — never archive                    |
 
 The signal that motivated this (`β`) is the one most resolution-sensitive — the cheap archives may be too coarse for it. Hence inspect-first.
 
@@ -186,13 +186,13 @@ The signal that motivated this (`β`) is the one most resolution-sensitive — t
 
 **Transcoder design (parity-preserving).** Calibration must run through the **same** `signal::Substrate`, never a reimplementation of the accumulators (the §4.3 contract, the whole point of §1.5 existing alongside `lake/signals`). So the pipeline is **archive → `MarketEvent` stream → `sim::Replay` → signals CSV → `navier-research calibrate`**, identical to the self-recorded path — only the source differs:
 
-- L2 snapshot record → `MarketEvent::L2Snapshot` (px/sz decimal strings → `Price`/`Qty` fixed-point newtypes at the seam; reject on tick/lot violation).
+- L2 snapshot record → `MarketEvent::L2Snapshot` (px/sz decimal strings → `Pxx`/`Qty` fixed-point newtypes at the seam; reject on tick/lot violation).
 - fill record → `MarketEvent::Trade` (side→aggressor); funding from `fundingHistory` REST → `MarketEvent::FundingCtx`.
 - The reader slots in beside `JournalSource` as another `MarketDataSource`, merging the two streams in `t_mono`/`time` order.
 
-**Built (shape (a)):** `hyperliquid::archive_book_event(line, asset)` decodes one archive line (`raw.data` → `WsBook`) through the **same** `normalize_book` the live feed uses — one normalization, not a parallel decoder. `navier archive-signals <dir> <out.csv>` (in `app`, `lz4_flex` frame-decodes the `.lz4`, *not* a live-path dep) walks `dir/{date}/{hour}/l2Book/{coin}.lz4` per coin in chronological order and folds each snapshot through `sim::Replay` in **`SnapshotFold::Update`** mode — consecutive snapshots are diffed so multi-level OFI (§4.2) accumulates (an archive is a snapshot stream with no separate BBO/diff feed, so the live `Reseed` fold would read zero flow). Output is the identical signal-output CSV schema `navier signals` emits, so `navier-research calibrate` (the `ofi_impact` fit) consumes both. OFI/microprice need only the `l2Book` files; Reservoir's Parquet supplies the trade tape (CVD/VPIN). First fits, both on the week 2026-05-26..06-01:
+**Built (shape (a)):** `hyperliquid::archive_book_event(line, asset)` decodes one archive line (`raw.data` → `WsBook`) through the **same** `normalize_book` the live feed uses — one normalization, not a parallel decoder. `navier archive <dir> <out.csv>` (in `app`, `lz4_flex` frame-decodes the `.lz4`, _not_ a live-path dep) walks `dir/{date}/{hour}/l2Book/{coin}.lz4` per coin in chronological order and folds each snapshot through `sim::Replay` in **`SnapshotFold::Update`** mode — consecutive snapshots are diffed so multi-level OFI (§4.2) accumulates (an archive is a snapshot stream with no separate BBO/diff feed, so the live `Reseed` fold would read zero flow). Output is the identical signal-output CSV schema `navier signals` emits, so `navier-research calibrate` (the `ofi_impact` fit) consumes both. OFI/microprice need only the `l2Book` files; Reservoir's Parquet supplies the trade tape (CVD/VPIN). First fits, both on the week 2026-05-26..06-01:
 
-- **OFI `β`** — `archive-signals` → `navier-research calibrate` `ofi_impact` over ~3.27M `l2Book` snapshots: R² 0.40/0.53/0.48 (BTC/ETH/SOL), n≈57.5k intervals/asset. Recorded with the fold caveat (a β fit on snapshot-diff OFI must run live against the same fold).
+- **OFI `β`** — `archive` → `navier-research calibrate` `ofi_impact` over ~3.27M `l2Book` snapshots: R² 0.40/0.53/0.48 (BTC/ETH/SOL), n≈57.5k intervals/asset. Recorded with the fold caveat (a β fit on snapshot-diff OFI must run live against the same fold).
 - **VPIN bucket `V`** — `navier-research vpin` (`research::reservoir`) over Reservoir's `by_dex/hyperliquid/fills/perp/all` (~8M fills), read with **DuckDB directly over requester-pays S3** (`SET s3_requester_pays=true`, region auto-detects to `ap-northeast-1`), projected/ranged so it transfers ~hundreds of MB not the ~2.5 GB of full daily files. `all` fills record **both** counterparties (buy fill + sell fill per trade), so `sum(price·size)` is 2× traded volume → halved for the one-sided ELO volume; `V = one-sided daily / 50`. The week put BTC at $46.4M vs the 600s live estimate's $88.2M — that 10-minute slice ran ~1.9× hot; ETH/SOL barely moved. Recorded in `config/calibration.toml` v4.
 
 The funding/carry history (`/info` `fundingHistory` REST) is the remaining source, to wire when CARRY is built.
@@ -204,8 +204,8 @@ The funding/carry history (`/info` `fundingHistory` REST) is the remaining sourc
 
 **Remaining for the build pass (TODO-VERIFY):**
 
-- **Field encodings** — string px/sz → `Price`/`Qty` newtype rounding at the seam; HL `raw.data.time` (event ms) is the `t_mono`/`t_wall` source for the archive (no engine mono clock exists historically — acceptable for calibration, not for parity); Reservoir `block_time_ms` and coin-in-filename mapping → `AssetId`.
-- **Build go-ahead + placement** — RESOLVED: the `.lz4`-NDJSON archive source feeds `sim::Replay` in `app` (`archive-signals`); the Reservoir Parquet read is `duckdb` in the `research` crate (`vpin`). One toolchain, no Python pre-step.
+- **Field encodings** — string px/sz → `Pxx`/`Qty` newtype rounding at the seam; HL `raw.data.time` (event ms) is the `t_mono`/`t_wall` source for the archive (no engine mono clock exists historically — acceptable for calibration, not for parity); Reservoir `block_time_ms` and coin-in-filename mapping → `AssetId`.
+- **Build go-ahead + placement** — RESOLVED: the `.lz4`-NDJSON archive source feeds `sim::Replay` in `app` (`archive`); the Reservoir Parquet read is `duckdb` in the `research` crate (`vpin`). One toolchain, no Python pre-step.
 
 ---
 
@@ -218,7 +218,7 @@ The research layer is the offline `research` crate (binary `navier-research`). I
 
 Tooling that matters here:
 
-- `transcode` (journal → Hive-partitioned Parquet *lake*) + `scan` (lazy `polars` `LazyFrame` over the lake) — predicate/projection pushdown so a day-scale scan touches only the needed columns/row groups.
+- `transcode` (journal → Hive-partitioned Parquet _lake_) + `scan` (lazy `polars` `LazyFrame` over the lake) — predicate/projection pushdown so a day-scale scan touches only the needed columns/row groups.
 - Reconstruct the book by replaying `stream=l2` ordered by the **monotonic** timestamp through `sim`/`book`, so the fold logic is the live one by construction — not a re-derivation that could drift.
 - Compute returns and signal-vs-future-return relationships on the wall/monotonic grid; for asynchronous cross-venue ticks use **Hayashi–Yoshida** covariance estimation (async-tick-correct) rather than naive resampling, per the signal model.
 
@@ -238,9 +238,9 @@ The difference between live and sim is confined to two boundaries: **where event
 
 **BUILT.** The two boundaries are two `sim` types; the harness that clocks them lives in `app` (the only crate seeing both `engine::Pipeline` and `sim`). The visual is [DIAGRAMS §6](./DIAGRAMS.md):
 
-- **`JournalSource`** — the *source* boundary: a `MarketDataSource` that decodes a recorded journal into `MarketEvent`s and drives a `VirtualClock` from the recorded monotonic stamps.
-- **`SimVenue<L: LatencyModel>`** — the *execution* boundary: tracks our resting orders by `Cloid` (each with its own `FillModel`), applies an `OrderPlan` (place / cancel / batchModify, the last reusing its cloid), and on each event matches the live resting orders against the replayed trade tape, emitting `MarketEvent::OwnFill`s. Placements go live at `acts_at(now)`; matching uses a **strict `live_at < t`** gate, so an order can never fill the trade it reacted to.
-- **`Ledger` + `Report`** — P&L: signed average-cost realized PnL (close-then-open on flips), hour-gated funding on the oracle, mark-to-market from `FundingCtx`, and a sampled equity series. `Report` decomposes `total = realized + funding − fees + unrealized`, with fees on a separate line (the maker-fee sign is the canon's TODO-VERIFY), max drawdown, and a 1s-resampled Sharpe.
+- **`JournalSource`** — the _source_ boundary: a `MarketDataSource` that decodes a recorded journal into `MarketEvent`s and drives a `VirtualClock` from the recorded monotonic stamps.
+- **`SimVenue<L: LatencyModel>`** — the _execution_ boundary: tracks our resting orders by `Cloid` (each with its own `FillModel`), applies an `OrderPlan` (place / cancel / batchModify, the last reusing its cloid), and on each event matches the live resting orders against the replayed trade tape, emitting `MarketEvent::OwnFill`s. Placements go live at `acts_at(now)`; matching uses a **strict `live_at < t`** gate, so an order can never fill the trade it reacted to.
+- **`Ledger` + `Report`** — P&L: signed average-cost realized PnL (close-then-open on flips), hour-gated funding on the oracle, mark-to-market from `Funding`, and a sampled equity series. `Report` decomposes `total = realized + funding − fees + unrealized`, with fees on a separate line (the maker-fee sign is the canon's TODO-VERIFY), max drawdown, and a 1s-resampled Sharpe.
 
 > **BUILT** — the boundaries, the event-driven fill seam, and the loop:
 >
@@ -301,7 +301,7 @@ Parity is the first-class guarantee (ADR-0003, crosscutting principle "live/sim/
 
 ### 4.1 Type parity (compile-time, free)
 
-The same `base` types flow through live, sim, and the recorder. `Price`/`Qty`/`Notional` are fixed-point, venue-tick-aware newtypes; floating point is permitted _only_ inside signal math and is converted to tick/lot-valid newtypes before any intent leaves a strategy (canon convention). Because sim and live share these types and the same `signal`/`strategy` crates, there is no opportunity for a "the Python model used floats, the live system used something else" class of drift on the order path. This layer is free — it is a consequence of the crate DAG, not a test.
+The same `base` types flow through live, sim, and the recorder. `Pxx`/`Qty`/`Notional` are fixed-point, venue-tick-aware newtypes; floating point is permitted _only_ inside signal math and is converted to tick/lot-valid newtypes before any intent leaves a strategy (canon convention). Because sim and live share these types and the same `signal`/`strategy` crates, there is no opportunity for a "the Python model used floats, the live system used something else" class of drift on the order path. This layer is free — it is a consequence of the crate DAG, not a test.
 
 ### 4.2 Replay parity (Rust live vs. Rust sim)
 
@@ -311,7 +311,7 @@ Because the recorder captures our own `OrderPlan`s and the exact `MarketEvent` s
 
 1. Record a live (or paper) session: full `MarketEvent` stream + our emitted `OrderPlan`s, all three clocks.
 2. Replay the `MarketEvent` stream through `sim` with the virtual clock pinned to the recorded monotonic stamps and the _same_ strategy params/config.
-3. Assert: the sequence of `FeatureSnapshot`-derived signals, `QuoteIntent`s, allocator target books, risk decisions, and `OrderPlan`s matches the recorded live sequence.
+3. Assert: the sequence of `Snapshot`-derived signals, `QuoteIntent`s, allocator target books, risk decisions, and `OrderPlan`s matches the recorded live sequence.
 4. Equality is **exact** for everything expressed in `base` integer/fixed-point types (prices, sizes, sides, intents, plans). For intermediate floating-point signal values, assert within a tight documented tolerance (`|Δ| ≤ ε_sig`) since reduction order can differ between batched-live and replayed-sim accumulation. Any exact-type mismatch is a **parity bug** and fails CI; any float drift beyond `ε_sig` is investigated before it is accepted.
 
 This harness lives in `sim` (per the crate map: "Parity test harness (replay → assert signals/intents match live) lives here"). It is the regression gate that catches the day someone changes a signal and forgets the live/replay paths diverge.
@@ -320,14 +320,14 @@ This harness lives in `sim` (per the crate map: "Parity test harness (replay →
 
 The softest layer in the original polyglot split — and the one a single language largely removes. Research and live now share the one Rust `signal` definition, so there is no second implementation to reconcile. What remains:
 
-- **Research reads the recorded Rust signal output** (the signal-output CSV `app` emits, or `lake/signals/sig=*/`) and calibrates over it — it never recomputes the hot-path accumulators. So the calibration input *is* the live series by construction; there is no Rust-vs-Python agreement to assert.
+- **Research reads the recorded Rust signal output** (the signal-output CSV `app` emits, or `lake/signals/sig=*/`) and calibrates over it — it never recomputes the hot-path accumulators. So the calibration input _is_ the live series by construction; there is no Rust-vs-Python agreement to assert.
 - **The byte-level format guarantee** that the original cross-language check provided (an independent decoder of the same bytes) is now the reproducible `reference.journal` fixture + `reference.expected.json`, checked from Rust by `sim/tests/reference_journal.rs` (counts, microprice, depth-imbalance, asset-ctx). The fixture is regenerated from code and the format pinned to `_schemas/format_vN.json`, so the codec cannot round-trip a bug silently.
 - `ε_sig` still applies where research recomputes an `f64` reduction (e.g. an OLS over recorded OFI) and compares to the live series — float reduction-order tolerance only; `base` fixed-point quantities stay exact.
 
 ```
 ε_sig: documented per-signal float tolerance for parity asserts.
        Exact (Δ = 0) required for all base fixed-point quantities
-       (Price/Qty/Notional/Side/intents/plans). Tolerance applies only
+       (Pxx/Qty/Notional/Side/intents/plans). Tolerance applies only
        to intermediate f64 signal values where accumulation order differs.
        TODO-VERIFY: set per-signal ε_sig empirically during signal bring-up.
 ```
@@ -340,7 +340,7 @@ A signal earns its way onto the hot path. The lifecycle (one language throughout
 
 1. **Prototype in `research`.** Express the candidate over recorded data — a `navier-research` subcommand or a throwaway helper in the crate. Measure predictive content (OFI→Δmid `ΔP ≈ β·OFI`, lead-lag cross-correlation, CVD vs. forward return) with walk-forward validation.
 2. **Specify.** Write the definition down precisely: inputs (which streams, which book levels), state (accumulator windows, decay, volume-clock buckets), output type, and the exact reduction. The spec belongs in [./SIGNALS.md](./SIGNALS.md).
-3. **Implement in `signal`.** Allocation-free, runs in the engine spin loop, writes into the `FeatureSnapshot`. This is the single definition — `research` consumes its recorded output rather than carrying its own.
+3. **Implement in `signal`.** Allocation-free, runs in the engine spin loop, writes into the `Snapshot`. This is the single definition — `research` consumes its recorded output rather than carrying its own.
 4. **Record the output.** Add the signal to the signal-output CSV / `lake/signals/` via the transcode so it becomes the authoritative series research calibrates against.
 5. **Validate (§4.3).** Confirm the recorded series behaves as the prototype expected on a held-out session; where research recomputes an `f64` reduction, agree within `ε_sig`.
 6. **Calibrate and gate.** Fit consuming-strategy params (gamma/kappa/beta/...) in `research`, commit as versioned config, and let the replay-parity harness (§4.2) guard against future drift.

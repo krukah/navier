@@ -5,7 +5,7 @@
 
 ## 0. Thesis
 
-PREDICTION is the third edge thesis ([ADR-0006](../DECISIONS.md#adr-0006)) and a first-class peer of MM and CARRY. Its job is **short-horizon directional inference** — sub-second to a few seconds — from microstructure: where is the fair value about to go, and is the flow hitting our quotes toxic? It does not invent a separate price feed or a separate book; it consumes the same `FeatureSnapshot` every strategy sees and produces `QuoteIntent`s like any other strategy, composed by the Allocator (see [../FRAMEWORK.md](./FRAMEWORK.md)).
+PREDICTION is the third edge thesis ([ADR-0006](../DECISIONS.md#adr-0006)) and a first-class peer of MM and CARRY. Its job is **short-horizon directional inference** — sub-second to a few seconds — from microstructure: where is the fair value about to go, and is the flow hitting our quotes toxic? It does not invent a separate price feed or a separate book; it consumes the same `Snapshot` every strategy sees and produces `QuoteIntent`s like any other strategy, composed by the Allocator (see [../FRAMEWORK.md](./FRAMEWORK.md)).
 
 The thesis decomposes into two distinct uses of the same signals, and the doc keeps them distinct throughout:
 
@@ -28,7 +28,7 @@ Write everything below to this frame: PREDICTION harvests the part of short-hori
 
 ## 1. The four feature families
 
-All four are computed once per affected event in `signal` into the shared `FeatureSnapshot` (see [../SIGNALS.md](../SIGNALS.md)); every strategy reads the same values, so MM, CARRY, and PREDICTION see one consistent fair value. Definitions here are the **parity contract** ([ADR-0003](../DECISIONS.md#adr-0003)): the live Rust signal must equal the Python/Polars research definition within a documented tolerance, or read the recorded Rust output (see [../RESEARCH.md](../RESEARCH.md) §4.3). Formulas restate the canon; full derivations and citations live in [../SIGNALS.md](../SIGNALS.md) and [../RESEARCH.md](../RESEARCH.md).
+All four are computed once per affected event in `signal` into the shared `Snapshot` (see [../SIGNALS.md](../SIGNALS.md)); every strategy reads the same values, so MM, CARRY, and PREDICTION see one consistent fair value. Definitions here are the **parity contract** ([ADR-0003](../DECISIONS.md#adr-0003)): the live Rust signal must equal the Python/Polars research definition within a documented tolerance, or read the recorded Rust output (see [../RESEARCH.md](../RESEARCH.md) §4.3). Formulas restate the canon; full derivations and citations live in [../SIGNALS.md](../SIGNALS.md) and [../RESEARCH.md](../RESEARCH.md).
 
 ### 1.1 Order-Flow Imbalance (Cont–Kukanov–Stoikov)
 
@@ -76,7 +76,7 @@ Critical mechanics:
 
 - **Async ticks ⇒ Hayashi–Yoshida.** Cross-venue ticks are asynchronous and sparse; estimating the lead-lag relationship by naive resampling biases the covariance. Research uses the **Hayashi–Yoshida** estimator (async-tick-correct) to fit `β_LL` and the lead time; this is a research-layer computation, not a hot-path one (see [../RESEARCH.md](../RESEARCH.md)).
 - **External feed = recorder/sim obligation.** The leading-venue microprice is an external input. Per the recorder contract ([../RESEARCH.md](../RESEARCH.md) §1.1, `cross_venue/`), if it is not recorded it cannot be replayed and _any_ backtest of lead-lag is fiction. The recorder must subscribe to and capture these feeds with the same three-clock discipline (monotonic + wall + venue) so cross-venue alignment is reconstructable.
-- **Live ingestion is a control-plane concern.** Cross-venue WS feeds ingress on the tokio control plane like HL feeds, normalize to `base` types, and cross the ingress ring as `MarketEvent`s; PREDICTION sees them in the same `FeatureSnapshot`. They are an _additional external dependency_ — their disconnection is a [connectivity-state](../GLOSSARY.md#kill-switch--connectivity-state) input to [../RISK.md](../RISK.md): if the lead feed is stale, the lead-lag signal must decay to zero (a stale lead is worse than no lead — it is a confident wrong answer).
+- **Live ingestion is a control-plane concern.** Cross-venue WS feeds ingress on the tokio control plane like HL feeds, normalize to `base` types, and cross the ingress ring as `MarketEvent`s; PREDICTION sees them in the same `Snapshot`. They are an _additional external dependency_ — their disconnection is a [connectivity-state](../GLOSSARY.md#kill-switch--connectivity-state) input to [../RISK.md](../RISK.md): if the lead feed is stale, the lead-lag signal must decay to zero (a stale lead is worse than no lead — it is a confident wrong answer).
 
 ---
 
@@ -100,10 +100,10 @@ Conviction and horizon are first-class outputs, not afterthoughts:
 - **Conviction** `|s_t|` (calibrated to an expected forward return, not a raw score) gates the taking instance (§3.2) and scales the skew magnitude (§3.1).
 - **Horizon** `h` (the lag at which the predicted edge is expected to realize) must exceed our RTT with headroom for a _taking_ decision; for _skewing_ there is no RTT gate (we are already resting), only the requirement that `h` outlast the requote cadence so the skew is not stale before it acts.
 
-> **SKETCH** — PREDICTION's signal output in the `FeatureSnapshot` (illustrative, not binding):
+> **SKETCH** — PREDICTION's signal output in the `Snapshot` (illustrative, not binding):
 >
 > ```rust
-> // signal — written into FeatureSnapshot per tick, no allocation
+> // signal — written into Snapshot per tick, no allocation
 > pub struct PredictionSignal {
 >     pub asset: AssetId,
 >     pub score: f64,          // s_t, signed; standardized blend
@@ -113,7 +113,7 @@ Conviction and horizon are first-class outputs, not afterthoughts:
 >     pub lead_fresh: bool,    // false ⇒ β_LL contribution decayed to 0 (stale lead feed)
 > }
 > // Floats live only inside signal math (canon convention); strategies convert to
-> // tick/lot-valid Price/Qty newtypes before any QuoteIntent leaves the strategy.
+> // tick/lot-valid Pxx/Qty newtypes before any QuoteIntent leaves the strategy.
 > ```
 
 The betas, windows `w`, level count `L`, z-score lookbacks, conviction calibration, and horizon `h` are all **calibrated in research** ([../RESEARCH.md](../RESEARCH.md)), committed as versioned config, and injected as `Strategy::Params`. **No fitted parameters appear in this doc or in the live source** — only the shapes.
@@ -122,7 +122,7 @@ The betas, windows `w`, level count `L`, z-score lookbacks, conviction calibrati
 
 ## 3. From signal to intents: the two consumption paths
 
-PREDICTION implements the `Strategy` trait like any other strategy: pure function of `(FeatureSnapshot, inventory view, params) → QuoteIntents`, never touching the venue/OMS/risk or other strategies (see [../FRAMEWORK.md](./FRAMEWORK.md)). The two uses from §0 are two strategy instances with different `StrategyId`s and different `Params`, sharing the same signal.
+PREDICTION implements the `Strategy` trait like any other strategy: pure function of `(Snapshot, inventory view, params) → QuoteIntents`, never touching the venue/OMS/risk or other strategies (see [../FRAMEWORK.md](./FRAMEWORK.md)). The two uses from §0 are two strategy instances with different `StrategyId`s and different `Params`, sharing the same signal.
 
 ### 3.1 Skew/size path (maker, primary)
 
@@ -174,18 +174,18 @@ Hard constraints on the taking instance, enforced downstream by [../RISK.md](../
 > impl Strategy for Prediction {
 >     type Params = PredictionParams;
 >     fn id(&self) -> StrategyId { self.id }
->     fn on_features(&mut self, snap: &FeatureSnapshot<'_>, inv: &InventoryView, out: &mut IntentBuf) {
+>     fn on_features(&mut self, snap: &Snapshot<'_>, inv: &InventoryView, out: &mut IntentBuf) {
 >         let sig = snap.prediction(self.id_asset());   // shared PredictionSignal, no recompute
 >         match self.params.mode {
 >             PredMode::Skew => { /* emit maker_only skew + target_inventory tilt */ }
 >             PredMode::Take => { /* emit IOC iff edge inequality clears on RTT-shifted sig */ }
 >         }
 >     }
->     fn target_inventory(&self, snap: &FeatureSnapshot<'_>) -> SignedQty { /* directional tilt */ }
+>     fn target_inventory(&self, snap: &Snapshot<'_>) -> SignedQty { /* directional tilt */ }
 > }
 > ```
 
-The same `Prediction` type is instantiated twice (a `Skew` instance and an optional `Take` instance) with distinct `StrategyId`s; both consume the _same_ `PredictionSignal` from the `FeatureSnapshot` — the signal is computed once in `signal`, never per strategy.
+The same `Prediction` type is instantiated twice (a `Skew` instance and an optional `Take` instance) with distinct `StrategyId`s; both consume the _same_ `PredictionSignal` from the `Snapshot` — the signal is computed once in `signal`, never per strategy.
 
 ---
 
@@ -250,7 +250,7 @@ PREDICTION rides the exact promotion lifecycle in [../RESEARCH.md](../RESEARCH.m
 
 1. **Discover in Python** on `lake/` data (including `cross_venue/` for lead-lag). Measure OFI→Δmicroprice, CVD/divergence, microprice drift, and Hayashi–Yoshida lead-lag with the §4–§5 methodology.
 2. **Specify** the feature definitions precisely enough to implement identically in Rust — windows, level count `L`, z-score lookbacks, the exact OFI multi-level reallocation rule, aggressor classification fallback, and the lead-feed freshness/decay rule. This spec is the parity contract; it belongs in [../SIGNALS.md](../SIGNALS.md).
-3. **Implement in `signal`** — allocation-free, in the spin loop, writing `PredictionSignal` into the `FeatureSnapshot`. Same windows, same tie-breaks, same gap/resync handling as the spec.
+3. **Implement in `signal`** — allocation-free, in the spin loop, writing `PredictionSignal` into the `Snapshot`. Same windows, same tie-breaks, same gap/resync handling as the spec.
 4. **Record the Rust output** to `lake/signals/sig=prediction/` via the transcode, so Python consumes the authoritative Rust-computed series for the hot-path-only stateful accumulators (OFI over exact event ordering) rather than reimplementing them ([../RESEARCH.md](../RESEARCH.md) §4.3).
 5. **Validate parity** — Rust-computed = Python-computed within `ε_sig`; exact equality for any `base` fixed-point quantity that reaches an intent.
 6. **Calibrate, significance-test, and gate** — fit betas/windows/horizons/conviction calibration, clear §5, commit as versioned config, and let the replay-parity harness ([../RESEARCH.md](../RESEARCH.md) §4.2) guard against future drift. Both PREDICTION instances (Skew, Take) and the Allocator composition run under replay parity, so the _composed_ behavior (prediction skewing MM, netting against CARRY) is itself regression-gated.

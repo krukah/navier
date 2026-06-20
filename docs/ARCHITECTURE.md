@@ -50,7 +50,7 @@ flowchart TB
 
     subgraph ENG["ENGINE / HOT PATH — core-pinned, busy-spin std::thread (alloc-free, syscall-free steady state)"]
         direction LR
-        BOOK["book<br/>in-place L2 + BBO"] --> SIG["signal<br/>FeatureSnapshot<br/>(microprice, OFI, CVD,<br/>VPIN, funding, lead-lag)"]
+        BOOK["book<br/>in-place L2 + BBO"] --> SIG["signal<br/>Snapshot<br/>(microprice, OFI, CVD,<br/>VPIN, funding, lead-lag)"]
         SIG --> STR["strategy<br/>QuoteIntents per strategy<br/>(pure fns)"]
         STR --> ALLOC["Allocator<br/>net target book<br/>per instrument"]
         ALLOC --> RISK["risk<br/>clamp / scale / veto<br/>kill switch"]
@@ -86,12 +86,12 @@ programs against `venue` traits so the engine and sim stay venue-agnostic.
 
 | Crate                  | Responsibility                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Depends on                                             |
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| **base**        | Domain vocabulary, pure types, zero I/O. `Price`/`Qty`/`Notional` fixed-point newtypes (tick/lot/MAX_DECIMALS=6 rounding, $10 min-notional enforced at the type level), `Side`, `AssetId`/`Instrument` with szDecimals/tick/lot/leverage/margin metadata, `Cloid`/`Oid`, monotonic + wall timestamps, the injectable `Clock` trait, error types.                                                                                                                              | —                                                      |
+| **base**        | Domain vocabulary, pure types, zero I/O. `Pxx`/`Qty`/`Notional` fixed-point newtypes (tick/lot/MAX_DECIMALS=6 rounding, $10 min-notional enforced at the type level), `Side`, `AssetId`/`Instrument` with szDecimals/tick/lot/leverage/margin metadata, `Cloid`/`Oid`, monotonic + wall timestamps, the injectable `Clock` trait, error types.                                                                                                                              | —                                                      |
 | **book**        | Order-book reconstruction from L2 snapshots/diffs + BBO; depth, microprice, imbalance, top-of-book accessors. In-place, allocation-free updates for the hot loop.                                                                                                                                                                                                                                                                                                             | base                                                   |
 | **venue**       | Venue-abstraction traits: `MarketDataSource`, `ExecutionSink`, `AccountState`, and the normalized event/command DTOs they exchange (all in core vocabulary). Pure traits + types.                                                                                                                                                                                                                                                                                             | base                                                   |
 | **hyperliquid** | The HL implementation of `venue`: WS feeds + user channels, REST info/exchange, WS `post` action send, msgpack hashing + phantom-agent EIP-712 signing with agent wallets, nonce management, scheduleCancel, asset-index/price-rounding rules, normalization to core types. Encodes hourly funding on oracle price, mark vs oracle, Alo, STP, batchModify, rate-limit weights.                                                                                         | base, venue, book                                      |
-| **signal**      | Composable feature computation over book/trade/funding streams: microprice, multi-level OFI, trade-flow/CVD, VPIN-style toxicity, funding/carry context, cross-venue lead-lag. Produces the read-only `FeatureSnapshot`. Definitions are the live/sim/research parity contract.                                                                                                                                                                                               | base, book                                             |
-| **strategy**    | The `Strategy` trait, the Portfolio/Allocator composition machinery, and the three families: `mm` (AS/GLFT spread+inventory), `carry` (funding), `prediction` (OFI/flow/lead-lag). Strategies are pure functions of `(FeatureSnapshot, inventory view, params)` emitting `QuoteIntent`s — never orders, never touching venue/OMS/risk or each other.                                                                                                                          | base, signal                                           |
+| **signal**      | Composable feature computation over book/trade/funding streams: microprice, multi-level OFI, trade-flow/CVD, VPIN-style toxicity, funding/carry context, cross-venue lead-lag. Produces the read-only `Snapshot`. Definitions are the live/sim/research parity contract.                                                                                                                                                                                               | base, book                                             |
+| **strategy**    | The `Strategy` trait, the Portfolio/Allocator composition machinery, and the three families: `mm` (AS/GLFT spread+inventory), `carry` (funding), `prediction` (OFI/flow/lead-lag). Strategies are pure functions of `(Snapshot, inventory view, params)` emitting `QuoteIntent`s — never orders, never touching venue/OMS/risk or each other.                                                                                                                          | base, signal                                           |
 | **risk**        | Pre-trade checks on the composed target book: position/inventory limits, notional/leverage caps, drawdown + kill switches, connectivity-loss state machine, rate-limit/open-order-cap awareness. Clamp / scale / veto; triggers emergency shutdown.                                                                                                                                                                                                                           | base, signal                                           |
 | **oms**         | Order lifecycle state machine + reconciliation. Tracks believed resting orders by `Cloid`/`Oid`, diffs the risk-approved target book into a minimal `OrderPlan` (place/cancel/batchModify/cancelByCloid), enforces throttling + nonce budget, reconciles believed vs venue state from orderUpdates/userFills and on reconnect. Emits plans, not wire actions.                                                                                                                 | base, venue                                            |
 | **engine**      | The hybrid runtime. Spawns and pins the busy-spin engine thread(s), owns the spin-loop wiring (book→signal→strategy→allocator→risk→oms→plan), constructs and owns the ingress/egress SPSC rings, wires the tokio control plane (venue tasks, liveness/scheduleCancel, reconnect/resync supervisor, rate-limit governor, telemetry), owns the engine `Clock`, backpressure policy, graceful/emergency shutdown. **Programs against `venue`, not `hyperliquid`.** | base, venue, book, signal, strategy, risk, oms         |
@@ -212,7 +212,7 @@ engine spin loop and are allocation-free in steady state.
 [control plane]
  0. WS reader receives an l2Book diff frame.
  1. sonic-rs parses only the fields we need (borrowed &str / #[serde(borrow)]);
-    normalize px/sz strings → base Price/Qty newtypes; build a MarketEvent;
+    normalize px/sz strings → base Pxx/Qty newtypes; build a MarketEvent;
     push onto the ingress ring. (recorder tap also sees the raw+normalized event,
     off-path.)
 
@@ -221,7 +221,7 @@ engine spin loop and are allocation-free in steady state.
     (incl. any looped-back own fills/order-updates).
  3. book: apply each event to in-place L2 reconstruction. No alloc; reuse
     buffers. Update BBO/depth.
- 4. signal: recompute the affected features into a FeatureSnapshot —
+ 4. signal: recompute the affected features into a Snapshot —
     microprice, imbalance, multi-level OFI, CVD/trade-flow, VPIN toxicity, funding
     context (rate, next-funding, oracle/mark px), lead-lag. One consistent fair value
     for every strategy this tick.
@@ -253,7 +253,7 @@ engine spin loop and are allocation-free in steady state.
 ```
 
 Two properties to hold onto. First, the cycle is a **pure function of its inputs** at
-steps 4–9: same `FeatureSnapshot` + inventory + params ⇒ same `OrderPlan`. That is
+steps 4–9: same `Snapshot` + inventory + params ⇒ same `OrderPlan`. That is
 what makes sim and research reproduce live decisions, and it is enforced structurally
 by the no-`f64`-on-the-order-path and injectable-`Clock` rules. Second, the engine
 **never waits on the venue** mid-cycle: fills arrive asynchronously as ingress events,

@@ -100,7 +100,7 @@ Funding is the mechanism that tethers the perp to spot; collecting it is not fre
 
 ## 4. Strategy logic and the `Strategy` contract
 
-CARRY is a pure function of `(FeatureSnapshot, InventoryView, params)` emitting intents and a target-inventory tilt, never orders ([ADR-0002](../DECISIONS.md#adr-0002)). Its dominant output is `target_inventory`; it may additionally emit `QuoteIntent`s only in the active-acquisition/active-unwind cases (Section 5), and those are always maker-only `Alo` ([./GLOSSARY.md](../GLOSSARY.md)).
+CARRY is a pure function of `(Snapshot, InventoryView, params)` emitting intents and a target-inventory tilt, never orders ([ADR-0002](../DECISIONS.md#adr-0002)). Its dominant output is `target_inventory`; it may additionally emit `QuoteIntent`s only in the active-acquisition/active-unwind cases (Section 5), and those are always maker-only `Alo` ([./GLOSSARY.md](../GLOSSARY.md)).
 
 SKETCH (illustrative, not binding — field-level detail per [ADR-0004](../DECISIONS.md#adr-0004)):
 
@@ -119,8 +119,8 @@ pub struct CarryParams {
 pub trait Strategy {
     type Params;
     fn id(&self) -> StrategyId;                                  // StrategyId::Carry
-    fn on_features(&mut self, snap: &FeatureSnapshot<'_>, inv: &InventoryView, out: &mut IntentBuf);
-    fn target_inventory(&self, snap: &FeatureSnapshot<'_>) -> SignedQty;   // CARRY's primary output
+    fn on_features(&mut self, snap: &Snapshot<'_>, inv: &InventoryView, out: &mut IntentBuf);
+    fn target_inventory(&self, snap: &Snapshot<'_>) -> SignedQty;   // CARRY's primary output
 }
 ```
 

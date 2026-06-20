@@ -31,7 +31,7 @@ Step 5 of the engine spin loop ([RUNTIME.md](../RUNTIME.md), [FRAMEWORK.md](./FR
 - each enabled strategy's `target_inventory(snap, asset)` — the signed desired exposure ([GLOSSARY.md](../GLOSSARY.md#target_inventory)), read once per strategy per instrument;
 - the per-strategy `StrategyWeight` and per-instrument capital/budget allocation (config; §6);
 - the shared, read-only `InventoryView` — actual signed position per instrument from looped-back fills ([FRAMEWORK.md](./FRAMEWORK.md) §4.3, [OMS.md](../OMS.md));
-- the `FeatureSnapshot` for the tick (for the microprice anchor, tick/lot metadata, and the funding/prediction context the blend reads).
+- the `Snapshot` for the tick (for the microprice anchor, tick/lot metadata, and the funding/prediction context the blend reads).
 
 **Output** — exactly one **target book** per instrument ([GLOSSARY.md](../GLOSSARY.md#target-book)): a single set of maker-only (`Alo`) quotes, tick/lot-rounded and ≥ $10 notional, handed to [RISK.md](../RISK.md) and then to [OMS.md](../OMS.md). **One shared set of resting orders per instrument regardless of how many strategies contributed** — the defining property, and the reason the open-order and rate-limit budgets are conserved ([ADR-0002](../DECISIONS.md#adr-0002), [ADR-0005](../DECISIONS.md#adr-0005)).
 
@@ -70,7 +70,7 @@ Step 5 of the engine spin loop ([RUNTIME.md](../RUNTIME.md), [FRAMEWORK.md](./FR
 >         inv:      &InventoryView,         // actual signed position per asset (read-only)
 >         weights:  &Weights,               // per-StrategyId StrategyWeight (config; §6, §7)
 >         budgets:  &Budgets,               // per-instrument capital / open-order / rate-limit share (§6)
->         snap:     &FeatureSnapshot<'_>,    // microprice anchor, tick/lot meta, funding/pred ctx
+>         snap:     &Snapshot<'_>,    // microprice anchor, tick/lot meta, funding/pred ctx
 >         out:      &mut TargetBookSet,      // reused; one TargetBook per instrument, cleared each tick
 >     );
 > }
@@ -160,7 +160,7 @@ The Allocator's budget clamp is a _sizing-under-allocation_ step, **not** the ri
 
 ### 3.4 Emit (stage 4)
 
-Emit one `TargetBook` per instrument: maker-only (`Alo`) levels, every price tick-valid (≤5 sig figs **and** ≤ `MAX_DECIMALS − szDecimals` decimals, `MAX_DECIMALS = 6` for perps) and every size lot-valid and ≥ $10 notional, enforced by the `base` `Price`/`Qty`/`Notional` newtypes ([GLOSSARY.md](../GLOSSARY.md#price--qty--notional), [venue/HYPERLIQUID.md](../venue/HYPERLIQUID.md)). Floating-point blend math stays inside the Allocator; only valid newtypes cross into the target book. The Allocator rounds so its output is realizable; final-rounding authority is `hyperliquid`, re-checked defensively in [RISK.md](../RISK.md) §2.3.
+Emit one `TargetBook` per instrument: maker-only (`Alo`) levels, every price tick-valid (≤5 sig figs **and** ≤ `MAX_DECIMALS − szDecimals` decimals, `MAX_DECIMALS = 6` for perps) and every size lot-valid and ≥ $10 notional, enforced by the `base` `Pxx`/`Qty`/`Notional` newtypes ([GLOSSARY.md](../GLOSSARY.md#pxx--qty--notional), [venue/HYPERLIQUID.md](../venue/HYPERLIQUID.md)). Floating-point blend math stays inside the Allocator; only valid newtypes cross into the target book. The Allocator rounds so its output is realizable; final-rounding authority is `hyperliquid`, re-checked defensively in [RISK.md](../RISK.md) §2.3.
 
 ## 4. Conflict resolution and self-cross netting
 

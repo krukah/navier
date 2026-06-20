@@ -1,9 +1,9 @@
 # Market Making Strategy (Strategy #1)
 
 > Status: design pass (docs-first, per [ADR-0004](../DECISIONS.md#adr-0004)). Every Rust block here is a **SKETCH** — illustrative trait/type shape, not compiled, not binding at field level.
-> Canon: terminology is defined once in [../GLOSSARY.md](../GLOSSARY.md) and used verbatim. Siblings: [../FRAMEWORK.md](./FRAMEWORK.md) (Strategy trait + Allocator), [../SIGNALS.md](../SIGNALS.md) (`signal` / `FeatureSnapshot`), [../RISK.md](../RISK.md) (`risk` gate), [../OMS.md](../OMS.md) (diffing/requote), [../HYPERLIQUID.md](../venue/HYPERLIQUID.md) (wire correctness), [../RUNTIME.md](../RUNTIME.md) (hot-path contract), and the peer strategies [./CARRY.md](./FUNDING_CARRY.md) and [./PREDICTION.md](./PREDICTION.md).
+> Canon: terminology is defined once in [../GLOSSARY.md](../GLOSSARY.md) and used verbatim. Siblings: [../FRAMEWORK.md](./FRAMEWORK.md) (Strategy trait + Allocator), [../SIGNALS.md](../SIGNALS.md) (`signal` / `Snapshot`), [../RISK.md](../RISK.md) (`risk` gate), [../OMS.md](../OMS.md) (diffing/requote), [../HYPERLIQUID.md](../venue/HYPERLIQUID.md) (wire correctness), [../RUNTIME.md](../RUNTIME.md) (hot-path contract), and the peer strategies [./CARRY.md](./FUNDING_CARRY.md) and [./PREDICTION.md](./PREDICTION.md).
 
-This is the spec for `mm`, the spread-capture + inventory-management strategy: the first concrete implementor of the `Strategy` trait in `strategy` ([ADR-0002](../DECISIONS.md#adr-0002), [ADR-0006](../DECISIONS.md#adr-0006)). It is a pure function of `(FeatureSnapshot, InventoryView, params) → QuoteIntents`. It never touches the venue, the OMS, `risk`, or the other strategies; composition with `carry` and `prediction` happens once, downstream, in the Allocator ([../FRAMEWORK.md](./FRAMEWORK.md)).
+This is the spec for `mm`, the spread-capture + inventory-management strategy: the first concrete implementor of the `Strategy` trait in `strategy` ([ADR-0002](../DECISIONS.md#adr-0002), [ADR-0006](../DECISIONS.md#adr-0006)). It is a pure function of `(Snapshot, InventoryView, params) → QuoteIntents`. It never touches the venue, the OMS, `risk`, or the other strategies; composition with `carry` and `prediction` happens once, downstream, in the Allocator ([../FRAMEWORK.md](./FRAMEWORK.md)).
 
 ## 0. Frame
 
@@ -17,7 +17,7 @@ The MM is always-on. That single fact selects the math: the finite-horizon Avell
 
 ### 1.1 Fair value: microprice, not mid
 
-The MM centers quotes on the **microprice** (`P^micro`), not the raw mid. The microprice is `navier`'s canonical quote-centering anchor (see [../GLOSSARY.md](../GLOSSARY.md#microprice) and [../SIGNALS.md](../SIGNALS.md)). It is computed once per affected event in `signal` and read from the `FeatureSnapshot`; the MM never recomputes it.
+The MM centers quotes on the **microprice** (`P^micro`), not the raw mid. The microprice is `navier`'s canonical quote-centering anchor (see [../GLOSSARY.md](../GLOSSARY.md#microprice) and [../SIGNALS.md](../SIGNALS.md)). It is computed once per affected event in `signal` and read from the `Snapshot`; the MM never recomputes it.
 
 Definitions (best-level imbalance `I`, mid `M`, spread `S`):
 
@@ -29,7 +29,7 @@ P_wmid = I*P_ask + (1-I)*P_bid = M + (I - 1/2)*S      # weighted/micro mid, tilt
 P^micro = M + g(I, S)                          # Stoikov: limit of E[M_{t+i} | I_t, S_t]
 ```
 
-`g(I,S)` is **not** closed-form: Stoikov estimates it from a discrete Markov chain on `(imbalance, spread)` states and shows `P^micro` is a martingale (it does not predict its own drift) yet beats both `M` and `P_wmid` as a short-horizon predictor of future mid. For `navier`, `g` is fit offline in research and either tabulated or approximated; the _definition_ is the live/sim/research parity contract ([ADR-0003](../DECISIONS.md#adr-0003)). The MM consumes `P^micro` as an opaque field of the `FeatureSnapshot`. The multi-level extension and the exact estimator live in [../SIGNALS.md](../SIGNALS.md).
+`g(I,S)` is **not** closed-form: Stoikov estimates it from a discrete Markov chain on `(imbalance, spread)` states and shows `P^micro` is a martingale (it does not predict its own drift) yet beats both `M` and `P_wmid` as a short-horizon predictor of future mid. For `navier`, `g` is fit offline in research and either tabulated or approximated; the _definition_ is the live/sim/research parity contract ([ADR-0003](../DECISIONS.md#adr-0003)). The MM consumes `P^micro` as an opaque field of the `Snapshot`. The multi-level extension and the exact estimator live in [../SIGNALS.md](../SIGNALS.md).
 
 > Use `P^micro` everywhere the literature writes `s` (mid). It is the better martingale fair value and folds book imbalance into the anchor, so a tilted book already skews quotes before the inventory term acts.
 
@@ -104,9 +104,9 @@ kappa_ac^2 ~ lambda_ac * sigma^2 / eta                          # eta = temporar
 
 ## 2. How `mm` consumes signals and emits intents
 
-### 2.1 Inputs — read-only `FeatureSnapshot`
+### 2.1 Inputs — read-only `Snapshot`
 
-The MM reads, never computes, the following fields per `AssetId` from the immutable `FeatureSnapshot` (full definitions in [../SIGNALS.md](../SIGNALS.md)):
+The MM reads, never computes, the following fields per `AssetId` from the immutable `Snapshot` (full definitions in [../SIGNALS.md](../SIGNALS.md)):
 
 | Field                                            | Use in MM                                                                                                                          |
 | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
@@ -135,7 +135,7 @@ impl Strategy for MarketMaker {
     fn id(&self) -> StrategyId { StrategyId::Mm }
 
     /// Pure: (snapshot, this strategy's inventory view, params) -> intents in `out`.
-    fn on_features(&mut self, snap: &FeatureSnapshot<'_>, inv: &InventoryView, out: &mut IntentBuf) {
+    fn on_features(&mut self, snap: &Snapshot<'_>, inv: &InventoryView, out: &mut IntentBuf) {
         for asset in self.universe.iter() {
             let s      = snap.microprice(asset);              // fair-value anchor
             let sigma  = snap.sigma(asset);
@@ -153,11 +153,11 @@ impl Strategy for MarketMaker {
 
     /// Desired exposure this strategy wants; MM mean-reverts toward this (default 0,
     /// unless an operator/inventory-target override is configured). Allocator nets it.
-    fn target_inventory(&self, _snap: &FeatureSnapshot<'_>) -> SignedQty { self.target_q }
+    fn target_inventory(&self, _snap: &Snapshot<'_>) -> SignedQty { self.target_q }
 }
 ```
 
-`emit_ladder` rounds every price to HL tick rules (≤5 sig figs **and** ≤ `MAX_DECIMALS - szDecimals` decimals; `MAX_DECIMALS = 6` for perps) and every size to lot, enforcing `≥ $10` min-notional, _before_ the intent leaves the strategy — floating-point math stays inside the strategy; only tick/lot-valid `Price`/`Qty` newtypes cross the boundary ([../CONVENTIONS.md](../CONVENTIONS.md)). Final rounding is also re-validated in `hyperliquid`; the MM rounds so its intents are realizable, not as the authority.
+`emit_ladder` rounds every price to HL tick rules (≤5 sig figs **and** ≤ `MAX_DECIMALS - szDecimals` decimals; `MAX_DECIMALS = 6` for perps) and every size to lot, enforcing `≥ $10` min-notional, _before_ the intent leaves the strategy — floating-point math stays inside the strategy; only tick/lot-valid `Pxx`/`Qty` newtypes cross the boundary ([../CONVENTIONS.md](../CONVENTIONS.md)). Final rounding is also re-validated in `hyperliquid`; the MM rounds so its intents are realizable, not as the authority.
 
 ### 2.3 What the MM deliberately does not do
 
@@ -227,7 +227,7 @@ The MM recomputes the ladder every engine tick it is invoked (the engine calls `
 
 ## 4. Adverse-selection and toxic-flow handling
 
-GLFT gives the inventory-priced spread; Glosten–Milgrom (§1.4) says that is not enough. The MM adds a defensive widening term and, in the limit, a pull. All triggers read the shared `FeatureSnapshot` so live/sim/research agree.
+GLFT gives the inventory-priced spread; Glosten–Milgrom (§1.4) says that is not enough. The MM adds a defensive widening term and, in the limit, a pull. All triggers read the shared `Snapshot` so live/sim/research agree.
 
 ### 4.1 Adverse-selection widening (the `widen_adverse` term)
 
@@ -345,7 +345,7 @@ The long inventory has pushed the whole ladder ~18 cents below micro (eager to s
 
 ## 7. Testing & parity hooks
 
-- The MM is unit-tested as a **pure function**: fixed `(FeatureSnapshot, InventoryView, params)` → asserted `IntentBuf`. No I/O, no clock, no venue ([../CONVENTIONS.md](../CONVENTIONS.md)).
+- The MM is unit-tested as a **pure function**: fixed `(Snapshot, InventoryView, params)` → asserted `IntentBuf`. No I/O, no clock, no venue ([../CONVENTIONS.md](../CONVENTIONS.md)).
 - The replay-parity harness in `sim` ([../RESEARCH.md](../RESEARCH.md)) replays a recorded session through the _same_ `signal`/`strategy` code paths used live and asserts MM intents match — this is the live/sim/research parity gate ([ADR-0003](../DECISIONS.md#adr-0003)).
 - Determinism: same inputs → same intents. No wall-clock and no nondeterministic ordering inside `on_features`; the injectable engine `Clock` is the only time source and it is virtual in sim ([../RUNTIME.md](../RUNTIME.md)).
 

@@ -33,7 +33,7 @@ Each phase below: **Goal → Deliverables → Gate**. The gate is what must be o
 
 - The complete doc set (this document is part of it): [CLAUDE](../CLAUDE.md), [README](../README.md), [DECISIONS](./DECISIONS.md) (the canon), [GLOSSARY](./GLOSSARY.md), [ARCHITECTURE](./ARCHITECTURE.md) (crate map + DAG), [RUNTIME](./RUNTIME.md), [CONVENTIONS](./CONVENTIONS.md), [SIGNALS](./SIGNALS.md), [FRAMEWORK](./strategy/FRAMEWORK.md), [ALLOCATOR](./strategy/ALLOCATOR.md), [MARKET_MAKING](./strategy/MARKET_MAKING.md), [FUNDING_CARRY](./strategy/FUNDING_CARRY.md), [PREDICTION](./strategy/PREDICTION.md), [HYPERLIQUID](./venue/HYPERLIQUID.md), [OMS](./OMS.md), [RISK](./RISK.md), [RESEARCH](./RESEARCH.md) (recorder format · simulator · parity harness), and [ROADMAP](./ROADMAP.md).
 - A Cargo workspace (edition 2024), one crate per the [crate map](./ARCHITECTURE.md), directory name == crate name. Every crate compiles as an empty-or-stub shell.
-- `base` first-pass domain vocabulary as real (not sketch) types where the shape is settled: `Price` / `Qty` / `Notional` fixed-point newtypes, `Side`, `AssetId` / `Instrument` metadata carrier, `Cloid` / `Oid`, monotonic + wall timestamp types, and the injectable `Clock` trait. Newtypes carry the tick/lot/`MAX_DECIMALS=6`/`$10` min-notional invariants as constructors even if some validation is stubbed.
+- `base` first-pass domain vocabulary as real (not sketch) types where the shape is settled: `Pxx` / `Qty` / `Notional` fixed-point newtypes, `Side`, `AssetId` / `Instrument` metadata carrier, `Cloid` / `Oid`, monotonic + wall timestamp types, and the injectable `Clock` trait. Newtypes carry the tick/lot/`MAX_DECIMALS=6`/`$10` min-notional invariants as constructors even if some validation is stubbed.
 - `venue` trait surface as **SKETCH-grade but compiling**: `MarketDataSource`, `ExecutionSink`, `AccountState`, and the normalized `MarketEvent` / command DTOs in `base` vocabulary.
 - CI scaffolding: `cargo fmt` + `clippy` clean, `-D warnings`, and an architecture/dependency-direction check (cargo-deny or a layering test) that fails if any library crate gains a `hyperliquid` edge or if the DAG acquires a cycle.
 
@@ -93,9 +93,9 @@ pub trait AccountState { /* positions, balances, resting orders, leverage */ }
 
 **Deliverables.**
 
-- `signal`: the `FeatureSnapshot` and the full feature set — microprice (Stoikov), order-book imbalance, multi-level OFI (Cont–Kukanov–Stoikov), signed trade-flow/CVD, VPIN-style toxicity, funding/carry context, cross-venue/spot lead-lag. Allocation-free on the hot path; definitions are the parity contract. See [Signals](./SIGNALS.md).
+- `signal`: the `Snapshot` and the full feature set — microprice (Stoikov), order-book imbalance, multi-level OFI (Cont–Kukanov–Stoikov), signed trade-flow/CVD, VPIN-style toxicity, funding/carry context, cross-venue/spot lead-lag. Allocation-free on the hot path; definitions are the parity contract. See [Signals](./SIGNALS.md).
 - `sim`: an in-memory `venue` implementation backed by recorded (or synthetic) data and driven by an **injected virtual `Clock`**, replaying events through the real engine wiring where possible. Models fills, fees (maker rebate / taker), funding accrual on the oracle price, and latency.
-- The **replay parity harness** as a first-class CI artifact: replay a recorded session and assert that `FeatureSnapshot`s — and, once MM exists in Phase 3, `QuoteIntent`s — match between the live recording and the sim replay, bit-for-bit where types are deterministic and within explicit tolerance where float math is involved.
+- The **replay parity harness** as a first-class CI artifact: replay a recorded session and assert that `Snapshot`s — and, once MM exists in Phase 3, `QuoteIntent`s — match between the live recording and the sim replay, bit-for-bit where types are deterministic and within explicit tolerance where float math is involved.
 - The `research` crate matured: `navier-research` calibrates over the recorded format, reading each signal's **recorded Rust output** rather than reimplementing it — one definition, no drift surface (ADR-0003).
 - Canonical formulas locked in code and docs, including:
   - Microprice (quote-centering anchor): `P_micro = mid + g(imbalance, spread)`.
@@ -104,9 +104,9 @@ pub trait AccountState { /* positions, balances, resting orders, leverage */ }
 
 **Gate 2 → 3 (go/no-go).**
 
-1. **Parity passes in CI.** The replay harness shows live-recorded `FeatureSnapshot`s equal sim-replay `FeatureSnapshot`s (exact for integer/fixed-point fields; within documented tolerance for float signals) across multiple recorded sessions covering quiet and volatile regimes.
+1. **Parity passes in CI.** The replay harness shows live-recorded `Snapshot`s equal sim-replay `Snapshot`s (exact for integer/fixed-point fields; within documented tolerance for float signals) across multiple recorded sessions covering quiet and volatile regimes.
 2. **Rust ↔ Python signal agreement.** Every signal that exists in both Rust and Python agrees on recorded data within documented tolerance; every Rust-only hot-path signal is recorded and consumed (not reimplemented) by Python.
-3. **Determinism.** Same recorded input → same `FeatureSnapshot` sequence on repeated runs; virtual clock fully drives sim time with no wall-clock leakage into decisions.
+3. **Determinism.** Same recorded input → same `Snapshot` sequence on repeated runs; virtual clock fully drives sim time with no wall-clock leakage into decisions.
 4. **Sim economics are honest.** Fee model (maker rebate/taker), funding accrual on oracle price, and a latency model are present and unit-tested against hand-worked examples; the sim does not assume optimistic fills.
 
 ---

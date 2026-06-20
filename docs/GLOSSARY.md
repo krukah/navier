@@ -160,7 +160,7 @@ $(P_\text{bid} + P_\text{ask})/2$. The naive fair value; navier centers quotes o
 
 ### Notional
 
-Position or order value in quote currency: $\text{price} \cdot \text{size}$. Hyperliquid enforces a **$10 minimum order notional** — orders below it are rejected — which navier enforces at the type level via the [Notional newtype](#price--qty--notional). Notional drives margin, leverage, and funding payment.
+Position or order value in quote currency: $\text{price} \cdot \text{size}$. Hyperliquid enforces a **$10 minimum order notional** — orders below it are rejected — which navier enforces at the type level via the [Notional newtype](#pxx--qty--notional). Notional drives margin, leverage, and funding payment.
 
 ### OFI (Order-Flow Imbalance)
 
@@ -208,7 +208,7 @@ Hyperliquid's only self-trade-prevention mode: when an order from an address wou
 
 ### Tick / lot / szDecimals
 
-Venue price/size granularity. Size rounds to `szDecimals`; price allows **≤5 significant figures AND ≤ (MAX_DECIMALS − szDecimals) decimal places**, with `MAX_DECIMALS = 6` for perps. Integer prices always valid. Trailing zeros are stripped before signing. Enforced at the type level by the [Price/Qty newtypes](#price--qty--notional). See [HYPERLIQUID](./venue/HYPERLIQUID.md).
+Venue price/size granularity. Size rounds to `szDecimals`; price allows **≤5 significant figures AND ≤ (MAX_DECIMALS − szDecimals) decimal places**, with `MAX_DECIMALS = 6` for perps. Integer prices always valid. Trailing zeros are stripped before signing. Enforced at the type level by the [Pxx/Qty newtypes](#pxx--qty--notional). See [HYPERLIQUID](./venue/HYPERLIQUID.md).
 
 ### VPIN / toxicity
 
@@ -262,7 +262,7 @@ Order-book reconstruction from L2 snapshots/diffs and BBO; depth, [microprice](#
 
 ### base
 
-Root of the crate DAG, zero I/O. Fundamental domain vocabulary and core traits: [Price/Qty/Notional](#price--qty--notional) newtypes, [Side](#side), [AssetId/Instrument](#assetid--instrument), [Cloid/Oid](#cloid--oid), monotonic + wall timestamps and the injectable [Clock](#clock) trait, error types. The single shared vocabulary every other crate speaks; same types flow through live, sim, and recorder for [parity](#parity-livesimresearch). No internal dependencies.
+Root of the crate DAG, zero I/O. Fundamental domain vocabulary and core traits: [Pxx/Qty/Notional](#pxx--qty--notional) newtypes, [Side](#side), [AssetId/Instrument](#assetid--instrument), [Cloid/Oid](#cloid--oid), monotonic + wall timestamps and the injectable [Clock](#clock) trait, error types. The single shared vocabulary every other crate speaks; same types flow through live, sim, and recorder for [parity](#parity-livesimresearch). No internal dependencies.
 
 ### engine
 
@@ -290,7 +290,7 @@ Pre-trade checks and limits on the composed [target book](#target-book): positio
 
 ### signal
 
-Composable signal/feature computation over book/trade/funding streams: [microprice](#microprice), multi-level [OFI](#ofi-order-flow-imbalance), [CVD](#cvd-cumulative-volume-delta--trade-flow), [VPIN](#vpin--toxicity), funding/carry context, cross-venue [lead-lag](#lead-lag). Produces the read-only [FeatureSnapshot](#featuresnapshot). **Signal definitions are the [parity](#parity-livesimresearch) contract** — one Rust definition shared by live, [sim](#sim) replay, and the `research` crate. Hot-path computation is allocation-free inside the spin loop. Depends on [base](#base) and [book](#book). See [SIGNALS](./SIGNALS.md).
+Composable signal/feature computation over book/trade/funding streams: [microprice](#microprice), multi-level [OFI](#ofi-order-flow-imbalance), [CVD](#cvd-cumulative-volume-delta--trade-flow), [VPIN](#vpin--toxicity), funding/carry context, cross-venue [lead-lag](#lead-lag). Produces the read-only [Snapshot](#featuresnapshot). **Signal definitions are the [parity](#parity-livesimresearch) contract** — one Rust definition shared by live, [sim](#sim) replay, and the `research` crate. Hot-path computation is allocation-free inside the spin loop. Depends on [base](#base) and [book](#book). See [SIGNALS](./SIGNALS.md).
 
 ### sim
 
@@ -298,7 +298,7 @@ Event-driven simulator/backtester that replays recorded or synthetic data throug
 
 ### strategy
 
-The [Strategy](#strategy) trait, the [Allocator/Portfolio](#allocator--portfolio) composition machinery, and the three concrete families: `mm` (AS/GLFT spread + inventory), `carry` (funding), `prediction` (OFI/flow/lead-lag). Strategies are pure functions of `(FeatureSnapshot, inventory view, params)` emitting [QuoteIntents](#quoteintent), not orders — they cannot reach the venue/OMS/risk or each other. Depends only on [base](#base) and [signal](#signal). See [FRAMEWORK](./strategy/FRAMEWORK.md).
+The [Strategy](#strategy) trait, the [Allocator/Portfolio](#allocator--portfolio) composition machinery, and the three concrete families: `mm` (AS/GLFT spread + inventory), `carry` (funding), `prediction` (OFI/flow/lead-lag). Strategies are pure functions of `(Snapshot, inventory view, params)` emitting [QuoteIntents](#quoteintent), not orders — they cannot reach the venue/OMS/risk or each other. Depends only on [base](#base) and [signal](#signal). See [FRAMEWORK](./strategy/FRAMEWORK.md).
 
 ### venue
 
@@ -324,14 +324,14 @@ The `tokio` multi-thread async runtime owning all I/O and orchestration: per-con
 
 The core-pinned, busy-spinning `std::thread` decision loop: **book → signal → strategy → allocator → risk → oms → plan**, drained from the [ingress ring](#ingress-ring--egress-ring) and emitting [OrderPlans](#orderplan) onto the egress ring. Allocation-free and syscall-free in steady state; never `.await`, never locks, never `spawn_blocking`. Timestamped with a TSC read at entry/exit. The locus of navier's determinism/low-jitter edge. See [RUNTIME](./RUNTIME.md).
 
-### FeatureSnapshot
+### Snapshot
 
 The immutable, per-tick, read-only view of all computed signals and fair value ([microprice](#microprice), imbalance, OFI, CVD, toxicity, funding ctx, [lead-lag](#lead-lag)) that [strategies](#strategy) consume. Borrows engine buffers — **no allocation**. Guarantees every strategy sees one consistent fair value per tick. Produced by [signal](#signal).
 
 > SKETCH (illustrative, not binding):
 >
 > ```rust
-> pub struct FeatureSnapshot<'a> {
+> pub struct Snapshot<'a> {
 >     // microprice, mid, spread, imbalance, multi-level OFI, CVD,
 >     // VPIN-style toxicity, funding ctx (rate, next-funding, oracle/mark px),
 >     // lead-lag; keyed by AssetId; borrows engine buffers, no alloc
@@ -394,7 +394,7 @@ The first-class invariant ([ADR-0003](./DECISIONS.md#adr-0003)) that signals and
 
 Short-horizon directional strategy: multi-level [OFI](#ofi-order-flow-imbalance), signed [trade-flow/CVD](#cvd-cumulative-volume-delta--trade-flow), and cross-venue [lead-lag](#lead-lag) to skew and size the composed quotes (and optionally emit tightly-budgeted [IOC](#ioc-immediate-or-cancel) taking intents when edge exceeds taker + adverse-selection cost). Horizons sub-second to seconds; betas/horizons calibrated with strict walk-forward validation. A first-class peer of MM and CARRY. See [PREDICTION](./strategy/PREDICTION.md).
 
-### Price / Qty / Notional
+### Pxx / Qty / Notional
 
 [base](#base) fixed-point newtypes enforcing [tick/lot](#tick--lot--szdecimals) and HL price rounding (≤5 sig figs **AND** ≤ `MAX_DECIMALS − szDecimals` decimals, `MAX_DECIMALS = 6` perps) and the $10 [min-notional](#notional) at the **type level**. Never `f64` on the order path; float is permitted only inside signal math and converted to a valid newtype before any intent leaves a strategy.
 
@@ -406,7 +406,7 @@ A strategy's desired quote/exposure expressed _around_ fair value (`asset, side,
 >
 > ```rust
 > pub struct QuoteIntent {
->     pub asset: AssetId, pub side: Side, pub price: Price, pub qty: Qty,
+>     pub asset: AssetId, pub side: Side, pub price: Pxx, pub qty: Qty,
 >     pub maker_only: bool, pub reduce_only: bool,
 >     pub urgency: Urgency, pub source: StrategyId,
 > }
@@ -418,7 +418,7 @@ The [control-plane](#control-plane) task tracking IP weight (1200/min) and per-a
 
 ### Reservation price (navier usage)
 
-See [Reservation price](#reservation-price) in section A. In navier it is computed in [strategy](#strategy) from the [FeatureSnapshot](#featuresnapshot)'s microprice, the strategy's inventory view, and calibrated params; [CARRY](#carry-strategy) folds funding into it.
+See [Reservation price](#reservation-price) in section A. In navier it is computed in [strategy](#strategy) from the [Snapshot](#featuresnapshot)'s microprice, the strategy's inventory view, and calibrated params; [CARRY](#carry-strategy) folds funding into it.
 
 ### scheduleCancel (dead-man's switch)
 
@@ -434,7 +434,7 @@ HL cancel-on-disconnect: a scheduled cancel time ≥5s out, pushed forward conti
 
 ### Signal substrate
 
-The shared, single-computation feature layer ([signal](#signal) → [FeatureSnapshot](#featuresnapshot)) every strategy reads, so no strategy recomputes microprice/OFI/funding and all see one consistent fair value. Its definitions are the [parity](#parity-livesimresearch) contract. See [SIGNALS](./SIGNALS.md).
+The shared, single-computation feature layer ([signal](#signal) → [Snapshot](#featuresnapshot)) every strategy reads, so no strategy recomputes microprice/OFI/funding and all see one consistent fair value. Its definitions are the [parity](#parity-livesimresearch) contract. See [SIGNALS](./SIGNALS.md).
 
 ### SPSC ring / ingress ring / egress ring
 
@@ -446,7 +446,7 @@ Single-Producer-Single-Consumer lock-free ring buffer (disruptor-style) — the 
 
 ### Strategy
 
-A first-class, self-contained, **pure** implementor of the `Strategy` trait mapping `(FeatureSnapshot, inventory view, params) → QuoteIntents`. Distinct, generalized, composable; cannot reach the venue/OMS/risk or other strategies. Composition happens once, in the [Allocator](#allocator--portfolio). The three families ([MM](#mm-strategy), [CARRY](#carry-strategy), [PREDICTION](#prediction-strategy)) are peers. See [FRAMEWORK](./strategy/FRAMEWORK.md).
+A first-class, self-contained, **pure** implementor of the `Strategy` trait mapping `(Snapshot, inventory view, params) → QuoteIntents`. Distinct, generalized, composable; cannot reach the venue/OMS/risk or other strategies. Composition happens once, in the [Allocator](#allocator--portfolio). The three families ([MM](#mm-strategy), [CARRY](#carry-strategy), [PREDICTION](#prediction-strategy)) are peers. See [FRAMEWORK](./strategy/FRAMEWORK.md).
 
 > SKETCH (illustrative, not binding):
 >
@@ -454,8 +454,8 @@ A first-class, self-contained, **pure** implementor of the `Strategy` trait mapp
 > pub trait Strategy {
 >     type Params;
 >     fn id(&self) -> StrategyId;
->     fn on_features(&mut self, snap: &FeatureSnapshot<'_>, inv: &InventoryView, out: &mut IntentBuf);
->     fn target_inventory(&self, snap: &FeatureSnapshot<'_>) -> SignedQty;
+>     fn on_features(&mut self, snap: &Snapshot<'_>, inv: &InventoryView, out: &mut IntentBuf);
+>     fn target_inventory(&self, snap: &Snapshot<'_>) -> SignedQty;
 > }
 > ```
 

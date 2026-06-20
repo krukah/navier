@@ -17,30 +17,34 @@ strategy implementation can start on a sim-backed platform.
 - The HL **write path** (msgpack/EIP-712 signing, nonces, action send) — signature-critical, TODO-VERIFY vs the live SDK, and it sends orders.
 - Any **testnet/live order**.
 - **Strategy calibration / research** (γ/σ/A/κ, betas, fill-model assumptions beyond a documented Phase-default).
-- Any **consequential open decision** in the canon (e.g. fixed-point backing benchmark, allocator conflict policy). Make a documented provisional choice for *minor* opens only; halt for the rest.
+- Any **consequential open decision** in the canon (e.g. fixed-point backing benchmark, allocator conflict policy). Make a documented provisional choice for _minor_ opens only; halt for the rest.
 - Read-only live smokes (record/probe a few seconds) are fine; nothing that signs or sends.
 
 ## Backlog
 
 ### Observability foundation (landed) — OBSERVABILITY.md
+
 - [x] `vitals` crate: one-call init (tracing→stderr JSON/pretty + Prometheus scrape endpoint), the typed metric-name catalog (single source of truth over the `metrics` facade), and the hot-path-safe `IterSample`→HDR drain. `otlp` feature reserves the AWS seam. — OBSERVABILITY.md, CONVENTIONS.md §5, RUNTIME.md §10
 - [x] Wire control-plane instrumentation: `hyperliquid` reader ws/feed metrics + `tracing`; `app` init guard, live `/metrics`, and the `tape` loop demonstrating the §10 drain end-to-end. — OBSERVABILITY.md §2–4
 - [x] Local IaC stack (`infra/`): docker-compose (Prometheus + Grafana + Loki + promtail), dashboards-as-code (jitter; connectivity & feed), multi-stage cargo-chef Dockerfile, CI `infra` validation job. AWS Pulumi path sketched + deferred (`infra/aws`). — OBSERVABILITY.md §5–6
 - [ ] (Phase 3+) Call the order-path metric helpers as those paths land: `scheduleCancel`, rate-limit weight, OMS reconcile deltas, risk veto/clamp/scale, kill-switch state. — OBSERVABILITY.md §3
 
 ### Close Phase 1 — capture correctness
+
 - [x] Commit a small reference journal fixture; a test reconstructs its book + microprice and asserts invariants, and `research/navier_journal.py` reproduces the same values (parity gate, Gate 1 #3). — RESEARCH.md §1, SIGNALS.md §2
 - [x] Forced-disconnect resync test: drop the stream mid-session, assert the book recovers cleanly from the next snapshot (Gate 1 #2). — HYPERLIQUID.md §9
 
 ### Phase 2 — sim & parity
-- [x] `signal`: `FeatureSnapshot` + closed-form features (microprice anchor, best-level imbalance) over `book`. — SIGNALS.md §1–2
+
+- [x] `signal`: `Snapshot` + closed-form features (microprice anchor, best-level imbalance) over `book`. — SIGNALS.md §1–2
 - [x] `signal`: best-level OFI (§4.1), signed CVD/trade-flow (§5.1), funding context (§7) — fully-pinned accumulators, folded over `base`/`book` types with windows/params injected. — SIGNALS.md §4–7
 - [x] `sim`: in-memory `venue` (`MarketDataSource` replaying a journal) + virtual `Clock`. — RESEARCH.md §2
 - [x] `sim`: fill model (maker fill when book trades through a resting level), fees (maker/taker), funding accrual on oracle px, latency. — RESEARCH.md §2
-- [x] Replay-parity harness: replay a recorded session through the same `signal` paths, assert `FeatureSnapshot` equality (exact fixed-point / tolerance for floats); wire as a gate. — RESEARCH.md §4, CONVENTIONS.md §6
+- [x] Replay-parity harness: replay a recorded session through the same `signal` paths, assert `Snapshot` equality (exact fixed-point / tolerance for floats); wire as a gate. — RESEARCH.md §4, CONVENTIONS.md §6
 - [x] Journal → Parquet transcode (offline tool) + `research/` Polars load helpers. — RESEARCH.md §1.3–1.4
 
 ### Phase 3 — engine infra (sim-only; no signing/live)
+
 - [x] `strategy`: `Strategy` trait, `QuoteIntent`, `IntentBuf`. — FRAMEWORK.md §1–3
 - [x] `strategy`: `Allocator` — compose intents into one target book/instrument (net opposing, merge same-side, size under budget). — ALLOCATOR.md
 - [x] `risk`: pre-trade gates on the composed target (per-level sanity + per-instrument inventory cap; clamp/scale/veto). Aggregate gross/net/leverage scaling (§3.2–3.3, needs equity/marks) + posture/kill state machine (§5–6) are follow-ups. — RISK.md
@@ -49,43 +53,54 @@ strategy implementation can start on a sim-backed platform.
 - [x] Throwaway reference MM (microprice-centered quoter) to prove the loop emits `OrderPlan`s in sim end-to-end. Not calibrated — a placeholder for real strategy work. — MARKET_MAKING.md
 
 ### Phase 4 — signal completion (decisions made; SIGNALS §10 "Decided defaults")
+
 Decisions resolved in SIGNALS §10 — now buildable. Numeric priors are dev/paper values (injected, calibrated later on recorded sessions); spec decisions are binding. The price-impact `β`/R² magnitude and exact per-asset `V` stay calibration (need recorded data), not blockers to building.
+
 - [x] `signal`: multi-level imbalance `I^(L)` (closed-form, `ρ=0.5`/`L=5`); Python mirror + golden vector. — SIGNALS.md §3, §10
 - [x] `signal`: multi-level OFI `OFI^(L)` — per-level (by index) Cont et al. multi-level OFI, reduces to best-level at L=1, `ρ=0.5`/`L=5` via `LevelWeights`; golden vector (Rust-only → recorded output, no Python reimpl). — SIGNALS.md §4.2–4.3, §10
-- [x] `signal`: VPIN toxicity — equal-volume buckets, bulk classification behind a `Cdf` seam (`StandardNormal` default), `n`/`V` injected; golden vector. — SIGNALS.md §5.3, §10
+- [x] `signal`: VPIN toxicity — equal-volume buckets, bulk classification behind a `CDF` seam (`Normal` default), `n`/`V` injected; golden vector. — SIGNALS.md §5.3, §10
 - [x] `signal`: volatility σ — EWMA per `Quote`/`Risk`/`Carry` horizon (half-life 10s/60s/1800s priors), time-aware decay, behind a `VolEstimator` seam. — SIGNALS.md §6, §10
-- [x] Expose `I^(L)`/`OFI^(L)`/`vpin`/`σ` on `FeatureSnapshot` (via `Features`) and fold them in the engine `Pipeline` — through a shared `signal::Substrate` (book + accumulators + materialize), the same code `sim` will replay through. — SIGNALS.md §1
+- [x] Expose `I^(L)`/`OFI^(L)`/`vpin`/`σ` on `Snapshot` (via `Features`) and fold them in the engine `Pipeline` — through a shared `signal::Substrate` (book + accumulators + materialize), the same code `sim` will replay through. — SIGNALS.md §1
 - [x] Rewire `sim::Replay` onto `signal::Substrate` (drop its duplicate accumulator folding) and extend the replay-parity `FeatureRow` with `I^(L)`/`OFI^(L)`/`vpin`/`σ`. — RESEARCH.md §4
 
 ### Phase 5 — trait boundaries (refactor existing code to composable seams)
-Draw clean, idiomatic trait seams where a concrete type is really a *policy/decision/dependency* — to make it hot-swappable and reduce it to its essence ([[feedback-traits]], CONVENTIONS §10). **Judicious, not indiscriminate:** plain data (`Price`/`Qty`/`Level`/`Exec`/`TargetBook`/`QuoteIntent`/`FeatureRow`) stays accessor structs; only genuine seams get a trait. Each: trait + the existing concrete as the default impl, no behavior change, gates stay green.
+
+Draw clean, idiomatic trait seams where a concrete type is really a _policy/decision/dependency_ — to make it hot-swappable and reduce it to its essence ([[feedback-traits]], CONVENTIONS §10). **Judicious, not indiscriminate:** plain data (`Pxx`/`Qty`/`Level`/`Exec`/`TargetBook`/`QuoteIntent`/`FeatureRow`) stays accessor structs; only genuine seams get a trait. Each: trait + the existing concrete as the default impl, no behavior change, gates stay green.
+
 - [x] `risk`: a composable `RiskCheck` trait — decompose `RiskGate::admit` into `PriceBand` / `FatFinger` / `ReduceOnly` / `InventoryCap` / `MinNotional` impls the gate folds over, so new checks (drawdown, leverage) compose without touching the gate. — RISK.md §2–3
 - [x] `sim`: `FillModel` trait (the RESEARCH §3 sketch) — `MakerFill`'s FIFO-back queue becomes one impl; `ImmediateFill` (optimistic upper bound) is a drop-in; L4-aware models likewise. — RESEARCH.md §3
 - [x] `sim`: `FeeModel` + `LatencyModel` traits — `Fees` (flat) and `Latency` (constant) are the default impls; tiered fees / sampled-distribution latency (§3.1) drop in behind the interfaces. — RESEARCH.md §3.1
 - [x] `strategy`: `Allocator` is now a trait (the ALLOCATOR sketch); `Portfolio` is the default fold impl, and the §4.2 priority/weighting policy lives behind a `ConflictPolicy` seam (default `SumMerge`). — ALLOCATOR.md §4.2
-- [x] `signal`: evaluated a shared `Reseed`/`Accumulator` trait over `Cvd`/`Ofi`/… — **deliberately not introduced** (heterogeneous update/reseed signatures, no polymorphic consumer; trait-for-trait's-sake). Documented in SIGNALS §10; the policy seams inside (`Cdf`/`LevelWeights`/`VolEstimator`) are where traits earn their keep. — SIGNALS.md §9.4, §10
+- [x] `signal`: evaluated a shared `Reseed`/`Accumulator` trait over `CVD`/`Ofi`/… — **deliberately not introduced** (heterogeneous update/reseed signatures, no polymorphic consumer; trait-for-trait's-sake). Documented in SIGNALS §10; the policy seams inside (`CDF`/`LevelWeights`/`VolEstimator`) are where traits earn their keep. — SIGNALS.md §9.4, §10
 - [x] Seam sweep: 15 trait seams confirmed across the workspace and the inventory + the "deliberately concrete" list recorded in CONVENTIONS §11 (Trait seams), now a binding design convention. — CONVENTIONS.md §11
 
 ### Stop
+
 - [x] **HALT.** Phases 4 (signal completion) and 5 (trait boundaries) are done. The sim-backed platform runs the full `book → signal → strategy → allocator → risk → oms → plan` loop with the complete signal substrate, folded identically through live and replay via one `Substrate`, every pluggable policy behind a trait seam (CONVENTIONS §11), and a cross-language parity gate. **Awaiting human go-ahead:** the HL write path (signing/nonces/send — TODO-VERIFY vs live SDK), testnet/live orders, strategy calibration (γ/σ/A/κ, betas, VPIN `V`/`n`/`σ_ΔP`, the multi-level-OFI book-aware refinement), and the Deferred lead-lag/PREDICTION scope call.
 
 ### Deferred — scope/product decision (below the halt: the loop never reaches it)
+
 - [ ] Cross-venue lead-lag feed (§8) + PREDICTION family: external WS ingestion (Binance/OKX/Coinbase) + `cross_venue/` recording + β_LL calibration. Build only when PREDICTION is greenlit. — SIGNALS.md §8
 
 ### Phase 6 — calibration & go-live (post-halt, human-directed)
+
 Two independent tracks; they converge only at the first testnet order. Calibration needs no account (read-only mainnet feed); the account/keys gate only the write path.
+
 - [x] Calibration tooling v1: `research/capture.sh` (kick-off-able read-only mainnet record) + `research/calibrate.py` (stdlib fit of the VPIN bucket `V` + vol/spread/volume stats, CI-tested). — RESEARCH.md, SIGNALS §10
 - [x] Capture a real mainnet session and fit the priors → committed `config/calibration.toml` (per-asset VPIN buckets BTC/ETH/SOL + global priors). Surfaced that the flat $50k VPIN bucket was wrong by ~1000× for BTC — buckets must be **per-asset** (turnover spans ~50× across the universe).
-- [x] Make `SubstrateConfig` per-asset (VPIN bucket keyed by `AssetId`, default fallback) + load `config/calibration.toml`. Per-asset config + `with_*` builders (signal); `app::calibration::Calibration` parses the TOML and resolves coin→`AssetId` through the session `Universe` (the file is keyed by symbol; SOL→meta index 5, not the archive's 2) into a `SubstrateConfig` — file authoritative, §10 `default()` the fallback, unknown coins skipped. `Pipeline::with_config` is the consumer hook (engine); `navier config <toml>` prints the resolved config against live meta. Loader unit-tested. The only remaining gap is a live `Pipeline` binary to *run* it (past the write-path line).
+- [x] Make `SubstrateConfig` per-asset (VPIN bucket keyed by `AssetId`, default fallback) + load `config/calibration.toml`. Per-asset config + `with_*` builders (signal); `app::calibration::Calibration` parses the TOML and resolves coin→`AssetId` through the session `Universe` (the file is keyed by symbol; SOL→meta index 5, not the archive's 2) into a `SubstrateConfig` — file authoritative, §10 `default()` the fallback, unknown coins skipped. `Pipeline::with_config` is the consumer hook (engine); `navier config <toml>` prints the resolved config against live meta. Loader unit-tested. The only remaining gap is a live `Pipeline` binary to _run_ it (past the write-path line).
 - [x] Refit VPIN buckets on a week of bulk fills (not a 10-min slice): `research/reservoir_vpin.py` over Reservoir `hyperliquid/fills` via DuckDB-over-requester-pays-S3 (~8M fills, one-sided/double-count handled). → `calibration.toml` v4 (BTC $46.4M, was $88.2M — the 600s slice ran ~1.9× hot; ETH/SOL ~confirmed). Arithmetic CI-tested. — RESEARCH §1.5
 - [x] Recorded Rust signal-output transcode (SIGNALS §9.3): `navier signals <journal> <csv>` folds a session through the shared `Substrate` (`sim::Replay`) → per-event `FeatureRow` CSV. `calibrate.py ofi_impact` regresses Δmid on OFI over non-overlapping windows → `β`/R²/n (§4.4). Tooling + a committed signals-CSV fixture + tests (synthetic OLS exactness, recorded-path smoke) are in CI. **The β estimate itself is not yet config-grade** — a 600s session gives only n≈59 windows (R² 0.01–0.22, drift-dominated); needs a longer / multi-session capture before it feeds the strategy (left out of `calibration.toml`).
 - [x] Microprice `g(I,S)` (§2.3) — **calibration done; signal-impl deferred.** `research/microprice.py` validated the substrate's weighted-mid adjustment vs realized forward mid drift over the archive week (per imbalance bin, multi-horizon). Verdict: shape correct (corr ≈ 0.97) but spread-bounded → undershoots drift ~2.5–8.5×; data motivates the Stoikov microprice. Caveat recorded: target the short-horizon component, not 60s drift (else it double-counts OFI β). Arithmetic CI-tested.
 - [ ] Microprice **signal-impl**: the Stoikov absorbing-Markov-chain estimator in `signal`, fed by recorded signal CSVs, replacing weighted-mid as the anchor (with the short-horizon caveat above). Net-new signal work, not just calibration; deferred.
-- [x] Historical-archive ingestion (third data tier) for bulk calibration — RESEARCH §1.5. HL official `hyperliquid-archive` L2 (sub-second, OFI-capable): `hyperliquid::archive_book_event` (reuses live `normalize_book`) + `navier archive-signals <dir> <csv>` (lz4 frame-decode → `sim::Replay` in `SnapshotFold::Update` → signal CSV). Fit OFI `β` on a week (~3.27M snapshots): R² 0.40/0.53/0.48, n≈57.5k/asset → `config/calibration.toml` v3, with the fold caveat. Reservoir fills (parquet, CVD/VPIN) + `fundingHistory` REST (carry) remain when those signals need bulk history. Parity gate stays self-recorded.
-- [ ] **Live-path OFI fold alignment** — the archive β is from multi-level snapshot-diff OFI (`SnapshotFold::Update`); the live path folds OFI from BBO updates. A 1h live-fold cross-check shows the β *slopes* agree within ~0.6%/15% (BTC/ETH) across folds — β transfers; the fold mainly affects R². So lower-risk than feared: confirm with a longer live-fold capture, then either fold is usable (recalibrate R² for the chosen one). Decide before β feeds a strategy.
+- [x] Historical-archive ingestion (third data tier) for bulk calibration — RESEARCH §1.5. HL official `hyperliquid-archive` L2 (sub-second, OFI-capable): `hyperliquid::archive_book_event` (reuses live `normalize_book`) + `navier archive <dir> <csv>` (lz4 frame-decode → `sim::Replay` in `SnapshotFold::Update` → signal CSV). Fit OFI `β` on a week (~3.27M snapshots): R² 0.40/0.53/0.48, n≈57.5k/asset → `config/calibration.toml` v3, with the fold caveat. Reservoir fills (parquet, CVD/VPIN) + `fundingHistory` REST (carry) remain when those signals need bulk history. Parity gate stays self-recorded.
+- [ ] **Live-path OFI fold alignment** — the archive β is from multi-level snapshot-diff OFI (`SnapshotFold::Update`); the live path folds OFI from BBO updates. A 1h live-fold cross-check shows the β _slopes_ agree within ~0.6%/15% (BTC/ETH) across folds — β transfers; the fold mainly affects R². So lower-risk than feared: confirm with a longer live-fold capture, then either fold is usable (recalibrate R² for the chosen one). Decide before β feeds a strategy.
 - [ ] **Account / crypto (operator, no code; gates the write path):** wallet → testnet USDC faucet → `approveAgent` (agent wallet — trades, can't withdraw) → store agent key as a secret. Confirm steps against the live HL testnet.
+
 ### Write path (human-directed; underway on `write/hyperliquid-write-path`) — WRITE_PATH.md
+
 The `hyperliquid` write path, built offline against Python-SDK golden vectors. WP-0..WP-7 sign/send nothing real; WP-8 (first testnet action) stays halted behind the account/operator track above + explicit go-ahead. Plan, file layout, and the TODO-VERIFY checklist: [WRITE_PATH.md](./venue/WRITE_PATH.md).
+
 - [x] WP-0: golden vectors from `hyperliquid-python-sdk` — `crates/hyperliquid/tests/golden/{generate_vectors.py,l1_vectors.json}` (10 vectors: dummy/order Gtc·Ioc·Alo/cancel/cancelByCloid/batchModify/scheduleCancel±time/vault; 3 cross-checked verbatim against the SDK's committed `signing_test.py`). — HYPERLIQUID §4
 - [x] WP-1+2: signing core — `Network`/`Tif`/`OrderWire` + the `L1Action` catalog (order/cancel/cancelByCloid/batchModify/scheduleCancel), `action_hash` (rmp-serde `with_struct_map` msgpack ++ nonce_be8 ++ vault_byte ++ expires_after → keccak), phantom-agent EIP-712 (alloy `sol!`/`eip712_domain!`), and `AgentWallet::sign_l1` → `{r,s,v}`. All 10 golden vectors pass byte-for-byte (hash + mainnet/testnet sig) in `tests/signing_golden.rs`. — HYPERLIQUID §4.1, §6
 - [x] WP-3: `Nonce` per-agent cursor — `next(WallMs)` = `max(now_ms, last+1)`, tracks wall when advancing, bumps on within-ms collision, never regresses on backward skew (wall read at the edge). Unit-tested. — HYPERLIQUID §4.4

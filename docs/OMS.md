@@ -79,7 +79,7 @@ pub struct BelievedOrder {
     pub oid: Option<Oid>,        // venue id, learned from orderUpdates (may lag the cloid)
     pub asset: AssetId,
     pub side: Side,
-    pub px: Price, pub sz: Qty,  // tick/lot-valid newtypes; remaining size for partials
+    pub px: Pxx, pub sz: Qty,  // tick/lot-valid newtypes; remaining size for partials
     pub orig_sz: Qty,
     pub state: OrderState,
     pub since: EngineTime,       // for ack_timeout / staleness (injectable Clock)
@@ -101,7 +101,7 @@ Why `cloid` is the backbone of the OMS:
 
 ## 4. The diff algorithm (core)
 
-**Input:** the risk-approved net **target book** for an instrument (a set of desired maker-only `Alo` levels, each a tick/lot-valid `Price`/`Qty` ≥ $10 notional) plus the OMS's **believed resting state** (`Resting`/`PartiallyFilled`/pending orders for that instrument). **Output:** the **minimal** `OrderPlan` — the smallest set of cancel/modify/new actions — that moves believed state to the target, coalesced into the fewest batched venue actions.
+**Input:** the risk-approved net **target book** for an instrument (a set of desired maker-only `Alo` levels, each a tick/lot-valid `Pxx`/`Qty` ≥ $10 notional) plus the OMS's **believed resting state** (`Resting`/`PartiallyFilled`/pending orders for that instrument). **Output:** the **minimal** `OrderPlan` — the smallest set of cancel/modify/new actions — that moves believed state to the target, coalesced into the fewest batched venue actions.
 
 ### 4.1 The match-and-classify pass
 
@@ -134,7 +134,7 @@ Case **(D)** is the steady-state common path and the whole point of the **no-chu
 - prefers **(C) MODIFY via `batchModify`** over a cancel-then-place pair for a level that already has a resting order — one action, atomic, preserves the `cloid`, and is cheaper than two;
 - **coalesces** within an engine tick: all MODIFYs across instruments fold into as few `batchModify` arrays as the action shape allows; all CANCELs fold into batched `cancel`/`cancelByCloid`; all NEWs fold into batched `order` arrays;
 - emits **place** only for genuinely new levels (B), and **cancel** only for genuinely-gone levels (A);
-- all emitted `Price`/`Qty` are already tick/lot/$10-min-notional-valid `base` newtypes ([ADR-0005](./DECISIONS.md#adr-0005)) — the diff cannot construct an invalid level that reaches the wire; rounding/sig-fig/min-notional are type-level invariants, not runtime checks ([./venue/HYPERLIQUID.md](./venue/HYPERLIQUID.md) §12.3, [./strategy/FRAMEWORK.md](./strategy/FRAMEWORK.md) §1 rule 3).
+- all emitted `Pxx`/`Qty` are already tick/lot/$10-min-notional-valid `base` newtypes ([ADR-0005](./DECISIONS.md#adr-0005)) — the diff cannot construct an invalid level that reaches the wire; rounding/sig-fig/min-notional are type-level invariants, not runtime checks ([./venue/HYPERLIQUID.md](./venue/HYPERLIQUID.md) §12.3, [./strategy/FRAMEWORK.md](./strategy/FRAMEWORK.md) §1 rule 3).
 
 ### 4.3 The cost model (why coalescing matters)
 
@@ -156,8 +156,8 @@ pub struct OrderPlan {
     pub cancels: SmallVec<[CancelAction; N]>,  // batched into cancel / cancelByCloid
     pub priority: PlanPriority,                // Normal | Cancel(kill/risk) — bumps the send queue (§5, §7)
 }
-pub struct PlaceAction  { pub cloid: Cloid, pub asset: AssetId, pub side: Side, pub px: Price, pub sz: Qty, pub reduce_only: bool, pub tif: Tif /* Alo */ }
-pub struct ModifyAction { pub cloid: Cloid, pub px: Price, pub sz: Qty }   // atomic cancel+replace, keeps cloid
+pub struct PlaceAction  { pub cloid: Cloid, pub asset: AssetId, pub side: Side, pub px: Pxx, pub sz: Qty, pub reduce_only: bool, pub tif: Tif /* Alo */ }
+pub struct ModifyAction { pub cloid: Cloid, pub px: Pxx, pub sz: Qty }   // atomic cancel+replace, keeps cloid
 pub struct CancelAction { pub cloid: Cloid }                              // cancelByCloid preferred
 
 // THE diff signature (illustrative):

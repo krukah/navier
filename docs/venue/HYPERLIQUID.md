@@ -246,7 +246,7 @@ navier's parameter discipline:
 // SKETCH — base order-type vocabulary (venue-agnostic; hyperliquid maps to a/b/p/s/r/t/c).
 pub enum Tif { Alo, Ioc, Gtc }
 pub struct Cloid(/* u128, hex on wire */);
-pub struct OrderIntentWire { asset: AssetId, side: Side, px: Price, sz: Qty, reduce_only: bool, tif: Tif, cloid: Cloid }
+pub struct OrderIntentWire { asset: AssetId, side: Side, px: Pxx, sz: Qty, reduce_only: bool, tif: Tif, cloid: Cloid }
 ```
 
 ---
@@ -398,7 +398,7 @@ Examples (perp): `1234.5` valid; `1234.56` invalid (6 sig figs); `0.001234` vali
 
 ### 12.3 base modeling
 
-These rules become **type-level invariants**, not runtime asserts. `Price`/`Qty`/`Notional` are fixed-point newtypes carrying per-`AssetId` metadata; an intent that violates tick/lot/sig-fig/min-notional **cannot be constructed** that reaches the wire (see [CONVENTIONS.md](../CONVENTIONS.md) §Newtype discipline). Strategies do float math internally, then convert to tick/lot-valid newtypes before any intent leaves the strategy (ADR-0002).
+These rules become **type-level invariants**, not runtime asserts. `Pxx`/`Qty`/`Notional` are fixed-point newtypes carrying per-`AssetId` metadata; an intent that violates tick/lot/sig-fig/min-notional **cannot be constructed** that reaches the wire (see [CONVENTIONS.md](../CONVENTIONS.md) §Newtype discipline). Strategies do float math internally, then convert to tick/lot-valid newtypes before any intent leaves the strategy (ADR-0002).
 
 ```rust
 // SKETCH — base. Per-asset metadata sourced from `meta` at startup.
@@ -412,7 +412,7 @@ pub struct Instrument {
     // tick/lot derived from sz_decimals + max_decimals + 5-sig-fig rule; $10 min-notional
 }
 // Construction enforces: round-to-szDecimals, ≤5 sig figs AND ≤(max_decimals−sz_decimals) dp, ≥$10.
-pub fn round_price(raw: f64, inst: &Instrument) -> Option<Price>; // None if it can't be made valid ≥ min-notional
+pub fn round_price(raw: f64, inst: &Instrument) -> Option<Pxx>; // None if it can't be made valid ≥ min-notional
 ```
 
 ### 12.4 Margin and leverage

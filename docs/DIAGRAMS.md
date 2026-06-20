@@ -21,19 +21,21 @@ the DAG through the spin loop, the substrate, and the parity gate.
 | **dashed edge** | _not_ data flow     | a parity / equivalence assertion                                                                                              |
 
 So: all traits share the hexagon shape; all spin-loop stages share the thick hot-path border;
-colour tells you which crate owns the thing in every diagram.
+colour tells you which crate owns the thing in every diagram. Each panel below is a controlled
+demo — it varies **only its own channel** and holds the other two constant: the shape row is one
+colour with plain borders, the border row one colour and one shape; only the fill row varies colour.
 
 ```mermaid
 flowchart TB
-    subgraph roles["shape = role · (one neutral colour — only the shape varies)"]
+    subgraph roles["shape = role"]
         direction LR
         r1{{"trait / seam"}}:::kEx ~~~ r2("impl"):::kEx ~~~ r3(["data / buffer"]):::kEx ~~~ r4["module / stage"]:::kEx ~~~ r5[/"boundary / ring"/]:::kEx
     end
-    subgraph borderG["border = lifecycle · (one colour, one shape — only the border varies)"]
+    subgraph borderG["border = lifecycle"]
         direction LR
         b1["hot path"]:::kEx ~~~ b2["future / placeholder"]:::kEx ~~~ b3["live &amp; built"]:::kEx
     end
-    subgraph fams["fill = crate family · (one shape, one border — only the colour varies)"]
+    subgraph fams["fill = crate family"]
         direction TB
         subgraph famsA[" "]
             direction LR
@@ -127,15 +129,16 @@ graph TD
 
 ## 2. The engine spin loop (hot path)
 
-One tick, on the core-pinned engine thread, allocation-free in steady state (RUNTIME §3). Read
-top-to-bottom: the `ingress ring` feeds in and the eight hot stages run **1→8** straight down to the
-`egress ring`. Past egress, the control plane (`sign + send`) closes the loop back to `ingress` — one
-venue round-trip per tick — but that arc is off the hot path and lives in the prose, not the diagram.
-Each numbered box is one stage, read as **`verb → Output (crate)`**: a lowercase action, the artifact
-it produces (a `CamelCase` type where one exists, else a plain concept), and the owning crate — which
-is also its fill colour. The **thick border** marks the hot path (every stage 1–8 on the pinned
-engine thread); the ingress/egress **rings** (parallelograms) are the async↔sync boundary.
-`engine::Pipeline` orchestrates.
+One tick, on the core-pinned engine thread, allocation-free in steady state (RUNTIME §3). It's a
+**DAG, not a strict line**: `drain` (1) splits the batch by event type — market data down the
+`book → signal` chain (2→3), our own fills into `inventory` (4) — and both branches **rejoin at the
+strategies** (5), which read the `FeatureSnapshot` and the inventory view together. From there it's
+linear: `allocate → risk-gate → diff → egress`. (In the code these are one per-event routing pass, not
+separate steps; the numbering is RUNTIME §3's logical order.) Each box reads **`verb → Output (crate)`**
+— a lowercase action, the `CamelCase` type it produces (or a plain concept), and the owning crate
+(also its fill colour). The **thick border** marks the hot path; the ingress/egress **rings**
+(parallelograms) are the async↔sync boundary; the control plane (`sign + send`) closes the loop past
+egress — off the hot path, so it stays in prose. `engine::Pipeline` orchestrates.
 
 ```mermaid
 flowchart TB
@@ -150,7 +153,13 @@ flowchart TB
     s8["8 · diff →<br/>OrderPlan (oms)"]:::kExec
     egr[/"egress ring"/]:::kEngine
 
-    ing --> s1 --> s2 --> s3 --> s4 --> s5 --> s6 --> s7 --> s8 --> egr
+    ing --> s1
+    s1 -->|market data| s2
+    s2 --> s3
+    s1 -->|own fills| s4
+    s3 --> s5
+    s4 --> s5
+    s5 --> s6 --> s7 --> s8 --> egr
 
     class s1,s2,s3,s4,s5,s6,s7,s8 kHot
 

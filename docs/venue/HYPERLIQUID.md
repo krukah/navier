@@ -157,9 +157,9 @@ EIP-712 domain: `{ name:"Exchange", version:"1", chainId:1337, verifyingContract
 
 ### 4.2 User-signed actions (transfers, approveAgent, approveBuilderFee, usdSend/spotSend)
 
-Domain `{ name:"HyperliquidSignTransaction", version:"1", chainId:42161, verifyingContract:0x0000…0000 }`. These sign the typed-data fields directly (no action hash), and include `{ hyperliquidChain:"Mainnet"|"Testnet", signatureChainId, … }`. **User-signed transfer actions must NOT include `expiresAfter`** (it is for L1 actions).
+Domain `{ name:"HyperliquidSignTransaction", version:"1", chainId:421614, verifyingContract:0x0000…0000 }`. These sign the typed-data fields directly (no action hash), and include `{ hyperliquidChain:"Mainnet"|"Testnet", signatureChainId:"0x66eee", … }`. **User-signed transfer actions must NOT include `expiresAfter`** (it is for L1 actions). The primary type names carry a colon, e.g. `HyperliquidTransaction:ApproveAgent(string hyperliquidChain,address agentAddress,string agentName,uint64 nonce)`.
 
-> **TODO-VERIFY** (signature-critical, before implementing each): exact wire/JSON field names and EIP-712 type tuples for `updateLeverage`, `updateIsolatedMargin`, `createSubAccount`, `subAccountTransfer`, `approveAgent`, `approveBuilderFee`, `usdSend`/`spotSend`. Read `hyperliquid/exchange.py` and `hyperliquid/utils/signing.py` in the live SDK. Source: [signing.py](https://raw.githubusercontent.com/hyperliquid-dex/hyperliquid-python-sdk/master/hyperliquid/utils/signing.py).
+> **VERIFIED 2026-06-20 (approveAgent)** against the live SDK `sign_agent`/`sign_user_signed_action`: `signatureChainId` is `"0x66eee"` = **421614** (Arbitrum Sepolia) — *not* `42161` — and the EIP-712 domain `chainId` equals that. Encoded once in `hyperliquid` (`user_signed`/`approve_agent`/`master_wallet`) and pinned by golden vectors (named + unnamed, both networks). Still **TODO-VERIFY** before implementing each: `updateLeverage`, `updateIsolatedMargin`, `createSubAccount`, `subAccountTransfer`, `approveBuilderFee`, `usdSend`/`spotSend`. Source: [signing.py](https://raw.githubusercontent.com/hyperliquid-dex/hyperliquid-python-sdk/master/hyperliquid/utils/signing.py).
 
 ### 4.3 Agent (API) wallet model
 

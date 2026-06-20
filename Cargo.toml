@@ -51,6 +51,14 @@ tokio-tungstenite = { version = "0.23", features = ["native-tls"] }
 futures-util = "0.3"
 rtrb = "0.3"
 reqwest = { version = "0.12", features = ["json"] }
+# Write path (`hyperliquid` `/exchange`): msgpack action-hash preimage + secp256k1/EIP-712
+# phantom-agent signing (HYPERLIQUID §4). `rmp-serde` gives controlled field-ordered msgpack;
+# the `alloy` crates give keccak/primitives, EIP-712 typed-data hashing, and recoverable signing.
+rmp-serde = "1"
+alloy-primitives = "1"
+alloy-sol-types = "1"
+alloy-signer = "1"
+alloy-signer-local = "1"
 lz4_flex = "0.11"  # decode the historical l2Book archive (.lz4 frames) — research/offline only, app crate
 csv = "1"          # parse the signal-output CSV in `research` calibration — offline only
 # Heavy columnar/embedded-DB deps live ONLY in `research` (offline), never the live path:

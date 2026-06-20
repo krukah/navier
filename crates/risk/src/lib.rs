@@ -24,6 +24,9 @@ mod risk_context;
 mod risk_gate;
 mod verdict;
 
+#[cfg(test)]
+mod tests;
+
 pub use checks::{FatFinger, InventoryCap, MinNotional, PriceBand, ReduceOnly};
 pub use limits::Limits;
 pub use risk_check::RiskCheck;

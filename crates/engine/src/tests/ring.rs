@@ -1,7 +1,7 @@
 use base::{AssetId, MonoInstant, WallMs};
-use venue::MarketEvent;
+use venue::{MarketEvent, OrderAction, OrderPlan};
 
-use crate::ingress;
+use crate::{egress, ingress};
 
 fn snapshot(asset: u32) -> MarketEvent {
     MarketEvent::L2Snapshot {
@@ -35,4 +35,17 @@ fn full_ring_hands_the_event_back() {
     assert!(
         matches!(tx.push(snapshot(9)), Err(MarketEvent::L2Snapshot { asset, .. }) if asset == AssetId::new(9))
     );
+}
+
+#[test]
+fn egress_plans_round_trip_and_hand_back_when_full() {
+    let (mut tx, mut rx) = egress(1);
+    let plan = OrderPlan {
+        actions: vec![OrderAction::Cancel(Vec::new())],
+    };
+    tx.push(plan.clone()).unwrap();
+    assert!(tx.is_full());
+    assert!(matches!(tx.push(plan), Err(p) if p.actions.len() == 1)); // full → handed back
+    assert_eq!(rx.pop().map(|p| p.actions.len()), Some(1));
+    assert!(rx.pop().is_none());
 }

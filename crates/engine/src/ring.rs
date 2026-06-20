@@ -1,13 +1,16 @@
-//! The ingress SPSC ring constructor: the async↔sync boundary between the control plane
-//! (producer) and the engine consumer (RUNTIME §1). A thin `rtrb`-backed wrapper so the
-//! primitive stays swappable (disruptor/hand-rolled) without touching callers.
+//! The SPSC ring constructors: the two async↔sync boundaries (RUNTIME §1). The **ingress** ring is
+//! control plane (producer) → engine (consumer); the **egress** ring is engine (producer) → control
+//! plane (consumer). Thin `rtrb`-backed wrappers so the primitive stays swappable (disruptor/
+//! hand-rolled) without touching callers.
 //!
-//! Phase-1 note: `MarketEvent::L2Snapshot` carries `Vec`s, so moving one through the ring
-//! is not yet alloc-free. The POD/pre-owned-payload optimization (RUNTIME) is deferred;
+//! Phase-1 note: `MarketEvent::L2Snapshot` and `OrderPlan` carry `Vec`s, so moving one through a
+//! ring is not yet alloc-free. The POD/pre-owned-payload optimization (RUNTIME) is deferred;
 //! correctness of the boundary comes first.
 
 use rtrb::RingBuffer;
 
+use crate::egress_rx::EgressRx;
+use crate::egress_tx::EgressTx;
 use crate::ingress_rx::IngressRx;
 use crate::ingress_tx::IngressTx;
 
@@ -16,4 +19,11 @@ use crate::ingress_tx::IngressTx;
 pub fn ingress(capacity: usize) -> (IngressTx, IngressRx) {
     let (producer, consumer) = RingBuffer::new(capacity);
     (IngressTx::new(producer), IngressRx::new(consumer))
+}
+
+/// Create an egress ring with room for `capacity` plans, returning the producer (engine spin loop)
+/// and consumer (control-plane action sender). Allocated once at startup.
+pub fn egress(capacity: usize) -> (EgressTx, EgressRx) {
+    let (producer, consumer) = RingBuffer::new(capacity);
+    (EgressTx::new(producer), EgressRx::new(consumer))
 }

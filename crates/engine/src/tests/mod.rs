@@ -5,3 +5,4 @@
 mod engine;
 mod pipeline;
 mod ring;
+mod spinner;

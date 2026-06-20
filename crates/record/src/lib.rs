@@ -22,6 +22,9 @@ mod records;
 mod segment_header;
 mod stamps;
 
+#[cfg(test)]
+mod tests;
+
 pub use control::{ControlEvent, ControlRecord, OrderStatus};
 pub use journal::{FORMAT_VERSION, Frame, JournalReader, JournalWriter, Recorder, kind};
 pub use record_error::RecordError;

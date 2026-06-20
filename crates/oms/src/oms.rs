@@ -150,6 +150,7 @@ fn place(cloid: Cloid, asset: AssetId, side: Side, target: TargetLevel) -> Place
     }
 }
 
+// kept inline: exercises private `Oms::believed`
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -203,30 +204,6 @@ mod tests {
     }
 
     #[test]
-    fn empty_believed_state_places_every_target_level() {
-        let mut oms = oms();
-        let plan = oms.diff(
-            BTC,
-            &book(
-                vec![level(100.0, 1.0), level(99.0, 1.0)],
-                vec![level(101.0, 1.0)],
-            ),
-        );
-        assert_eq!(count(&plan, places), 3);
-        assert_eq!(count(&plan, modifies), 0);
-        assert_eq!(oms.resting_count(), 3);
-    }
-
-    #[test]
-    fn re_diffing_the_same_target_is_a_no_op() {
-        let mut oms = oms();
-        let target = book(vec![level(100.0, 1.0)], vec![level(101.0, 1.0)]);
-        oms.diff(BTC, &target);
-        let plan = oms.diff(BTC, &target);
-        assert!(plan.is_empty(), "steady state must emit nothing");
-    }
-
-    #[test]
     fn a_drift_outside_the_band_is_a_batch_modify_keeping_the_cloid() {
         let mut oms = oms();
         oms.diff(BTC, &book(vec![level(100.0, 1.0)], vec![]));
@@ -238,35 +215,5 @@ mod tests {
         // The cloid is preserved (atomic replace), and there is still one resting order.
         assert!(oms.believed.contains_key(&cloid));
         assert_eq!(oms.resting_count(), 1);
-    }
-
-    #[test]
-    fn within_band_drift_is_left_untouched() {
-        let mut oms = oms();
-        oms.diff(BTC, &book(vec![level(100.0, 1.0)], vec![]));
-        // A sub-tolerance nudge (0.005 < 0.01) → no action.
-        let plan = oms.diff(BTC, &book(vec![level(100.005, 1.0)], vec![]));
-        assert!(plan.is_empty());
-    }
-
-    #[test]
-    fn a_vanished_rung_cancels_while_a_new_side_places() {
-        let mut oms = oms();
-        oms.diff(
-            BTC,
-            &book(vec![level(100.0, 1.0), level(99.0, 1.0)], vec![]),
-        );
-        // Drop the back bid (99) and add an ask: the 99 rung cancels, the ask places, the
-        // 100 bid is untouched. (A lone rung *moving* would be a batchModify, not a cancel.)
-        let plan = oms.diff(BTC, &book(vec![level(100.0, 1.0)], vec![level(101.0, 1.0)]));
-        assert_eq!(count(&plan, cancels), 1);
-        assert_eq!(count(&plan, places), 1);
-        assert_eq!(count(&plan, modifies), 0);
-        assert_eq!(oms.resting_count(), 2); // 100 bid + 101 ask
-        // Cancels precede places in the plan (free budget first).
-        assert!(matches!(
-            plan.actions.first(),
-            Some(OrderAction::CancelByCloid(_))
-        ));
     }
 }

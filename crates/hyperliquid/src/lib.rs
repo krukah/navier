@@ -36,6 +36,9 @@ mod reader;
 mod write;
 mod ws;
 
+#[cfg(test)]
+mod tests;
+
 pub use archive::{ArchiveError, archive_book_event};
 pub use errors::{MetaError, ParseError, WsError};
 pub use meta::{fetch_universe, parse_universe};

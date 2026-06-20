@@ -90,6 +90,7 @@ impl Drain {
     }
 }
 
+// kept inline: exercises private `Drain::latency`/`ingress_hwm`/`egress_hwm`
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -104,17 +105,6 @@ mod tests {
             ing,
             egr,
         )
-    }
-
-    #[test]
-    fn collect_folds_all_queued_samples() {
-        let (mut tx, rx) = telemetry_ring(16);
-        for i in 1..=10u64 {
-            tx.push(sample(i * 100, 4, i as u16, 1));
-        }
-        let mut drain = Drain::new(rx);
-        assert_eq!(drain.collect(), 10);
-        assert_eq!(drain.collect(), 0, "second pass sees an empty ring");
     }
 
     #[test]

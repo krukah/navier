@@ -55,34 +55,3 @@ impl IntentBuf {
         self.intents.is_empty()
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use base::*;
-
-    fn intent(px: i64) -> QuoteIntent {
-        QuoteIntent::new(
-            StrategyId::new(1),
-            AssetId::new(0),
-            Side::Bid,
-            Exec::new(Pxx::from_mantissa(px), Qty::from_mantissa(1)),
-        )
-    }
-
-    #[test]
-    fn clear_empties_contents_and_the_buffer_is_reusable() {
-        let mut buf = IntentBuf::with_capacity(8);
-        buf.push(intent(100));
-        buf.push(intent(101));
-        assert_eq!(buf.len(), 2);
-        buf.clear();
-        assert!(buf.is_empty());
-        // Reusable across the tick boundary: appends resume into the same buffer.
-        buf.push(intent(102));
-        assert_eq!(
-            buf.as_slice().iter().map(|q| q.price()).collect::<Vec<_>>(),
-            [Pxx::from_mantissa(102)]
-        );
-    }
-}

@@ -15,4 +15,7 @@
 mod book;
 mod ladder;
 
+#[cfg(test)]
+mod tests;
+
 pub use book::Book;

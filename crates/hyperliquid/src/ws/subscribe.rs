@@ -38,22 +38,3 @@ pub fn subscribe_trades(coin: &str) -> String {
 pub fn subscribe_asset_ctx(coin: &str) -> String {
     subscribe("activeAssetCtx", coin)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn l2book_subscription_matches_the_wire_envelope() {
-        assert_eq!(
-            subscribe_l2book("BTC"),
-            r#"{"method":"subscribe","subscription":{"type":"l2Book","coin":"BTC"}}"#
-        );
-    }
-
-    #[test]
-    fn channels_carry_their_type_and_coin() {
-        assert!(subscribe_bbo("ETH").contains(r#""type":"bbo""#));
-        assert!(subscribe_trades("SOL").contains(r#""coin":"SOL""#));
-    }
-}

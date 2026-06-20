@@ -34,19 +34,3 @@ impl Clock for VirtualClock {
         MonoInstant::new(self.0.get())
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn clones_share_one_instant_and_never_regress() {
-        let clock = VirtualClock::new(MonoInstant::new(1_000));
-        let view = clock.clone();
-        assert_eq!(view.now(), MonoInstant::new(1_000));
-        clock.set(MonoInstant::new(1_500));
-        assert_eq!(view.now(), MonoInstant::new(1_500)); // the clone sees the advance
-        clock.set(MonoInstant::new(1_200)); // a backwards stamp is clamped, not applied
-        assert_eq!(view.now(), MonoInstant::new(1_500));
-    }
-}

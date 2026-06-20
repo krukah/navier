@@ -34,28 +34,3 @@ struct PostBody {
     kind: &'static str,
     payload: ExchangeRequest,
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::write::AgentWallet;
-    use crate::write::L1Action;
-    use crate::write::Network;
-    use crate::write::ScheduleCancelAction;
-
-    #[test]
-    fn wraps_an_action_in_the_post_channel_frame() {
-        let key = "0x0123456789012345678901234567890123456789012345678901234567890123";
-        let wallet = AgentWallet::from_hex(key, Network::Mainnet).unwrap();
-        let action = L1Action::ScheduleCancel(ScheduleCancelAction::new(None));
-        let request = ExchangeRequest::sign(&wallet, action, 0, None, None).unwrap();
-        let value = serde_json::to_value(PostRequest::new(42, request)).unwrap();
-        assert_eq!(value["method"], "post");
-        assert_eq!(value["id"], 42);
-        assert_eq!(value["request"]["type"], "action");
-        assert_eq!(
-            value["request"]["payload"]["action"]["type"],
-            "scheduleCancel"
-        );
-    }
-}

@@ -34,24 +34,3 @@ impl FeeModel for Fees {
         self.fee(exec, self.taker)
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use base::{Pxx, Qty};
-
-    fn exc(p: f64, s: f64) -> Exec {
-        Exec::new(
-            Pxx::from_mantissa((p * 1e8) as i64),
-            Qty::from_mantissa((s * 1e8) as i64),
-        )
-    }
-
-    #[test]
-    fn maker_rebate_is_negative_taker_fee_is_positive() {
-        // 2.0 bps maker rebate, 3.5 bps taker fee, on a $200 fill.
-        let fees = Fees::new(-0.0002, 0.00035);
-        assert!((fees.maker_fee(exc(100.0, 2.0)) - (-0.04)).abs() <= 1e-9); // 200 · −0.0002
-        assert!((fees.taker_fee(exc(100.0, 2.0)) - 0.07).abs() <= 1e-9); // 200 · 0.00035
-    }
-}

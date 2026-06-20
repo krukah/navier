@@ -29,6 +29,9 @@ mod replay;
 mod report;
 mod sim_venue;
 
+#[cfg(test)]
+mod tests;
+
 pub use ledger::Ledger;
 pub use model::{
     FeeModel, Fees, FillModel, Funding, ImmediateFill, Latency, LatencyModel, MakerFill,

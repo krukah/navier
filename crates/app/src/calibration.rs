@@ -95,6 +95,7 @@ impl Calibration {
     }
 }
 
+// kept inline: exercises private `notional` and `NS_PER_SEC`
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -145,16 +146,5 @@ window_secs = 10
         // Buckets resolved to the universe's AssetIds (BTC→0, SOL→5), in notional USDC.
         assert_eq!(config.vpin_bucket(AssetId::new(0)), notional(46_411_681));
         assert_eq!(config.vpin_bucket(AssetId::new(5)), notional(3_313_728));
-    }
-
-    #[test]
-    fn an_unknown_asset_falls_back_to_the_default_bucket() {
-        let cal: Calibration = toml::from_str(TOML).unwrap();
-        let config = cal.to_substrate_config(&universe());
-        let eth = AssetId::new(1); // not in the universe; DOGE never resolved
-        assert_eq!(
-            config.vpin_bucket(eth),
-            SubstrateConfig::default().vpin_bucket(eth)
-        );
     }
 }

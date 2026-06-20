@@ -28,6 +28,9 @@ mod otlp;
 mod sample;
 mod serve;
 
+#[cfg(test)]
+mod tests;
+
 use std::net::SocketAddr;
 
 pub use drain::Drain;

@@ -108,35 +108,3 @@ impl OwnFillRecord {
         })
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use base::{MonoInstant, Pxx, Qty, WallMs};
-
-    fn stamps() -> Stamps {
-        Stamps::new(
-            MonoInstant::new(42),
-            WallMs::new(1_700_000_000_001),
-            Some(WallMs::new(1_700_000_000_000)),
-        )
-    }
-
-    fn lvl(px: i64, sz: i64) -> Exec {
-        Exec::new(Pxx::from_mantissa(px), Qty::from_mantissa(sz))
-    }
-
-    #[test]
-    fn own_fill_round_trips() {
-        let r = OwnFillRecord::new(
-            stamps(),
-            AssetId::new(0),
-            Cloid::new(7),
-            Side::Ask,
-            lvl(100, 2),
-            -5,
-            true,
-        );
-        assert_eq!(OwnFillRecord::decode(&r.encode()), Some(r));
-    }
-}

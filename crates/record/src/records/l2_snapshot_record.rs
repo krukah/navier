@@ -72,33 +72,3 @@ impl L2SnapshotRecord {
         })
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use base::{MonoInstant, Pxx, Qty, WallMs};
-
-    fn stamps() -> Stamps {
-        Stamps::new(
-            MonoInstant::new(42),
-            WallMs::new(1_700_000_000_001),
-            Some(WallMs::new(1_700_000_000_000)),
-        )
-    }
-
-    fn lvl(px: i64, sz: i64) -> Level {
-        Level::new(Pxx::from_mantissa(px), Qty::from_mantissa(sz))
-    }
-
-    #[test]
-    fn l2_snapshot_round_trips() {
-        let r = L2SnapshotRecord::new(
-            stamps(),
-            AssetId::new(1),
-            vec![lvl(100, 1), lvl(99, 5)],
-            vec![lvl(101, 2)],
-        );
-        assert_eq!(L2SnapshotRecord::decode(&r.encode()), Some(r.clone()));
-        assert_eq!(r.bids().len(), 2);
-    }
-}

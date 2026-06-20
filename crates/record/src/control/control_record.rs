@@ -49,23 +49,3 @@ impl ControlRecord {
         })
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use base::{MonoInstant, WallMs};
-
-    fn stamps() -> Stamps {
-        Stamps::new(
-            MonoInstant::new(42),
-            WallMs::new(1_700_000_000_001),
-            Some(WallMs::new(1_700_000_000_000)),
-        )
-    }
-
-    #[test]
-    fn control_round_trips() {
-        let r = ControlRecord::new(stamps(), ControlEvent::ScheduleCancelFired);
-        assert_eq!(ControlRecord::decode(&r.encode()), Some(r));
-    }
-}

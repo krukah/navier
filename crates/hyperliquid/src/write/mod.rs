@@ -8,6 +8,7 @@
 //! `tests/golden/`). Encoded once; the engine never builds wire bytes (CLAUDE §5.4).
 
 mod action_hash;
+mod action_sender;
 mod agent_wallet;
 mod approve_agent;
 mod approve_agent_request;
@@ -35,6 +36,7 @@ mod user_signed;
 mod wire_decimal;
 
 pub use action_hash::*;
+pub use action_sender::*;
 pub use agent_wallet::*;
 pub use approve_agent::*;
 pub use approve_agent_request::*;

@@ -484,9 +484,10 @@ expires → keccak) → phantom-agent EIP-712 digest → secp256k1 `{r,s,v}`, re
 
 The **bounded channel is the single async↔sync seam** (a boundary parallelogram, like the rings in
 §2): `submit` stays synchronous — translate + sign are CPU-only — and `try_send`s the ready request,
-so the decision path never blocks on I/O and a full channel is backpressure. The **send half is
-dashed (deferred to WP-8)**: it needs a live endpoint, so the async WS `post` (≤100 inflight) with
-REST `/exchange` fallback is built at first light, not blind. The `DeadMansSwitch` feeds the same
+so the decision path never blocks on I/O and a full channel is backpressure. The **send half is the
+`ActionSender`** — async WS `post` (id-correlated, ≤100 inflight) draining the channel, REST
+`/exchange` fallback, reconnect-with-backoff; built and unit-tested on its framing/correlation,
+**live-verified at WP-8** (the one piece still needing a real endpoint). The `DeadMansSwitch` feeds the same
 signing path a `scheduleCancel` on a refresh timer (the venue cancels everything if we die);
 `MasterWallet`'s user-signed `approveAgent` mints the agent once, operator-run, off to the side.
 
@@ -504,7 +505,7 @@ flowchart TB
         req(["ExchangeRequest<br/>{action, nonce, r,s,v}"]):::kVenue
     end
     ch[/"bounded channel<br/>async↔sync seam"/]:::kVenue
-    subgraph sendp["send · asynchronous (deferred · WP-8)"]
+    subgraph sendp["send · asynchronous — ActionSender"]
         direction TB
         ws("WS post · ≤100 inflight"):::kVenue
         rest("REST /exchange · fallback"):::kVenue
@@ -521,7 +522,7 @@ flowchart TB
     mw -. "mints the agent (once)" .-> hl
     sg -. "byte-for-byte" .-> sdk
 
-    class ws,rest,sdk kGhost
+    class sdk kGhost
 
     classDef kBase fill:#e3e6ea,stroke:#5f6368,color:#102a43;
     classDef kSub fill:#b2dfdb,stroke:#00897b,color:#102a43;

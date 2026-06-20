@@ -45,7 +45,7 @@ pub use normalize::{
 pub use probe::probe_frames;
 pub use reader::{Reader, handle_message};
 pub use write::{
-    AgentWallet, ApproveAgent, ApproveAgentRequest, BatchModifyAction, CancelAction,
+    ActionSender, AgentWallet, ApproveAgent, ApproveAgentRequest, BatchModifyAction, CancelAction,
     CancelByCloidAction, DeadMansSwitch, ExchangeRequest, Execution, L1Action, MasterWallet,
     ModifyTarget, Network, Nonce, OrderAction, OrderWire, PostRequest, ScheduleCancelAction,
     SignError, Signature, Tif, action_hash, generate_agent_key, translate,

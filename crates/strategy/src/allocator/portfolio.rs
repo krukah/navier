@@ -5,11 +5,11 @@ use std::collections::{BTreeMap, VecDeque};
 use base::*;
 
 use crate::allocator::Allocator;
-use crate::budget::Budget;
-use crate::conflict_policy::ConflictPolicy;
-use crate::intent_buf::IntentBuf;
-use crate::quote_intent::QuoteIntent;
-use crate::sum_merge::SumMerge;
+use crate::allocator::Budget;
+use crate::allocator::ConflictPolicy;
+use crate::allocator::SumMerge;
+use crate::framework::IntentBuf;
+use crate::framework::QuoteIntent;
 
 /// The default [`Allocator`]: the deterministic, pure fold that composes intents into one
 /// [`TargetBook`] per instrument (ALLOCATOR §3–5). It runs the three pinned quote-composition

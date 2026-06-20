@@ -2,7 +2,7 @@
 
 use base::Qty;
 
-use crate::quote_intent::QuoteIntent;
+use crate::framework::QuoteIntent;
 
 /// How the intents that land in one `(asset, side, price)` bucket resolve into a single
 /// level's size and reduce-only flag (ALLOCATOR §4.2). A seam holding the open priority/

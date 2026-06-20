@@ -3,11 +3,11 @@
 use base::*;
 use signal::Snapshot;
 
-use crate::intent_buf::IntentBuf;
+use crate::framework::IntentBuf;
+use crate::framework::QuoteIntent;
+use crate::framework::Strategy;
 use crate::inventory_view::InventoryView;
-use crate::mm_params::MmParams;
-use crate::quote_intent::QuoteIntent;
-use crate::strategy::Strategy;
+use crate::mm::MmParams;
 
 /// A minimal [`Strategy`] that rests a symmetric maker ladder centered on the shared
 /// microprice anchor: `levels` rungs per side at `microprice ± (half_spread + i·step)`, each

@@ -17,29 +17,13 @@
 //! Depends ONLY on `base` and `signal`. See `docs/strategy/FRAMEWORK.md`, `ALLOCATOR.md`.
 
 mod allocator;
-mod budget;
-mod conflict_policy;
-mod intent_buf;
+mod framework;
 mod inventory;
 mod inventory_view;
-mod microprice_maker;
-mod mm_params;
-mod portfolio;
-mod quote_intent;
-mod strategy;
-mod sum_merge;
-mod urgency;
+mod mm;
 
-pub use allocator::Allocator;
-pub use budget::Budget;
-pub use conflict_policy::ConflictPolicy;
-pub use intent_buf::IntentBuf;
+pub use allocator::{Allocator, Budget, ConflictPolicy, Portfolio, SumMerge};
+pub use framework::{IntentBuf, QuoteIntent, Strategy, Urgency};
 pub use inventory::Inventory;
 pub use inventory_view::InventoryView;
-pub use microprice_maker::MicropriceMaker;
-pub use mm_params::MmParams;
-pub use portfolio::Portfolio;
-pub use quote_intent::QuoteIntent;
-pub use strategy::Strategy;
-pub use sum_merge::SumMerge;
-pub use urgency::Urgency;
+pub use mm::{MicropriceMaker, MmParams};

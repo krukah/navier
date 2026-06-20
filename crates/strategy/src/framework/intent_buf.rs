@@ -1,6 +1,6 @@
 //! The reused per-tick buffer strategies append into (FRAMEWORK §3.1).
 
-use crate::quote_intent::QuoteIntent;
+use crate::framework::QuoteIntent;
 
 /// The scratch buffer every enabled strategy appends its [`QuoteIntent`]s into each tick. One
 /// buffer is reused across ticks: [`clear`](IntentBuf::clear) drops the contents but **retains

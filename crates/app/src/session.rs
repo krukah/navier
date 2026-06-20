@@ -1,0 +1,53 @@
+//! Live-session wiring shared by the binaries: the venue endpoints, the validated universe,
+//! the spawned WS reader, and the Prometheus scrape address.
+
+use anyhow::{Result, anyhow};
+use base::Universe;
+use venue::MarketEvent;
+
+use crate::mono_clock::MonoClock;
+use crate::system_wall::SystemWall;
+
+pub(crate) const HL_WS: &str = "wss://api.hyperliquid.xyz/ws";
+const HL_INFO: &str = "https://api.hyperliquid.xyz/info";
+pub(crate) const COINS: [&str; 3] = ["BTC", "ETH", "SOL"];
+
+/// The Prometheus scrape address the live subcommands serve `/metrics` on:
+/// `NAVIER_METRICS_ADDR` (host:port) or the default `127.0.0.1:9100`.
+pub(crate) fn metrics_addr() -> std::net::SocketAddr {
+    std::env::var("NAVIER_METRICS_ADDR")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or_else(|| std::net::SocketAddr::from(([127, 0, 0, 1], 9100)))
+}
+
+/// Build the session universe: fetch the HL `meta` perp list and validate the configured
+/// coins against it (ADR-0005). Fails fast if a configured coin is not listed.
+pub(crate) async fn configured_universe() -> Result<Universe> {
+    let meta = hyperliquid::fetch_universe(HL_INFO).await?;
+    let selected = COINS
+        .iter()
+        .map(|coin| {
+            meta.iter()
+                .find(|i| i.coin() == *coin)
+                .cloned()
+                .ok_or_else(|| anyhow!("{coin} not in HL meta universe"))
+        })
+        .collect::<Result<Vec<_>>>()?;
+    Ok(Universe::new(selected))
+}
+
+/// Spawn the WS reader on the control plane, resolving and subscribing `universe`'s coins
+/// and pushing normalized events to `sink`.
+pub(crate) fn spawn_reader<S>(universe: Universe, sink: S)
+where
+    S: FnMut(MarketEvent) + Send + 'static,
+{
+    tokio::spawn(async move {
+        let coins = universe.coins();
+        let resolve = move |coin: &str| universe.resolve(coin);
+        hyperliquid::Reader::new(resolve, MonoClock::new(), SystemWall, sink)
+            .run(HL_WS, &coins)
+            .await;
+    });
+}

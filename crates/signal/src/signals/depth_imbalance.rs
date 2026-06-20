@@ -3,7 +3,7 @@
 use base::Level;
 use book::Book;
 
-use crate::level_weights::LevelWeights;
+use crate::stats::LevelWeights;
 
 /// The `L`-level depth-weighted imbalance `I^(L) = W_bid / (W_bid + W_ask)`, where
 /// `W_side = Σ_{ℓ=1..L} w_ℓ · V_side,ℓ` over the top `L` levels (SIGNALS §3). A distinct
@@ -44,7 +44,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::exp_decay::ExpDecay;
+    use crate::stats::ExpDecay;
     use base::{Pxx, Qty};
 
     fn lvl(px: f64, sz: f64) -> Level {

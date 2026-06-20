@@ -2,9 +2,9 @@
 
 use base::MonoInstant;
 
-use crate::ewma_vol::EwmaVol;
-use crate::horizon::Horizon;
-use crate::vol_estimator::VolEstimator;
+use crate::stats::EwmaVol;
+use crate::stats::Horizon;
+use crate::stats::VolEstimator;
 
 /// Realized volatility per [`Horizon`], each its own [`VolEstimator`] fed the same mid
 /// log-returns (SIGNALS §6). Mids are sampled on each touch change; all horizons see the same

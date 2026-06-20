@@ -1,6 +1,6 @@
 //! Time-aware EWMA volatility — the default [`VolEstimator`] (SIGNALS §6.1, §10).
 
-use crate::vol_estimator::VolEstimator;
+use crate::stats::VolEstimator;
 
 /// An exponentially-weighted moving variance of log-returns with **time-aware** decay
 /// (SIGNALS §6.1): `v ← λ·v + (1−λ)·r²`, `λ = 2^(−Δt/halflife)` — a true half-life (`λ = ½`

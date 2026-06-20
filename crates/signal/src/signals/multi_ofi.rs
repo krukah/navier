@@ -4,7 +4,7 @@ use std::collections::VecDeque;
 
 use base::{Level, MonoInstant, SCALE_DECIMALS};
 
-use crate::level_weights::LevelWeights;
+use crate::stats::LevelWeights;
 
 fn units(mantissa: f64) -> f64 {
     mantissa / 10f64.powi(SCALE_DECIMALS as i32)
@@ -118,7 +118,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::exp_decay::ExpDecay;
+    use crate::stats::ExpDecay;
     use base::{Pxx, Qty};
 
     fn lvl(px: f64, sz: f64) -> Level {

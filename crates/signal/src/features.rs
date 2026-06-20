@@ -1,7 +1,7 @@
 //! The per-instrument derived (stateful) signal outputs the snapshot exposes (SIGNALS §1).
 
 use crate::funding::Funding;
-use crate::horizon::Horizon;
+use crate::stats::Horizon;
 
 /// The materialized stateful signal values for one instrument — what the [`Substrate`] reads
 /// out of its accumulators each tick for the read-only `Snapshot` to borrow (SIGNALS

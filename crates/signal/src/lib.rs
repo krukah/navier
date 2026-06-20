@@ -22,40 +22,16 @@
 //! One type per module (CONVENTIONS §10), re-exported here. Depends on `base` and `book`.
 //! See `docs/SIGNALS.md`.
 
-mod cdf;
-mod cvd;
-mod depth_imbalance;
-mod ewma_vol;
-mod exp_decay;
-mod fair;
 mod features;
 mod funding;
-mod horizon;
-mod level_weights;
-mod multi_ofi;
-mod normal;
-mod ofi;
-mod sigma;
+mod signals;
 mod snapshot;
+mod stats;
 mod substrate;
-mod vol_estimator;
-mod vpin;
 
-pub use cdf::CDF;
-pub use cvd::CVD;
-pub use depth_imbalance::DepthImbalance;
-pub use ewma_vol::EwmaVol;
-pub use exp_decay::ExpDecay;
-pub use fair::Fair;
 pub use features::Features;
 pub use funding::Funding;
-pub use horizon::Horizon;
-pub use level_weights::LevelWeights;
-pub use multi_ofi::MultiOfi;
-pub use normal::Normal;
-pub use ofi::Ofi;
-pub use sigma::Sigma;
+pub use signals::{CVD, DepthImbalance, Fair, MultiOfi, Ofi, Vpin};
 pub use snapshot::Snapshot;
+pub use stats::{CDF, EwmaVol, ExpDecay, Horizon, LevelWeights, Normal, Sigma, VolEstimator};
 pub use substrate::{Substrate, SubstrateConfig};
-pub use vol_estimator::VolEstimator;
-pub use vpin::Vpin;

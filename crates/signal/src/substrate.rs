@@ -5,21 +5,21 @@ use std::collections::BTreeMap;
 use base::{AssetId, Exec, Level, MonoInstant, Notional, Pxx, SCALE_DECIMALS, Side};
 use book::Book;
 
-use crate::cdf::CDF;
-use crate::cvd::CVD;
-use crate::depth_imbalance::DepthImbalance;
-use crate::ewma_vol::EwmaVol;
-use crate::exp_decay::ExpDecay;
-use crate::fair::Fair;
 use crate::features::Features;
 use crate::funding::Funding;
-use crate::horizon::Horizon;
-use crate::level_weights::LevelWeights;
-use crate::multi_ofi::MultiOfi;
-use crate::normal::Normal;
-use crate::sigma::Sigma;
-use crate::vol_estimator::VolEstimator;
-use crate::vpin::Vpin;
+use crate::signals::CVD;
+use crate::signals::DepthImbalance;
+use crate::signals::Fair;
+use crate::signals::MultiOfi;
+use crate::signals::Vpin;
+use crate::stats::CDF;
+use crate::stats::EwmaVol;
+use crate::stats::ExpDecay;
+use crate::stats::Horizon;
+use crate::stats::LevelWeights;
+use crate::stats::Normal;
+use crate::stats::Sigma;
+use crate::stats::VolEstimator;
 
 /// The injected signal parameters (SIGNALS §10 dev/paper priors), with **per-instrument**
 /// overrides where calibration varies a parameter across the universe. Today that is the VPIN

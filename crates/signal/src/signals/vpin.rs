@@ -4,7 +4,7 @@ use std::collections::VecDeque;
 
 use base::{Notional, Pxx, Qty};
 
-use crate::cdf::CDF;
+use crate::stats::CDF;
 
 /// VPIN (Volume-synchronized Probability of Informed Trading, Easley–López de Prado–O'Hara):
 /// the volume-clock toxicity gauge (SIGNALS §5.3). The trade tape is partitioned into
@@ -102,7 +102,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::normal::Normal;
+    use crate::stats::Normal;
 
     fn px(v: f64) -> Pxx {
         Pxx::from_mantissa((v * 1e8) as i64)

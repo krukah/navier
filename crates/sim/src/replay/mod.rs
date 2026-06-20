@@ -1,13 +1,13 @@
 //! Driving a recorded session through the live code paths: the [`Replay`] parity harness,
 //! the [`JournalSource`] `MarketDataSource`, the [`VirtualClock`] it advances, and the
-//! [`FeatureRow`] trajectory the harness emits.
+//! [`FeatureRow`] trajectory the harness emits.s
 
-mod feature_row;
+mod clock;
 mod harness;
-mod journal_source;
-mod virtual_clock;
+mod row;
+mod source;
 
-pub use feature_row::*;
+pub use clock::*;
 pub use harness::*;
-pub use journal_source::*;
-pub use virtual_clock::*;
+pub use row::*;
+pub use source::*;

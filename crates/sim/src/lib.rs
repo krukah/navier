@@ -27,7 +27,7 @@ mod ledger;
 mod model;
 mod replay;
 mod report;
-mod sim_venue;
+mod venue;
 
 #[cfg(test)]
 mod tests;
@@ -38,4 +38,4 @@ pub use model::{
 };
 pub use replay::{FeatureRow, JournalSource, Replay, SnapshotFold, VirtualClock};
 pub use report::{AssetReport, Report};
-pub use sim_venue::{FillKind, SimVenue};
+pub use venue::{FillKind, SimVenue};

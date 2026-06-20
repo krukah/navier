@@ -16,10 +16,7 @@ use metrics_exporter_prometheus::PrometheusBuilder;
 /// A failure (port in use, second call) is logged and swallowed — telemetry must never take
 /// the process down.
 pub fn serve(addr: SocketAddr) -> bool {
-    match PrometheusBuilder::new()
-        .with_http_listener(addr)
-        .install()
-    {
+    match PrometheusBuilder::new().with_http_listener(addr).install() {
         Ok(()) => {
             tracing::info!(%addr, "prometheus scrape endpoint listening at /metrics");
             true

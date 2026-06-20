@@ -85,7 +85,10 @@ mod tests {
         assert_eq!(s.dur_ns, 350);
         assert_eq!(s.batch, 7);
         // A backwards clock saturates to zero rather than underflowing.
-        assert_eq!(IterSample::new(MonoInstant(450), MonoInstant(100), 0, 0, 0).dur_ns, 0);
+        assert_eq!(
+            IterSample::new(MonoInstant(450), MonoInstant(100), 0, 0, 0).dur_ns,
+            0
+        );
     }
 
     #[test]
@@ -102,6 +105,9 @@ mod tests {
     fn full_ring_drops_rather_than_blocks() {
         let (mut tx, _rx) = telemetry_ring(1);
         assert!(tx.push(IterSample::default()));
-        assert!(!tx.push(IterSample::default()), "second push must drop, not block");
+        assert!(
+            !tx.push(IterSample::default()),
+            "second push must drop, not block"
+        );
     }
 }

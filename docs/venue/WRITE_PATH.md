@@ -67,8 +67,9 @@ flowchart TD
 ```
 network.rs         Network { Mainnet, Testnet } — source byte 'a'/'b', chain string, endpoints
 action.rs          L1Action enum (Order/Cancel/CancelByCloid/Modify/BatchModify/ScheduleCancel)
-wire_order.rs      per-order {a,b,p,s,r,t,c} + OrderType {limit:{tif}}
-px_string.rs       Price/Qty -> wire string (trailing-zero strip; sig-fig/dp already type-enforced in base)
+order_wire.rs      per-order {a,b,p,s,r,t,c} + OrderType {limit:{tif}}; tif.rs holds Tif
+modify_target.rs   ModifyTarget (oid|cloid, untagged) — how a batchModify names its target
+wire_decimal.rs    base mantissa -> wire px/sz string (trailing-zero strip; inverse of from_decimal_str)
 nonce.rs           per-agent strictly-increasing ms cursor
 agent_wallet.rs    AgentWallet { key, address, nonce cursor }
 action_hash.rs     msgpack ++ nonce_be8 ++ vault_byte ++ expires_after -> keccak256

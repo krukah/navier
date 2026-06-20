@@ -7,8 +7,8 @@
 
 use alloy_primitives::Address;
 use hyperliquid::{
-    AgentWallet, BatchModifyAction, CancelAction, CancelByCloidAction, L1Action, Network,
-    OrderAction, OrderWire, ScheduleCancelAction, Tif, action_hash,
+    AgentWallet, BatchModifyAction, CancelAction, CancelByCloidAction, L1Action, ModifyTarget,
+    Network, OrderAction, OrderWire, ScheduleCancelAction, Tif, action_hash,
 };
 use serde::Serialize;
 
@@ -95,7 +95,15 @@ fn every_vector_matches_the_sdk_byte_for_byte() {
                 vector,
                 &fixture.key,
                 &L1Action::BatchModify(BatchModifyAction::new([(
-                    77u64,
+                    ModifyTarget::Oid(77),
+                    wire(0, false, "50001", "0.002", Tif::Alo, Some(CLOID)),
+                )])),
+            ),
+            "batch_modify_cloid" => check(
+                vector,
+                &fixture.key,
+                &L1Action::BatchModify(BatchModifyAction::new([(
+                    ModifyTarget::Cloid(CLOID.to_string()),
                     wire(0, false, "50001", "0.002", Tif::Alo, Some(CLOID)),
                 )])),
             ),

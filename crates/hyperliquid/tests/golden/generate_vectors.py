@@ -90,9 +90,13 @@ def main():
     cbc = {"type": "cancelByCloid", "cancels": [{"asset": 0, "cloid": CLOID}]}
     vectors.append(vec("cancel_by_cloid", cbc, 1700000000002, None, None))
 
-    # 6. batchModify — the primary requote primitive.
+    # 6. batchModify by oid — the reconcile-time requote (numeric `oid`).
     modify = {"type": "batchModify", "modifies": [{"oid": 77, "order": order_wire(0, False, 50001, 0.002, False, "Alo", CLOID)}]}
     vectors.append(vec("batch_modify", modify, 1700000000003, None, None))
+
+    # 6b. batchModify by cloid — the live OMS requote path (`oid` field holds the cloid hex string).
+    modify_cloid = {"type": "batchModify", "modifies": [{"oid": CLOID, "order": order_wire(0, False, 50001, 0.002, False, "Alo", CLOID)}]}
+    vectors.append(vec("batch_modify_cloid", modify_cloid, 1700000000005, None, None))
 
     # 7/8. scheduleCancel — dead-man's switch, with and without `time`.
     vectors.append(vec("schedule_cancel_none", {"type": "scheduleCancel"}, 0, None, None))

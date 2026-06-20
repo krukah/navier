@@ -219,6 +219,44 @@
       }
     },
     {
+      "name": "batch_modify_cloid",
+      "action": {
+        "type": "batchModify",
+        "modifies": [
+          {
+            "oid": "0x00000000000000000000000000000001",
+            "order": {
+              "a": 0,
+              "b": false,
+              "p": "50001",
+              "s": "0.002",
+              "r": false,
+              "t": {
+                "limit": {
+                  "tif": "Alo"
+                }
+              },
+              "c": "0x00000000000000000000000000000001"
+            }
+          }
+        ]
+      },
+      "nonce": 1700000000005,
+      "vault_address": null,
+      "expires_after": null,
+      "connection_id": "0x509f3c4a14b54cfeea7f21589272349def21063205bc9592a60dad9db3b459a5",
+      "mainnet": {
+        "r": "0xda98a88f893663941e3b4845fafee767f3e03ee9fa87425fc2117e76aba0f2d1",
+        "s": "0x6ad520abdbc8a296d0b5a91150b1333841ffa61676a768cb86e51d532a6c6206",
+        "v": 27
+      },
+      "testnet": {
+        "r": "0xde698ef13b80b7e302e3686d6dd5967f4ebc3c85095951173ac10b8bb803687e",
+        "s": "0x60973059cad342e6b74f5f3796796d09242def9ee28c4216d0c3f514e93a7ec9",
+        "v": 28
+      }
+    },
+    {
       "name": "schedule_cancel_none",
       "action": {
         "type": "scheduleCancel"

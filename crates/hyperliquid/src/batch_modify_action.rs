@@ -2,11 +2,13 @@
 
 use serde::Serialize;
 
+use crate::modify_target::ModifyTarget;
 use crate::order_wire::OrderWire;
 
 /// A `batchModify` action (HYPERLIQUID §5, §7): `{type:"batchModify", modifies:[{oid, order}]}`.
 /// One signed action moves N resting orders at IP weight `1 + floor(n/40)` — the reason a full
-/// ladder requote costs near-constant weight.
+/// ladder requote costs near-constant weight. Each modify names its target by oid or cloid
+/// ([`ModifyTarget`]).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct BatchModifyAction {
     #[serde(rename = "type")]
@@ -15,8 +17,8 @@ pub struct BatchModifyAction {
 }
 
 impl BatchModifyAction {
-    /// Replace each resting `oid` with the paired new [`OrderWire`].
-    pub fn new(modifies: impl IntoIterator<Item = (u64, OrderWire)>) -> Self {
+    /// Replace each targeted resting order with the paired new [`OrderWire`].
+    pub fn new(modifies: impl IntoIterator<Item = (ModifyTarget, OrderWire)>) -> Self {
         Self {
             kind: "batchModify",
             modifies: modifies
@@ -29,6 +31,6 @@ impl BatchModifyAction {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 struct Modify {
-    oid: u64,
+    oid: ModifyTarget,
     order: OrderWire,
 }

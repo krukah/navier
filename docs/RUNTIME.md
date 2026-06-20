@@ -154,15 +154,17 @@ Two clocks, sharply separated by purpose.
 
 **Every recorded event carries three timestamps**: the monotonic engine TSC instant, the wall-clock ms, and the venue-supplied time. This is what lets [sim](./ARCHITECTURE.md) reconstruct ordering deterministically and lets the parity harness assert live≡sim≡research ([ADR-0003](./DECISIONS.md#adr-0003)). The `Clock` is an **injectable trait**: prod uses the TSC clock, sim drives a virtual clock, tests mock it — so the same engine code reproduces live behavior bit-for-bit off recorded data.
 
-> SKETCH — injectable clock (illustrative):
+> Injectable clock (`base`):
 >
 > ```rust
-> // base
-> pub trait Clock: Send {
->     fn now_tsc(&self) -> TscInstant;   // monotonic, hot-loop safe, no syscall
->     fn now_wall_ms(&self) -> u64;      // edge-only: nonces, expiresAfter, recording
+> // base — the monotonic hot-path source and the edge-only wall source are separate traits.
+> pub trait Clock {
+>     fn now(&self) -> MonoInstant;     // monotonic, hot-loop safe, no syscall (TSC-backed)
 > }
-> // prod: TscClock (quanta/minstant)   sim: VirtualClock   tests: MockClock
+> pub trait WallClock {
+>     fn now_unix_ms(&self) -> WallMs;  // edge-only: nonces, expiresAfter, recording
+> }
+> // prod: MonoClock (quanta/minstant)   sim: VirtualClock   tests: ManualClock
 > ```
 
 ## 6. Allocation & false-sharing discipline

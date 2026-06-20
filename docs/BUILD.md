@@ -22,6 +22,12 @@ strategy implementation can start on a sim-backed platform.
 
 ## Backlog
 
+### Observability foundation (landed) — OBSERVABILITY.md
+- [x] `vitals` crate: one-call init (tracing→stderr JSON/pretty + Prometheus scrape endpoint), the typed metric-name catalog (single source of truth over the `metrics` facade), and the hot-path-safe `IterSample`→HDR drain. `otlp` feature reserves the AWS seam. — OBSERVABILITY.md, CONVENTIONS.md §5, RUNTIME.md §10
+- [x] Wire control-plane instrumentation: `hyperliquid` reader ws/feed metrics + `tracing`; `app` init guard, live `/metrics`, and the `tape` loop demonstrating the §10 drain end-to-end. — OBSERVABILITY.md §2–4
+- [x] Local IaC stack (`infra/`): docker-compose (Prometheus + Grafana + Loki + promtail), dashboards-as-code (jitter; connectivity & feed), multi-stage cargo-chef Dockerfile, CI `infra` validation job. AWS Pulumi path sketched + deferred (`infra/aws`). — OBSERVABILITY.md §5–6
+- [ ] (Phase 3+) Call the order-path metric helpers as those paths land: `scheduleCancel`, rate-limit weight, OMS reconcile deltas, risk veto/clamp/scale, kill-switch state. — OBSERVABILITY.md §3
+
 ### Close Phase 1 — capture correctness
 - [x] Commit a small reference journal fixture; a test reconstructs its book + microprice and asserts invariants, and `research/navier_journal.py` reproduces the same values (parity gate, Gate 1 #3). — RESEARCH.md §1, SIGNALS.md §2
 - [x] Forced-disconnect resync test: drop the stream mid-session, assert the book recovers cleanly from the next snapshot (Gate 1 #2). — HYPERLIQUID.md §9

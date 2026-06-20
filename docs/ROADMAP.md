@@ -75,6 +75,7 @@ pub trait AccountState { /* positions, balances, resting orders, leverage */ }
 - Control-plane reliability primitives, exercised read-only: WS ping (~50s; 60s server idle timeout), and the reconnect/resync supervisor that re-subscribes and re-seeds from `isSnapshot` acks + `info` queries on every (re)connect. (`scheduleCancel` and the liveness dead-man's-switch are armed-and-tested here as orchestration even though there are no orders to cancel — we want the reconnect/resync machinery proven before it ever guards capital.)
 - Universe loading: parse and validate the config-driven universe against the HL `meta` universe at startup — `szDecimals`, tick/lot, `MAX_DECIMALS=6` price rounding, `$10` min-notional, asset index. See [Markets](./RISK.md).
 - The `research` crate reads the recorded format and reproduces BBO/microprice from the recording — the first, weak parity check (the byte-level format anchor: `sim/tests/reference_journal.rs`).
+- **Observability foundation** (`vitals`, CONVENTIONS §5 / [Observability](./OBSERVABILITY.md)): structured `tracing` logs + the `metrics`→Prometheus scrape endpoint, plus the hot-path-safe `IterSample`→HDR drain (RUNTIME §10) — all exercised read-only by `tape`/`record`. A local docker-compose stack (Prometheus + Grafana + Loki) ships the jitter and connectivity/feed dashboards as code; live P&L/inventory dashboards wait for Phase 4.
 
 **Gate 1 → 2 (go/no-go).**
 
@@ -145,7 +146,7 @@ pub trait AccountState { /* positions, balances, resting orders, leverage */ }
 
 - Hardening, no new crates. Conservative defaults: small `γ`-driven spreads wide enough to survive, tight inventory/notional caps, aggressive connectivity-state widening, low open-order counts.
 - Production isolation path validated where applicable: `isolcpus` + `nohz_full` + `rcu_nocbs` + IRQ steering on the eventual AWS box (ap-northeast-1, near HL validators), with app-level pinning + busy-spin; the dev-laptop Sleep/park + unpinned fallback remains behind the feature/config flag. See [Runtime](./RUNTIME.md).
-- Live observability: telemetry/metrics dashboards for fills, realized/unrealized PnL, inventory, funding accrued, reject rates, reconnect counts, rate-limit headroom, and live hot-loop jitter percentiles.
+- Live observability **extends the Phase-1 foundation** ([Observability](./OBSERVABILITY.md)): add the live-trading dashboards — fills, realized/unrealized PnL, inventory, funding accrued, reject rates, rate-limit headroom — on top of the existing connectivity/feed/jitter ones; wire the order-path metrics (OMS reconcile, risk veto/clamp, kill-switch state). Optionally flip the `vitals` `otlp` seam to AWS AMP/AMG (`infra/aws`).
 - Continuous recording in production feeding the same parity harness; periodic replay of live sessions to confirm live behavior still reproduces in sim (parity does not rot).
 - A written operating runbook: start/stop, emergency kill, expected reconnect behavior, what each kill-switch trigger means, escalation.
 

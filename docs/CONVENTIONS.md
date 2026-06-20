@@ -111,12 +111,12 @@ The engine spin loop — `book → signal → strategy → allocator → risk �
 - **Wall-clock (unix ms) is used only at the edges** — nonces, `expiresAfter`, `scheduleCancel` times, recorded timestamps — never inside a decision.
 
 ```rust
-// SKETCH — base. Injectable so sim drives a virtual clock and tests mock it.
+// base. Injectable so sim drives a virtual clock and tests mock it.
 pub trait Clock {
-    fn now_mono(&self) -> MonoInstant; // TSC-backed in prod; no syscall in-loop
+    fn now(&self) -> MonoInstant; // TSC-backed in prod; no syscall in-loop
 }
 pub trait WallClock { // edge-only
-    fn now_unix_ms(&self) -> u64; // nonces, expiresAfter, scheduleCancel, recording
+    fn now_unix_ms(&self) -> WallMs; // nonces, expiresAfter, scheduleCancel, recording
 }
 ```
 

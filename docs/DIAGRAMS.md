@@ -15,7 +15,7 @@ the DAG through the spin loop, the substrate, and the parity gate.
 
 | channel         | encodes             | values                                                                                                                        |
 | --------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| **fill colour** | owning crate family | `base` · `book`/`signal` · `venue`/`hyperliquid` · `strategy`/`risk` · `oms`/`record` · `engine` · `sim` · `app` · `research` |
+| **fill colour** | owning crate family | `base`/`vitals` · `book`/`signal` · `venue`/`hyperliquid` · `strategy`/`risk` · `oms`/`record` · `engine` · `sim` · `app` · `research` |
 | **shape**       | node role           | hexagon = trait/seam · rounded = impl · stadium = data/buffer · rectangle = module/stage · parallelogram = boundary/ring      |
 | **border**      | lifecycle           | thick = hot path (engine thread) · dashed = future/placeholder · plain = live & built                                         |
 | **dashed edge** | _not_ data flow     | a parity / equivalence assertion                                                                                              |
@@ -38,7 +38,7 @@ flowchart TB
     end
     subgraph fams["fill = crate family"]
         direction LR
-        f1["base"]:::kBase ~~~ f2["book · signal"]:::kSub ~~~ f3["venue · hyperliquid"]:::kVenue ~~~ f4["strategy · risk"]:::kDecide ~~~ f5["oms · record"]:::kExec
+        f1["base · vitals"]:::kBase ~~~ f2["book · signal"]:::kSub ~~~ f3["venue · hyperliquid"]:::kVenue ~~~ f4["strategy · risk"]:::kDecide ~~~ f5["oms · record"]:::kExec
         f6["engine"]:::kEngine ~~~ f7["sim"]:::kSim ~~~ f8["app"]:::kApp ~~~ f9["research"]:::kResearch
     end
     roles ~~~ borderG
@@ -74,6 +74,8 @@ Acyclic, rooted at `base`; the engine/sim program against `venue` traits, never 
 (`app` depends on **all** of them — it is the only crate that may name `hyperliquid`).
 `research` is an **offline leaf** (`base` + `record`): nothing depends on it — note no arrow
 points _to_ it — so its heavy `polars`/`duckdb` deps never reach the live binary (ADR-0003).
+`vitals` is a **foundational infra crate** (`base` only, like `base` itself); the control-plane
+crates that emit telemetry depend on it (`engine`, `hyperliquid`, … — CONVENTIONS §5, [OBSERVABILITY](./OBSERVABILITY.md)).
 
 Colour = crate family; the same families recur in every diagram below.
 
@@ -92,11 +94,12 @@ graph TD
     record:::kExec
     research["research"]:::kResearch
     base["base"]:::kBase
+    vitals["vitals"]:::kBase
 
-    app --> engine & sim & hyperliquid
-    engine --> venue & book & signal & strategy & risk & oms
+    app --> engine & sim & hyperliquid & vitals
+    engine --> venue & book & signal & strategy & risk & oms & vitals
     sim --> venue & book & signal & strategy & risk & oms & record
-    hyperliquid --> venue & book
+    hyperliquid --> venue & book & vitals
     strategy --> signal
     risk --> signal
     signal --> book
@@ -105,6 +108,7 @@ graph TD
     research --> record & base
     book --> base
     venue --> base
+    vitals --> base
 
     classDef kBase fill:#e3e6ea,stroke:#5f6368,color:#102a43;
     classDef kSub fill:#b2dfdb,stroke:#00897b,color:#102a43;
@@ -130,7 +134,10 @@ separate steps; the numbering is RUNTIME §3's logical order.) Each box reads **
 — a lowercase action, the `CamelCase` type it produces (or a plain concept), and the owning crate
 (also its fill colour). The **thick border** marks the hot path; the ingress/egress **rings**
 (parallelograms) are the async↔sync boundary; the control plane (`sign + send`) closes the loop past
-egress — off the hot path, so it stays in prose. `engine::Pipeline` orchestrates.
+egress — off the hot path, so it stays in prose. `engine::Pipeline` orchestrates. A per-iteration
+telemetry sample (`IterSample` → the `vitals` drain, RUNTIME §10) is pushed wait-free at the loop
+boundary — on the hot path but off the data flow, so it too stays in prose, never a `tracing`/`metrics`
+macro in-loop (CONVENTIONS §3, §5).
 
 ```mermaid
 flowchart TB

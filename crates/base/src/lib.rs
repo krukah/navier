@@ -38,7 +38,7 @@ mod tests;
 
 pub use book::*;
 pub use error::*;
-pub use fixed::{Rounding, SCALE_DECIMALS};
+pub use fixed::*;
 pub use ident::*;
 pub use instrument::*;
 pub use notional::*;

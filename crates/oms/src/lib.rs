@@ -20,5 +20,5 @@ mod resting_order;
 #[cfg(test)]
 mod tests;
 
-pub use oms::Oms;
-pub use resting_order::RestingOrder;
+pub use oms::*;
+pub use resting_order::*;

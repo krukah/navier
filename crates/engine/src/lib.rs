@@ -20,7 +20,7 @@ mod spinner;
 #[cfg(test)]
 mod tests;
 
-pub use engine::Engine;
-pub use pipeline::Pipeline;
-pub use ring::{EgressRx, EgressTx, IngressRx, IngressTx, egress, ingress};
-pub use spinner::Spinner;
+pub use engine::*;
+pub use pipeline::*;
+pub use ring::*;
+pub use spinner::*;

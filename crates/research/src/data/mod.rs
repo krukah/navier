@@ -5,5 +5,5 @@
 mod lake;
 mod record;
 
-pub use lake::{STREAMS, scan, transcode};
-pub use record::{Record, load};
+pub use lake::*;
+pub use record::*;

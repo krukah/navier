@@ -30,9 +30,9 @@ mod tests;
 
 use std::net::SocketAddr;
 
-pub use export::serve;
-pub use init::{Format, logs};
-pub use telemetry::{Drain, IterSample, SampleRx, SampleTx, telemetry_ring};
+pub use export::*;
+pub use init::*;
+pub use telemetry::*;
 
 /// Telemetry configuration, resolved from the environment by the composition root.
 ///

@@ -5,8 +5,8 @@
 mod rounding;
 mod scale;
 
-pub use rounding::Rounding;
-pub use scale::SCALE_DECIMALS;
+pub use rounding::*;
+pub use scale::*;
 
 pub(crate) use rounding::{round_to_decimals, round_to_sig_figs};
 pub(crate) use scale::{SCALE, SCALE_I128, parse_scaled};

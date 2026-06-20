@@ -278,10 +278,19 @@ Deliberately **concrete** (one canonical behavior or pure data — not a policy)
 
 - The `base` vocabulary (the newtypes/DTOs above) — data, exposed through accessors.
 - `book::Book` — the single correct L2 reconstruction (tie-breaks pinned, RESEARCH §2); not a policy.
-- The `signal` accumulators (`Cvd`/`Ofi`/`MultiOfi`/`Vpin`/`Sigma`/`Fair`/`DepthImbalance`/`FundingCtx`/`Substrate`) — concrete; their *internal* policies (`Cdf`/`LevelWeights`/`VolEstimator`) are the seams, and a unifying accumulator trait was evaluated and rejected (SIGNALS §10).
+- The `signal` accumulators (`Cvd`/`Ofi`/`MultiOfi`/`Vpin`/`Sigma`/`Fair`/`DepthImbalance`/`FundingCtx`/`Substrate`) — each a single concrete *algorithm* (no unifying accumulator trait; evaluated and rejected, SIGNALS §10), but **generic over** its internal policy seam, not collapsing it: `MultiOfi<W>`, `Vpin<C>`, `Sigma<E>`, `DepthImbalance<W>`, and `Substrate<W, C, E>` (default type params = the calibrated defaults). The algorithm is concrete; the policy stays least-presumptive (see below).
 - `oms::Oms` — the single diff algorithm; tolerances are data.
 - `record` (journal reader/writer/format) — the single on-disk codec; the rkyv-vs-bincode codec choice is a deferred TODO-VERIFY that would become a seam if it changes.
-- `engine` (`Pipeline`/`Engine`), `sim::Replay` — concrete orchestration over the seams above.
+- `engine::Engine` — concrete orchestration (the runtime thread/ring wiring). `engine::Pipeline<S, A = Portfolio, W, C, E>` and `sim::Replay<W, C, E>` are themselves **generic over** their seams (Pipeline over the `Allocator` *and* the signal families `W`/`C`/`E`; Replay over the families) with default type params, so live/replay stay swappable while default call sites are unchanged.
+
+### Least Presumptive Impl (consumer side)
+
+The seam table answers *should this be a trait?* This rule answers the next question: *given a seam, does the consumer stay generic over it?* **It must.** Wherever a type can be generic over a trait it depends on, it **is** — carrying a type parameter, never naming the concrete impl in its own type. Genericity ends only at a declared **composition root**, where the concrete is finally chosen. A seam defined but collapsed one layer up (a leaf `Vpin<C>` held as a hard-coded `Vpin<StandardNormal>`) is the bug this rule deletes.
+
+- **Static generics + a default type param**, not `Box<dyn>`. `Foo<P: Trait = Default>` is zero-cost, inlines on the hot path, and leaves every default call site (`Foo`, `Foo::new`) byte-for-byte unchanged. Reserve `dyn` for genuinely *heterogeneous runtime* composition — a `Vec<Box<dyn RiskCheck>>` folded in order, not a single swappable policy.
+- **Two constructors per consumer:** a generic injector (`with_policies` / `with_allocator` / `with_substrate`) over `T: Trait`, and a concrete-default constructor (`new` / `Default`) on the defaulted type that builds the canonical impl. Established by `Sigma::new`/`Sigma::ewma`, `Portfolio::new`/`Default`, `Substrate::with_policies`/`new`.
+- **Prototype-and-clone** when a generic consumer mints many `T: Trait` instances whose params are uniform (a bare bound has no constructor): hold one `T` prototype and clone it — `Substrate` clones its `W`/`C`/`[E; 3]` into each instrument's bundle.
+- **Composition roots** (where concretes are picked, and genericity legitimately ends): `app` (the venue — selects `hyperliquid`); a consumer's concrete-default constructor (`Substrate::new`, `Pipeline::new`); test/bench harnesses. A root *chooses* an impl; it does not *bake one into a struct's type* — the generic seam is still there for the next caller.
 
 ---
 

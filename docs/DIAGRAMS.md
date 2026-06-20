@@ -26,6 +26,7 @@ demo — it varies **only its own channel** and holds the other two constant: th
 colour with plain borders, the border row one colour and one shape; only the fill row varies colour.
 
 ```mermaid
+%%{init: {'flowchart': {'rankSpacing': 34, 'nodeSpacing': 18}}}%%
 flowchart TB
     subgraph roles["shape = role"]
         direction LR
@@ -36,24 +37,15 @@ flowchart TB
         b1["hot path"]:::kEx ~~~ b2["future / placeholder"]:::kEx ~~~ b3["live &amp; built"]:::kEx
     end
     subgraph fams["fill = crate family"]
-        direction TB
-        subgraph famsA[" "]
-            direction LR
-            f1["base"]:::kBase ~~~ f2["book · signal"]:::kSub ~~~ f3["venue · hyperliquid"]:::kVenue ~~~ f4["strategy · risk"]:::kDecide ~~~ f5["oms · record"]:::kExec
-        end
-        subgraph famsB[" "]
-            direction LR
-            f6["engine"]:::kEngine ~~~ f7["sim"]:::kSim ~~~ f8["app"]:::kApp ~~~ f9["research"]:::kResearch
-        end
-        famsA ~~~ famsB
+        direction LR
+        f1["base"]:::kBase ~~~ f2["book · signal"]:::kSub ~~~ f3["venue · hyperliquid"]:::kVenue ~~~ f4["strategy · risk"]:::kDecide ~~~ f5["oms · record"]:::kExec
+        f6["engine"]:::kEngine ~~~ f7["sim"]:::kSim ~~~ f8["app"]:::kApp ~~~ f9["research"]:::kResearch
     end
     roles ~~~ borderG
     borderG ~~~ fams
 
     class b1 kHot
     class b2 kGhost
-    style famsA fill:none,stroke:none
-    style famsB fill:none,stroke:none
 
     classDef kEx fill:#eceff1,stroke:#78909c,color:#102a43;
     classDef kBase fill:#e3e6ea,stroke:#5f6368,color:#102a43;
@@ -337,7 +329,7 @@ flowchart TD
     rep --> Substrate
     Substrate --> eng2
     Substrate --> rep2
-    eng2 -. equal within ε_sig .-> rep2
+    eng2 -. ε-equal .-> rep2
     rep2 -->|"recorded signal output<br/>(CSV · lake/signals)"| research
 
     class eng,Substrate kHot;

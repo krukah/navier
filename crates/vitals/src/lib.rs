@@ -20,23 +20,19 @@
 //! let mut drain = vitals::Drain::new(rx);                  // spawn on a low-priority task
 //! ```
 
-mod drain;
+mod export;
 mod init;
 pub mod metrics;
-#[cfg(feature = "otlp")]
-mod otlp;
-mod sample;
-mod serve;
+mod telemetry;
 
 #[cfg(test)]
 mod tests;
 
 use std::net::SocketAddr;
 
-pub use drain::Drain;
+pub use export::serve;
 pub use init::{Format, logs};
-pub use sample::{IterSample, SampleRx, SampleTx, telemetry_ring};
-pub use serve::serve;
+pub use telemetry::{Drain, IterSample, SampleRx, SampleTx, telemetry_ring};
 
 /// Telemetry configuration, resolved from the environment by the composition root.
 ///
@@ -81,7 +77,7 @@ pub fn init(config: Config) -> Guard {
         serve(addr);
     }
     #[cfg(feature = "otlp")]
-    otlp::attach();
+    export::attach();
     Guard { _private: () }
 }
 
@@ -98,6 +94,6 @@ pub struct Guard {
 impl Drop for Guard {
     fn drop(&mut self) {
         #[cfg(feature = "otlp")]
-        otlp::flush();
+        export::flush();
     }
 }

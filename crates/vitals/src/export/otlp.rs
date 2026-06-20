@@ -12,7 +12,7 @@
 //! discipline). Implement here, mirroring rbp's `install_meter`, when AWS lands (Phase 4).
 
 /// Attach the OTLP exporter layer. Stub: logs that the seam is reserved-but-unwired.
-pub fn attach() {
+pub(crate) fn attach() {
     tracing::warn!(
         "vitals `otlp` feature is enabled but the OTLP seam is not yet wired — \
          falling back to the Prometheus exporter; see docs/OBSERVABILITY.md and mirror \
@@ -21,4 +21,4 @@ pub fn attach() {
 }
 
 /// Flush buffered OTLP exporters on shutdown. Stub: no-op until the seam is wired.
-pub fn flush() {}
+pub(crate) fn flush() {}

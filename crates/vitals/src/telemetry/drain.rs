@@ -9,8 +9,8 @@
 use hdrhistogram::Histogram;
 
 use crate::metrics;
-use crate::sample::IterSample;
-use crate::sample::SampleRx;
+use crate::telemetry::IterSample;
+use crate::telemetry::SampleRx;
 
 /// The three quantiles published for hot-loop latency (the §9 jitter budget: p50/p99/p999).
 const QUANTILES: [f64; 3] = [0.5, 0.99, 0.999];
@@ -94,7 +94,7 @@ impl Drain {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::sample::telemetry_ring;
+    use crate::telemetry::telemetry_ring;
     use base::MonoInstant;
 
     fn sample(dur_ns: u64, batch: u16, ing: u16, egr: u16) -> IterSample {

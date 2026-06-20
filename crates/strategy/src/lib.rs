@@ -2,7 +2,7 @@
 //!
 //! The `Strategy` trait, the deterministic Allocator/Portfolio, and the three families:
 //! `mm` (AS/GLFT spread + inventory), `carry` (funding), `prediction` (OFI/flow/lead-
-//! lag). Strategies are pure functions of `(FeatureSnapshot, inventory view, params)`
+//! lag). Strategies are pure functions of `(Snapshot, inventory view, params)`
 //! emitting `QuoteIntent`s — never orders. By construction they cannot reach the
 //! venue/OMS/risk or each other (ADR-0002); composition happens once, in the Allocator.
 //!

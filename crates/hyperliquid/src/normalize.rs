@@ -5,11 +5,11 @@
 use base::{AssetId, CoreError, Exec, Level, MonoInstant, Pxx, Qty, Side, WallMs};
 use venue::{MarketEvent, Trade};
 
-use crate::ws_asset_ctx::WsAssetCtx;
-use crate::ws_bbo::WsBbo;
-use crate::ws_book::WsBook;
-use crate::ws_level::WsLevel;
-use crate::ws_trade::WsTrade;
+use crate::ws::WsAssetCtx;
+use crate::ws::WsBbo;
+use crate::ws::WsBook;
+use crate::ws::WsLevel;
+use crate::ws::WsTrade;
 
 /// Errors normalizing a parsed frame into core types.
 #[derive(thiserror::Error, Debug)]
@@ -122,8 +122,8 @@ pub fn normalize_asset_ctx(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::envelope::parse_message;
-    use crate::inbound::Inbound;
+    use crate::ws::Inbound;
+    use crate::ws::parse_message;
     use book::Book;
 
     #[test]

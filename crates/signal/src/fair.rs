@@ -47,7 +47,7 @@ impl Fair {
 
     /// The microprice anchor `P_micro` strategies center quotes on (SIGNALS §2.3). Until the
     /// empirical `g(I,S)` estimator is calibrated in research, the substrate serves the
-    /// documented stand-in `P_micro := P_wmid`, so this equals [`Fair::weighted_mid`] today.
+    /// documented stand-in `P_micro := P_wmid`, so this equals `weighted_mid` today.
     pub fn microprice(&self) -> Option<f64> {
         self.microprice
     }

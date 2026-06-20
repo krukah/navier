@@ -6,10 +6,10 @@ use std::collections::BTreeMap;
 use base::{AssetId, Cloid, Level, MonoInstant, Pxx, Qty, Side};
 use venue::{MarketEvent, OrderAction, OrderPlan, PlaceOrder, Trade};
 
-use crate::fill_model::FillModel;
-use crate::immediate_fill::ImmediateFill;
-use crate::latency_model::LatencyModel;
-use crate::maker_fill::MakerFill;
+use crate::model::FillModel;
+use crate::model::ImmediateFill;
+use crate::model::LatencyModel;
+use crate::model::MakerFill;
 
 /// Which fill model the venue builds for each placed order: the conservative FIFO-back
 /// [`MakerFill`](crate::MakerFill) lower bound, or the optimistic [`ImmediateFill`](crate::ImmediateFill)
@@ -243,7 +243,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::latency::Latency;
+    use crate::model::Latency;
     use base::Exec;
 
     fn px(v: f64) -> Pxx {

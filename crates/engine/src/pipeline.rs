@@ -6,8 +6,8 @@ use base::*;
 use oms::Oms;
 use risk::{Limits, RiskGate};
 use signal::{
-    CDF, EwmaVol, ExpDecay, FeatureSnapshot, Features, LevelWeights, StandardNormal, Substrate,
-    SubstrateConfig, VolEstimator,
+    CDF, EwmaVol, ExpDecay, Features, LevelWeights, Normal, Snapshot, Substrate, SubstrateConfig,
+    VolEstimator,
 };
 use strategy::{Allocator, Budget, IntentBuf, Inventory, InventoryView, Portfolio, Strategy};
 use venue::{MarketEvent, OrderPlan};
@@ -22,11 +22,11 @@ use venue::{MarketEvent, OrderPlan};
 /// [`Strategy`] type `S` (a homogeneous fleet for now — heterogeneous MM+CARRY+PREDICTION
 /// composition needs dynamic dispatch and lands when those families do), the [`Allocator`] `A`
 /// (default [`Portfolio`]), and the signal [`Substrate`]'s policy families `W`/`C`/`E`
-/// (depth weights / VPIN distribution / σ estimator — defaults `ExpDecay`/`StandardNormal`/
+/// (depth weights / VPIN distribution / σ estimator — defaults `ExpDecay`/`Normal`/
 /// `EwmaVol`). Default type params keep every default call site (`Pipeline<S>`, `Pipeline::new`)
 /// unchanged. Allocates per-tick scratch for now; the pinned busy-spin thread, the egress ring,
 /// and steady-state buffer reuse are later runtime work.
-pub struct Pipeline<S, A = Portfolio, W = ExpDecay, C = StandardNormal, E = EwmaVol> {
+pub struct Pipeline<S, A = Portfolio, W = ExpDecay, C = Normal, E = EwmaVol> {
     substrate: Substrate<W, C, E>,
     inventories: BTreeMap<AssetId, Inventory>,
     strategies: Vec<S>,
@@ -38,7 +38,7 @@ pub struct Pipeline<S, A = Portfolio, W = ExpDecay, C = StandardNormal, E = Ewma
     intents: IntentBuf,
 }
 
-impl<S> Pipeline<S, Portfolio, ExpDecay, StandardNormal, EwmaVol>
+impl<S> Pipeline<S, Portfolio, ExpDecay, Normal, EwmaVol>
 where
     S: Strategy,
 {
@@ -121,7 +121,7 @@ where
         }
         let (fair, features) = self.substrate.materialize(now);
         let inventory = self.inventory_buffer(features.len());
-        let snapshot = FeatureSnapshot::new(&fair, now).with_features(&features);
+        let snapshot = Snapshot::new(&fair, now).with_features(&features);
         let view = InventoryView::new(&inventory);
         self.intents.clear();
         for strategy in self.strategies.iter_mut() {
@@ -274,12 +274,7 @@ mod tests {
             true
         }
 
-        fn on_features(
-            &mut self,
-            snap: &FeatureSnapshot<'_>,
-            _: &InventoryView<'_>,
-            out: &mut IntentBuf,
-        ) {
+        fn on_features(&mut self, snap: &Snapshot<'_>, _: &InventoryView<'_>, out: &mut IntentBuf) {
             use strategy::QuoteIntent;
             if let Some(micro) = snap.microprice(BTC) {
                 let bid = Pxx::from_mantissa((micro * 1e8) as i64 - 100_000_000);
@@ -299,7 +294,7 @@ mod tests {
             }
         }
 
-        fn target_inventory(&self, _: &FeatureSnapshot<'_>, _: AssetId) -> SignedQty {
+        fn target_inventory(&self, _: &Snapshot<'_>, _: AssetId) -> SignedQty {
             SignedQty::zero()
         }
 

@@ -1,7 +1,7 @@
 //! A throwaway microprice-centered maker (MARKET_MAKING §5.2) — a placeholder, not the real MM.
 
 use base::*;
-use signal::FeatureSnapshot;
+use signal::Snapshot;
 
 use crate::intent_buf::IntentBuf;
 use crate::inventory_view::InventoryView;
@@ -40,12 +40,7 @@ impl Strategy for MicropriceMaker {
         self.assets.contains(&asset)
     }
 
-    fn on_features(
-        &mut self,
-        snap: &FeatureSnapshot<'_>,
-        _: &InventoryView<'_>,
-        out: &mut IntentBuf,
-    ) {
+    fn on_features(&mut self, snap: &Snapshot<'_>, _: &InventoryView<'_>, out: &mut IntentBuf) {
         for &asset in &self.assets {
             let Some(micro) = snap.microprice(asset) else {
                 continue; // degraded book → no anchor → no quote (the strategy falls back to nothing)
@@ -75,7 +70,7 @@ impl Strategy for MicropriceMaker {
         }
     }
 
-    fn target_inventory(&self, _: &FeatureSnapshot<'_>, _: AssetId) -> SignedQty {
+    fn target_inventory(&self, _: &Snapshot<'_>, _: AssetId) -> SignedQty {
         SignedQty::zero() // flat anchor — the uncalibrated placeholder takes no inventory view
     }
 
@@ -118,7 +113,7 @@ mod tests {
         let mut book = Book::new();
         book.apply_snapshot(&[lvl(100.0, 1.0)], &[lvl(100.0, 1.0)]); // balanced ⇒ microprice 100.0
         let fair = [Fair::from_book(&book)];
-        let snap = FeatureSnapshot::new(&fair, MonoInstant::new(0));
+        let snap = Snapshot::new(&fair, MonoInstant::new(0));
         let inv = InventoryView::new(&[]);
         let mut out = IntentBuf::new();
         maker().on_features(&snap, &inv, &mut out);
@@ -143,7 +138,7 @@ mod tests {
     #[test]
     fn a_degraded_book_yields_no_quotes() {
         let fair = [Fair::from_book(&Book::new())]; // empty book ⇒ no microprice
-        let snap = FeatureSnapshot::new(&fair, MonoInstant::new(0));
+        let snap = Snapshot::new(&fair, MonoInstant::new(0));
         let mut out = IntentBuf::new();
         maker().on_features(&snap, &InventoryView::new(&[]), &mut out);
         assert!(out.is_empty());

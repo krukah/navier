@@ -12,12 +12,12 @@ use crate::ewma_vol::EwmaVol;
 use crate::exp_decay::ExpDecay;
 use crate::fair::Fair;
 use crate::features::Features;
-use crate::funding_ctx::FundingCtx;
+use crate::funding::Funding;
 use crate::horizon::Horizon;
 use crate::level_weights::LevelWeights;
 use crate::multi_ofi::MultiOfi;
+use crate::normal::Normal;
 use crate::sigma::Sigma;
-use crate::standard_normal::StandardNormal;
 use crate::vol_estimator::VolEstimator;
 use crate::vpin::Vpin;
 
@@ -134,7 +134,7 @@ struct AssetSignals<W, C, E> {
     ofi: MultiOfi<W>,
     vpin: Vpin<C>,
     sigma: Sigma<E>,
-    funding: Option<FundingCtx>,
+    funding: Option<Funding>,
 }
 
 impl<W, C, E> AssetSignals<W, C, E>
@@ -164,12 +164,12 @@ where
 
 /// The signal substrate: owns per-instrument book reconstruction and the signal accumulators,
 /// folds the normalized market stream into them, and materializes the per-tick [`Fair`] +
-/// [`Features`] buffers a `FeatureSnapshot` borrows (SIGNALS §1). It is driven over `base`/
+/// [`Features`] buffers a `Snapshot` borrows (SIGNALS §1). It is driven over `base`/
 /// `book` types — the engine and `sim` both translate their `venue::MarketEvent` stream into
 /// the same `apply_*` calls, so live and replay fold signals through **one** implementation
 /// (the parity contract, ADR-0003). Allocates per-tick scratch on materialize for now;
 /// steady-state buffer reuse is later runtime work.
-pub struct Substrate<W = ExpDecay, C = StandardNormal, E = EwmaVol> {
+pub struct Substrate<W = ExpDecay, C = Normal, E = EwmaVol> {
     config: SubstrateConfig,
     weights: W,
     cdf: C,
@@ -177,16 +177,16 @@ pub struct Substrate<W = ExpDecay, C = StandardNormal, E = EwmaVol> {
     assets: BTreeMap<AssetId, AssetSignals<W, C, E>>,
 }
 
-impl Substrate<ExpDecay, StandardNormal, EwmaVol> {
+impl Substrate<ExpDecay, Normal, EwmaVol> {
     /// A substrate with the given signal config over the **default** policy families —
-    /// [`ExpDecay`] depth weights, the [`StandardNormal`] VPIN classifier, and per-horizon
+    /// [`ExpDecay`] depth weights, the [`Normal`] VPIN classifier, and per-horizon
     /// EWMA σ — built from the config priors (`rho`, half-lives). The generic
     /// [`Substrate::with_policies`] injects alternates behind the same seams (CONVENTIONS §11).
     pub fn new(config: SubstrateConfig) -> Self {
         let [q, r, c] = config.halflives();
         Self::with_policies(
             ExpDecay::new(config.rho()),
-            StandardNormal,
+            Normal,
             [EwmaVol::new(q), EwmaVol::new(r), EwmaVol::new(c)],
             config,
         )
@@ -263,7 +263,7 @@ where
 
     /// Update `asset`'s funding context (oracle/mark kept distinct, CLAUDE.md §5.5).
     pub fn apply_funding(&mut self, asset: AssetId, oracle: Pxx, mark: Pxx, rate: i64) {
-        self.signals(asset).funding = Some(FundingCtx::new(oracle, mark, rate));
+        self.signals(asset).funding = Some(Funding::new(oracle, mark, rate));
     }
 
     /// The reconstructed book for `asset`, once seen.
@@ -278,7 +278,7 @@ where
 
     /// Materialize the per-instrument `Fair` + `Features` buffers for tick time `now`, indexed
     /// by `AssetId` (gaps are degraded/neutral). Reads the windowed accumulators (`&mut`), so
-    /// the result is a consistent immutable view for the `FeatureSnapshot` to borrow.
+    /// the result is a consistent immutable view for the `Snapshot` to borrow.
     pub fn materialize(&mut self, now: MonoInstant) -> (Vec<Fair>, Vec<Features>) {
         let len = self
             .assets

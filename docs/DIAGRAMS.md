@@ -427,7 +427,7 @@ flowchart TD
     jrnl(["tier-1 journal<br/>navier record"]):::kExec
     arch(["HL l2Book archive (.lz4)"]):::kExec
     s3(["Reservoir fills<br/>S3 requester-pays"]):::kExec
-    sig(["signal-output CSV<br/>navier signals · archive-signals"]):::kApp
+    sig(["signal-output CSV<br/>navier signals · archive"]):::kApp
 
     cal("calibrate<br/>VPIN bucket · σ/spread · OFI β"):::kResearch
     mic("microprice<br/>g(I,S) forward-drift"):::kResearch

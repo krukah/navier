@@ -6,9 +6,8 @@ the committed parity fixture and the capture script.
 
 > **Note (2026-06-19).** This was the Python side of ADR-0003. The calibration/research tools were
 > ported to Rust for one toolchain — see [`docs/RESEARCH.md`](../docs/RESEARCH.md). `navier`
-> (live/record/replay/signals) and `navier-research` (calibrate/transcode/scan/vpin/microprice)
-> replace them. The only Python that remains is [`viz.py`](./viz.py), a standalone, stdlib-only
-> doc-figure generator (no calibration role).
+> (live/record/replay/signals) and `navier-research`
+> (calibrate/transcode/scan/vpin/microprice/viz) replace them — no Python remains.
 
 ## Layout
 
@@ -17,9 +16,10 @@ the committed parity fixture and the capture script.
   Read by both the Rust parity gate and the `research` crate's tests.
 - [`capture.sh`](./capture.sh) — records the public mainnet WS to a journal (wraps `navier record`;
   no signing — inside the BUILD.md stop line).
-- [`viz.py`](./viz.py) + [`figures/`](./figures/) — stdlib SVG/GIF/MP4 figures (CVD/OFI/VPIN/microprice)
-  from a `navier signals` CSV, via `rsvg-convert` + `ffmpeg`. Documentation visuals; not part of the
-  calibration pipeline.
+- [`figures/`](./figures/) — scratch render output (gitignored, rebuildable); the doc-embedded
+  copies live in [`docs/figures/`](../docs/figures/). Both come from `navier-research viz` (the
+  [`viz`](../crates/research/src/viz) module) over a `navier signals` CSV — hand-authored SVG, with
+  `resvg` + `gif` for the animated versions. Documentation visuals; not part of the calibration pipeline.
 
 ## Calibration workflow
 
@@ -42,6 +42,7 @@ cargo run -p research -- transcode <session>.journal data/lake --assets BTC,ETH,
 cargo run -p research -- scan data/lake trades BTC                                   # lazy lake scan
 cargo run -p research -- vpin 2026-05-26 2026-05-27 …                                # Reservoir S3 VPIN refit (AWS_PROFILE=…)
 cargo run -p research -- microprice /tmp/sig.csv                                     # forward-drift validation of g(I,S)
+cargo run -p research -- viz /tmp/sig.csv --out docs/figures                          # CVD/OFI/VPIN/microprice → SVG + animated GIF
 ```
 
 Format spec and the full research model: [`docs/RESEARCH.md`](../docs/RESEARCH.md).

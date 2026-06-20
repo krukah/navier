@@ -22,6 +22,8 @@ csv = { workspace = true }
 anyhow = { workspace = true }
 polars = { workspace = true } # lake transcode (Parquet write) + lazy scan
 duckdb = { workspace = true } # Reservoir VPIN refit: requester-pays S3 read
+resvg = { workspace = true }  # `viz`: SVG → pixmap (usvg + tiny-skia)
+gif = { workspace = true }    # `viz`: animated-GIF encode
 
 [lints]
 workspace = true

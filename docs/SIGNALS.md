@@ -156,7 +156,7 @@ Until calibrated, the substrate may serve `P_micro := P_wmid` as a documented st
 
 ![Microprice − mid vs imbalance](./figures/micro.svg)
 
-_The lean `g = P_micro − M` tracking imbalance `I` off ½ on recorded BTC — bid-heavy ⇒ lean up. This is the `P_wmid` stand-in above, not yet the calibrated `g` table. Via [`research/viz.py`](../research/viz.py)._
+_The lean `g = P_micro − M` tracking imbalance `I` off ½ on recorded BTC — bid-heavy ⇒ lean up. This is the `P_wmid` stand-in above, not yet the calibrated `g` table. Via [`navier-research viz`](../crates/research/src/viz)._
 
 ---
 
@@ -228,7 +228,7 @@ Contemporaneous mid change is linear in OFI:
 
 ![OFI vs contemporaneous mid change](./figures/ofi.svg)
 
-_`ΔP_k` vs `OFI_k` at the recorded cadence; single-interval `ΔP` is mostly zero (grey band), so the gold per-bin means recover the linear slope `β`. Single-interval R² is low by nature — binning is what surfaces it. Recorded BTC (1h), via [`research/viz.py`](../research/viz.py)._
+_`ΔP_k` vs `OFI_k` at the recorded cadence; single-interval `ΔP` is mostly zero (grey band), so the gold per-bin means recover the linear slope `β`. Single-interval R² is low by nature — binning is what surfaces it. Recorded BTC (1h), via [`navier-research viz`](../crates/research/src/viz)._
 
 ---
 
@@ -247,7 +247,7 @@ flow_w = CVD_t − CVD_{t−w}                                   # signed flow o
 
 ![CVD vs price](./figures/cvd.svg)
 
-_`CVD_t` under mid on recorded BTC; a falling CVD beneath a held price is the order-flow divergence PREDICTION reads. Via [`research/viz.py`](../research/viz.py)._
+_`CVD_t` under mid on recorded BTC; a falling CVD beneath a held price is the order-flow divergence PREDICTION reads. Via [`navier-research viz`](../crates/research/src/viz)._
 
 ### 5.2 Aggressor-side sourcing (the parity-critical classifier)
 
@@ -287,7 +287,7 @@ VPIN = Σ_{τ=1..n} | V_τ^S − V_τ^B | / (n · V)
 
 ![VPIN over the volume clock](./figures/vpin.svg)
 
-_VPIN over equal-volume buckets on recorded BTC (mid faint behind); the lead-in is the first buckets filling, threshold crossings are the defensive widen/pull trigger. Via [`research/viz.py`](../research/viz.py)._
+_VPIN over equal-volume buckets on recorded BTC (mid faint behind); the lead-in is the first buckets filling, threshold crossings are the defensive widen/pull trigger. Via [`navier-research viz`](../crates/research/src/viz)._
 
 ---
 

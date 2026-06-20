@@ -6,7 +6,7 @@
 
 use std::path::Path;
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 
 fn main() -> Result<()> {
     let mut args = std::env::args().skip(1);
@@ -26,6 +26,10 @@ fn main() -> Result<()> {
         Some("vpin") => vpin(args.collect()),
         Some("microprice") => match args.next() {
             Some(signals) => microprice(signals),
+            None => usage(),
+        },
+        Some("viz") => match args.next() {
+            Some(signals) => viz(signals, args.collect()),
             None => usage(),
         },
         _ => usage(),
@@ -91,6 +95,48 @@ fn microprice(signals: String) -> Result<()> {
     Ok(())
 }
 
+/// `viz <signals.csv> [--asset N] [--out DIR] [--static|--animate] [--only cvd,ofi,vpin,micro]` —
+/// render the CVD/OFI/VPIN/microprice figures (SVG + animated GIF) from a recorded signal CSV.
+fn viz(signals: String, rest: Vec<String>) -> Result<()> {
+    use research::viz::*;
+    let flag = |name: &str| rest.iter().any(|a| a == name);
+    let val = |name: &str| {
+        rest.iter()
+            .position(|a| a == name)
+            .and_then(|i| rest.get(i + 1))
+            .cloned()
+    };
+    let asset = val("--asset").unwrap_or_else(|| "0".into());
+    let out = val("--out").unwrap_or_else(|| "research/figures".into());
+    let (still, animate) = match (flag("--static"), flag("--animate")) {
+        (false, false) => (true, true),
+        sa => sa,
+    };
+    let only = val("--only");
+    let all = Signals::load(&signals)?;
+    let data = all
+        .get(&asset)
+        .with_context(|| format!("asset {asset} not present in {signals}"))?;
+    let figs: [(&str, Box<dyn Figure>); 4] = [
+        ("cvd", Box::new(Cvd)),
+        ("ofi", Box::new(Ofi)),
+        ("vpin", Box::new(Vpin)),
+        ("micro", Box::new(Micro)),
+    ];
+    let want: Vec<&str> = match &only {
+        Some(s) => s.split(',').map(str::trim).collect(),
+        None => figs.iter().map(|(n, _)| *n).collect(),
+    };
+    let renderer = Renderer::new(out, 80, 18);
+    for (name, fig) in &figs {
+        if want.contains(name) {
+            println!("[{name}]");
+            render(&renderer, fig.as_ref(), data, still, animate)?;
+        }
+    }
+    Ok(())
+}
+
 fn usage() -> Result<()> {
     eprintln!(
         "navier-research {} — usage:\n  \
@@ -98,7 +144,8 @@ fn usage() -> Result<()> {
          navier-research transcode <file.journal> <lake> [--assets BTC,ETH,SOL]   journal → Parquet lake\n  \
          navier-research scan <lake> <stream> [asset] [dt]        collect + print a lazy lake scan\n  \
          navier-research vpin [YYYY-MM-DD …]                      refit VPIN buckets from Reservoir S3 (default v4 week)\n  \
-         navier-research microprice <signals.csv>                 forward-drift validation of g(I,S) (§2.3)",
+         navier-research microprice <signals.csv>                 forward-drift validation of g(I,S) (§2.3)\n  \
+         navier-research viz <signals.csv> [--asset N] [--out DIR] [--static|--animate] [--only cvd,ofi,vpin,micro]   signal figures → SVG + GIF",
         env!("CARGO_PKG_VERSION")
     );
     Ok(())

@@ -8,8 +8,8 @@
 
 use rtrb::RingBuffer;
 
-use crate::ingress_rx::IngressRx;
-use crate::ingress_tx::IngressTx;
+use crate::ring::IngressRx;
+use crate::ring::IngressTx;
 
 /// Create an ingress ring with room for `capacity` events, returning the producer
 /// (control-plane side) and consumer (engine side). Allocated once at startup.

@@ -12,8 +12,6 @@
 //! `docs/RUNTIME.md`.
 
 mod engine;
-mod ingress_rx;
-mod ingress_tx;
 mod pipeline;
 mod ring;
 
@@ -21,7 +19,5 @@ mod ring;
 mod tests;
 
 pub use engine::Engine;
-pub use ingress_rx::IngressRx;
-pub use ingress_tx::IngressTx;
 pub use pipeline::Pipeline;
-pub use ring::ingress;
+pub use ring::{IngressRx, IngressTx, ingress};

@@ -107,7 +107,7 @@ fn viz(signals: String, rest: Vec<String>) -> Result<()> {
             .cloned()
     };
     let asset = val("--asset").unwrap_or_else(|| "0".into());
-    let out = val("--out").unwrap_or_else(|| "research/figures".into());
+    let out = val("--out").unwrap_or_else(|| "figures".into());
     let (still, animate) = match (flag("--static"), flag("--animate")) {
         (false, false) => (true, true),
         sa => sa,

@@ -154,7 +154,7 @@ P_micro = lim_{i→∞} E[ M_{t+i} | I_t, S_t ] = M + g(I, S)
 
 Until calibrated, the substrate may serve `P_micro := P_wmid` as a documented stand-in (the `g ≡ (I−½)·S` approximation); MM consumes `P_micro` as an opaque `Price` field either way ([MARKET_MAKING §1.1](./strategy/MARKET_MAKING.md)). The exact discretization (`n_I`, `n_S`, bucket edges) and the table-vs-parametric choice are deferred to research ([Open questions](#open-questions)).
 
-![Microprice − mid vs imbalance](./figures/micro.svg)
+![Microprice − mid vs imbalance](../figures/micro.svg)
 
 _The lean `g = P_micro − M` tracking imbalance `I` off ½ on recorded BTC — bid-heavy ⇒ lean up. This is the `P_wmid` stand-in above, not yet the calibrated `g` table. Via [`navier-research viz`](../crates/research/src/viz)._
 
@@ -226,7 +226,7 @@ Contemporaneous mid change is linear in OFI:
 
 `D` = **average queue depth**, defined here as the time-weighted mean resting size at the best level (per side, then averaged) over a configured trailing window — the substrate maintains it as `D(a) = ⟨ ½(V_bid + V_ask) ⟩_window`. So impact per unit imbalance is inversely proportional to depth: thicker book ⇒ smaller `β` ⇒ each unit of net queue flow moves price less. The `β ≈ 1/(2D)` slope and the reported R² (~65–70%) are **equity-sample** estimates from CKS; the magnitude must be **recalibrated on HL crypto LOBs** before any consumer trusts it (**TODO-VERIFY**, [GLOSSARY](./GLOSSARY.md#ofi-order-flow-imbalance), [Open questions](#open-questions)). The estimator for `D` (window length, time- vs event-weighting) is part of the pinned definition so `β`'s denominator is reproducible.
 
-![OFI vs contemporaneous mid change](./figures/ofi.svg)
+![OFI vs contemporaneous mid change](../figures/ofi.svg)
 
 _`ΔP_k` vs `OFI_k` at the recorded cadence; single-interval `ΔP` is mostly zero (grey band), so the gold per-bin means recover the linear slope `β`. Single-interval R² is low by nature — binning is what surfaces it. Recorded BTC (1h), via [`navier-research viz`](../crates/research/src/viz)._
 
@@ -245,7 +245,7 @@ flow_w = CVD_t − CVD_{t−w}                                   # signed flow o
 
 `CVD` is cumulative; `flow_w` (its windowed first difference) is the tradable feature PREDICTION consumes ([PREDICTION §1.2](./strategy/PREDICTION.md)). The sum runs in event order ([§9.1](#91-determinism-rules)).
 
-![CVD vs price](./figures/cvd.svg)
+![CVD vs price](../figures/cvd.svg)
 
 _`CVD_t` under mid on recorded BTC; a falling CVD beneath a held price is the order-flow divergence PREDICTION reads. Via [`navier-research viz`](../crates/research/src/viz)._
 
@@ -285,7 +285,7 @@ VPIN = Σ_{τ=1..n} | V_τ^S − V_τ^B | / (n · V)
 
 **Explicit bucket sizing is part of the parity contract** and must match between live `signal` and Python research ([RISK Open questions](./RISK.md)): the **volume bucket size `V`** (and its unit — notional USDC vs base units), the **number of buckets `n`** in the rolling VPIN window, and the bulk-classification `σ_ΔP` window. The bulk-classification normal-CDF constant is canon-stated (**TODO-VERIFY**, [GLOSSARY](./GLOSSARY.md#vpin--toxicity)); `V`, `n`, `σ_ΔP` are calibrated in research ([Open questions](#open-questions)). Note the volume clock makes VPIN insensitive to wall-time gaps, which is desirable, but the bucket boundaries must be reproduced exactly on replay — a partially-filled trailing bucket is excluded from VPIN until it closes ([§9.1](#91-determinism-rules)).
 
-![VPIN over the volume clock](./figures/vpin.svg)
+![VPIN over the volume clock](../figures/vpin.svg)
 
 _VPIN over equal-volume buckets on recorded BTC (mid faint behind); the lead-in is the first buckets filling, threshold crossings are the defensive widen/pull trigger. Via [`navier-research viz`](../crates/research/src/viz)._
 

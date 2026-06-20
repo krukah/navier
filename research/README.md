@@ -16,10 +16,11 @@ the committed parity fixture and the capture script.
   Read by both the Rust parity gate and the `research` crate's tests.
 - [`capture.sh`](./capture.sh) — records the public mainnet WS to a journal (wraps `navier record`;
   no signing — inside the BUILD.md stop line).
-- [`figures/`](./figures/) — scratch render output (gitignored, rebuildable); the doc-embedded
-  copies live in [`docs/figures/`](../docs/figures/). Both come from `navier-research viz` (the
+- [`../figures/`](../figures/) — signal figures from `navier-research viz` (the
   [`viz`](../crates/research/src/viz) module) over a `navier signals` CSV — hand-authored SVG, with
-  `resvg` + `gif` for the animated versions. Documentation visuals; not part of the calibration pipeline.
+  `resvg` + `gif` for the animated versions. The published `*.svg` the docs embed are **committed**;
+  the bulky `*.png`/`*.gif` renders alongside them are gitignored scratch. Documentation visuals; not
+  part of the calibration pipeline.
 
 ## Calibration workflow
 
@@ -42,7 +43,7 @@ cargo run -p research -- transcode <session>.journal data/lake --assets BTC,ETH,
 cargo run -p research -- scan data/lake trades BTC                                   # lazy lake scan
 cargo run -p research -- vpin 2026-05-26 2026-05-27 …                                # Reservoir S3 VPIN refit (AWS_PROFILE=…)
 cargo run -p research -- microprice /tmp/sig.csv                                     # forward-drift validation of g(I,S)
-cargo run -p research -- viz /tmp/sig.csv --out docs/figures                          # CVD/OFI/VPIN/microprice → SVG + animated GIF
+cargo run -p research -- viz /tmp/sig.csv                                            # CVD/OFI/VPIN/microprice → figures/ (SVG committed, GIF/PNG scratch)
 ```
 
 Format spec and the full research model: [`docs/RESEARCH.md`](../docs/RESEARCH.md).

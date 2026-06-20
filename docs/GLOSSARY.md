@@ -56,7 +56,7 @@ Top-of-book best bid and best ask. Hyperliquid's `bbo` WS channel emits `{coin, 
 
 Signed cumulative executed volume: buy-initiated minus sell-initiated trade size. A [prediction](./strategy/PREDICTION.md) signal capturing realized aggressor pressure. Distinct from [OFI](#ofi-order-flow-imbalance) (limit-queue events, not executions) and from [VPIN](#vpin--toxicity) (a normalized toxicity gauge). See [SIGNALS](./SIGNALS.md).
 
-![CVD vs price](./figures/cvd.svg)
+![CVD vs price](../figures/cvd.svg)
 
 _Cumulative signed trade-flow under mid; price holding while CVD bleeds is flow not supporting price. Recorded BTC (1h), via [`navier-research viz`](../crates/research/src/viz)._
 
@@ -150,7 +150,7 @@ $$
 
 $g(I, S)$ is data-estimated (discrete Markov chain over imbalance/spread states), not closed-form. $P_\text{micro}$ is a martingale (does not predict its own future) yet empirically beats mid/weighted-mid as a short-horizon predictor of future mid. The naive weighted-mid identity above holds **only for best-level $I$**; any multi-level / depth-weighted imbalance is a distinct surface that does not inherit it, pinned in [SIGNALS](./SIGNALS.md).
 
-![Microprice − mid vs imbalance](./figures/micro.svg)
+![Microprice − mid vs imbalance](../figures/micro.svg)
 
 _The anchor's lean $g = P_\text{micro} - M$ tracking imbalance $I$ off ½ — bid-heavy ⇒ lean up. Recorded BTC (1h), currently the $P_\text{wmid}$ stand-in (§2.3), via [`navier-research viz`](../crates/research/src/viz)._
 
@@ -172,7 +172,7 @@ $$
 
 $D$ = order-book depth (avg queue size), so impact per unit imbalance is inversely proportional to depth. navier uses a multi-level extension as a [prediction](./strategy/PREDICTION.md) signal. Distinct from [CVD](#cvd-cumulative-volume-delta--trade-flow) (executions) and [VPIN](#vpin--toxicity) (toxicity). The $\beta \approx 1/(2D)$ slope and reported $R^2$ are equity estimates — recalibrate for crypto LOBs (**TODO-VERIFY**). See [SIGNALS](./SIGNALS.md).
 
-![OFI vs contemporaneous mid change](./figures/ofi.svg)
+![OFI vs contemporaneous mid change](../figures/ofi.svg)
 
 _$\Delta P$ vs net best-queue flow; per-interval $\Delta P$ is mostly zero (grey), so the gold per-bin means trace the $\beta\cdot\text{OFI}$ line. Recorded BTC (1h), via [`navier-research viz`](../crates/research/src/viz)._
 
@@ -220,7 +220,7 @@ $$
 
 Rises on one-sided/informed flow. A **defensive trigger** in navier: high VPIN widens or pulls quotes. Distinct from [OFI](#ofi-order-flow-imbalance) and [CVD](#cvd-cumulative-volume-delta--trade-flow). The bulk-classification constant is canon-stated (**TODO-VERIFY**). See [SIGNALS](./SIGNALS.md), [RISK](./RISK.md).
 
-![VPIN toxicity over the volume clock](./figures/vpin.svg)
+![VPIN toxicity over the volume clock](../figures/vpin.svg)
 
 _Toxicity over the volume clock (mid faint behind); the warm-up gap is buckets filling, spikes past the threshold are the widen/pull trigger. Recorded BTC (1h), via [`navier-research viz`](../crates/research/src/viz)._
 

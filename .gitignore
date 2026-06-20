@@ -5,9 +5,11 @@
 /data
 /lake
 
-# Generated signal figures — rebuildable via research/viz.py; the published SVGs the
-# docs embed live in docs/figures/ (committed). The GIF/PNG/SVG renders here are not.
-/research/figures
+# Signal figures (`navier-research viz`). The published SVGs the docs embed are committed
+# under /figures; the bulky PNG/GIF renders that land alongside them are regenerable
+# scratch, not source.
+/figures/*
+!/figures/*.svg
 
 # Python bytecode (research/)
 __pycache__/

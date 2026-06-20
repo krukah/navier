@@ -138,12 +138,12 @@ fn post_response_id(text: &str) -> Option<u64> {
     value.get("data")?.get("id")?.as_u64()
 }
 
+// Leaf-private helpers (`post_frame`/`post_response_id`) are tested inline — the `src/tests/` tree
+// reaches only the public/`pub(crate)` surface (CONVENTIONS), so these stay here.
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::write::AgentWallet;
-    use crate::write::L1Action;
-    use crate::write::ScheduleCancelAction;
+    use crate::write::{AgentWallet, L1Action, ScheduleCancelAction};
 
     const KEY: &str = "0x0123456789012345678901234567890123456789012345678901234567890123";
 

@@ -480,3 +480,54 @@ mod wire_decimal {
         }
     }
 }
+
+mod agent_wallet {
+    use alloy_signer_local::PrivateKeySigner;
+
+    use crate::generate_agent_key;
+
+    #[test]
+    fn a_generated_key_round_trips_to_its_address() {
+        let (key, address) = generate_agent_key();
+        assert!(
+            key.starts_with("0x") && key.len() == 66,
+            "0x + 32 bytes: {key}"
+        );
+        let parsed: PrivateKeySigner = key.parse().expect("re-parse generated key");
+        assert_eq!(
+            parsed.address(),
+            address,
+            "key must derive the reported address"
+        );
+    }
+}
+
+mod approve_agent_request {
+    use crate::{MasterWallet, Network};
+
+    const KEY: &str = "0x0123456789012345678901234567890123456789012345678901234567890123";
+
+    #[test]
+    fn body_carries_the_action_nonce_and_golden_signature() {
+        let master = MasterWallet::from_hex(KEY, Network::Testnet).unwrap();
+        let agent = "0x1719884eb866cb12b2287399b15f7db5e7d775ea"
+            .parse()
+            .unwrap();
+        let request = master
+            .approve_agent_request(agent, "navier", 1_700_000_000_000)
+            .unwrap();
+        let value = serde_json::to_value(&request).unwrap();
+        assert_eq!(value["action"]["type"], "approveAgent");
+        assert_eq!(
+            value["action"]["agentAddress"],
+            "0x1719884eb866cb12b2287399b15f7db5e7d775ea"
+        );
+        assert_eq!(value["nonce"], 1_700_000_000_000_u64);
+        // Reuses the user-signed scheme proven byte-for-byte in master_wallet's golden tests.
+        assert_eq!(
+            value["signature"]["r"],
+            "0x12df462ae6c284c47ee55274b8473d355ba55e7b5ce334a040e218ddb82d9c8e"
+        );
+        assert_eq!(value["signature"]["v"], 28);
+    }
+}

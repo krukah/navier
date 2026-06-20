@@ -63,23 +63,3 @@ pub fn generate_agent_key() -> (String, Address) {
     let signer = PrivateKeySigner::random();
     (format!("{:#x}", signer.to_bytes()), signer.address())
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_generated_key_round_trips_to_its_address() {
-        let (key, address) = generate_agent_key();
-        assert!(
-            key.starts_with("0x") && key.len() == 66,
-            "0x + 32 bytes: {key}"
-        );
-        let parsed: PrivateKeySigner = key.parse().expect("re-parse generated key");
-        assert_eq!(
-            parsed.address(),
-            address,
-            "key must derive the reported address"
-        );
-    }
-}

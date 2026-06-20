@@ -92,6 +92,7 @@ pub struct Reader<R, C, W, S> {
     clock: C,
     wall: W,
     sink: S,
+    user: Option<String>,
 }
 
 impl<R, C, W, S> Reader<R, C, W, S>
@@ -101,14 +102,23 @@ where
     W: WallClock,
     S: FnMut(MarketEvent),
 {
-    /// Gather the reader's context.
+    /// Gather the reader's context (market-data only until [`with_user`](Self::with_user)).
     pub fn new(resolve: R, clock: C, wall: W, sink: S) -> Self {
         Self {
             resolve,
             clock,
             wall,
             sink,
+            user: None,
         }
+    }
+
+    /// Also subscribe the user channels (`orderUpdates`/`userFills`) for the account `user`
+    /// address — our own order/fill loopback (HYPERLIQUID §3). Without it the reader is
+    /// market-data only.
+    pub fn with_user(mut self, user: impl Into<String>) -> Self {
+        self.user = Some(user.into());
+        self
     }
 
     /// Read `endpoint` for `coins` forever, reconnecting with backoff on any disconnect.
@@ -169,6 +179,15 @@ where
                 subscribe_trades(coin),
                 subscribe_asset_ctx(coin),
             ] {
+                ws.send(Message::Text(sub))
+                    .await
+                    .map_err(|e| WsError::Transport(e.to_string()))?;
+            }
+        }
+        // Our own order/fill loopback (HYPERLIQUID §3), keyed by the account address — only when
+        // configured (market-data-only otherwise).
+        if let Some(user) = &self.user {
+            for sub in [subscribe_order_updates(user), subscribe_user_fills(user)] {
                 ws.send(Message::Text(sub))
                     .await
                     .map_err(|e| WsError::Transport(e.to_string()))?;

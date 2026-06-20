@@ -12,9 +12,9 @@ use std::path::Path;
 use anyhow::{Context, Result};
 use serde_json::{Map, Value, json};
 
-use crate::fit::Fit;
-use crate::record::Record;
-use crate::sample::Sample;
+use crate::calibration::Fit;
+use crate::calibration::Sample;
+use crate::data::Record;
 
 const BUCKETS_PER_DAY: f64 = 50.0; // ELO VPIN convention: bucket V = avg daily volume / 50
 const SECONDS_PER_DAY: f64 = 86_400.0;
@@ -228,7 +228,7 @@ mod tests {
 
     #[test]
     fn market_data_calibration_over_reference() {
-        let recs = crate::record::load(format!("{FIXTURES}/reference.journal")).unwrap();
+        let recs = crate::data::load(format!("{FIXTURES}/reference.journal")).unwrap();
         let report = calibrate(&recs);
         let assets = report["assets"].as_object().unwrap();
         assert_eq!(assets.keys().collect::<Vec<_>>(), ["0"]);

@@ -20,7 +20,7 @@ use anyhow::{Result, bail};
 use base::{AssetId, SCALE_DECIMALS, Side};
 use polars::prelude::*;
 
-use crate::record::Record;
+use crate::data::Record;
 
 /// The market-data streams the lake carries, one Parquet dataset each.
 pub const STREAMS: [&str; 4] = ["l2", "bbo", "trades", "asset_ctx"];
@@ -279,7 +279,7 @@ mod tests {
     #[test]
     fn transcode_round_trips_the_reference_lake() {
         let fixtures = concat!(env!("CARGO_MANIFEST_DIR"), "/../../research/fixtures");
-        let recs = crate::record::load(format!("{fixtures}/reference.journal")).unwrap();
+        let recs = crate::data::load(format!("{fixtures}/reference.journal")).unwrap();
         let lake = std::env::temp_dir().join(format!("navier-lake-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&lake);
         let symbols = vec!["BTC".to_string()];

@@ -1,0 +1,71 @@
+# navier local observability stack (docs/OBSERVABILITY.md §5).
+#
+# navier runs on the HOST (consumer metal) and serves /metrics on 127.0.0.1:9100; this stack
+# runs in Docker, scrapes that endpoint, and tails the JSON logs. Mirrors the shape of
+# rbp/docker-compose.yml but is local-first (no cloud managed services).
+#
+#   mkdir -p logs                                              # navier's log sink (tailed below)
+#   docker compose -f infra/compose/docker-compose.yml up -d
+#   NAVIER_METRICS_ADDR=127.0.0.1:9100 \
+#     cargo run -p app --bin navier -- tape 2>> logs/navier.log
+#   Grafana → http://localhost:3000   (anonymous admin; dashboards auto-provisioned)
+name: navier-observability
+
+services:
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    container_name: navier-prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=15d
+    volumes:
+      - ../prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "9090:9090"
+    # Reach the host's navier /metrics on Linux too (works out of the box on Docker Desktop).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  loki:
+    image: grafana/loki:3.3.2
+    container_name: navier-loki
+    command: -config.file=/etc/loki/loki-config.yml
+    volumes:
+      - ../loki/loki-config.yml:/etc/loki/loki-config.yml:ro
+      - loki-data:/loki
+    ports:
+      - "3100:3100"
+
+  promtail:
+    image: grafana/promtail:3.3.2
+    container_name: navier-promtail
+    command: -config.file=/etc/promtail/promtail-config.yml
+    volumes:
+      - ../promtail/promtail-config.yml:/etc/promtail/promtail-config.yml:ro
+      # navier's JSON logs: redirect stderr into ./logs/ on the host (see header).
+      - ../../logs:/var/log/navier:ro
+    depends_on:
+      - loki
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    container_name: navier-grafana
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: "Admin"
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+    volumes:
+      - ../grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+      - loki
+
+volumes:
+  prometheus-data:
+  loki-data:
+  grafana-data:

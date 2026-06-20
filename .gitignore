@@ -1,5 +1,9 @@
 /target
 
+# Local observability log sink — navier's JSON stderr, tailed by promtail into Loki
+# (infra/compose). Rebuildable by re-running; not source.
+/logs
+
 # Captured sessions (tier-1 journals) + transcoded lake — research data, rebuildable by
 # re-capturing; not source. The tiny committed parity fixture lives in research/fixtures/.
 /data

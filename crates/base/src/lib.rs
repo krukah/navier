@@ -10,6 +10,7 @@
 //!   Never `f64` on the order path (CONVENTIONS §1).
 //! - [`Side`], [`SignedQty`] — direction and signed inventory.
 //! - [`Level`] — one aggregated book rung; [`Exec`] — a trade/fill/order `(price, size)`.
+//! - [`Priced`] — the shared price/size read interface over `Exec` and `Level`.
 //! - [`AssetId`], [`Instrument`], [`Cloid`], [`Oid`], [`StrategyId`] — identities and
 //!   per-instrument venue metadata.
 //! - [`Clock`] / [`WallClock`] — injectable time, so sim drives a virtual clock and
@@ -32,6 +33,7 @@ mod notional;
 mod oid;
 mod price;
 mod price_quote;
+mod priced;
 mod qty;
 mod qty_quote;
 mod rounding;
@@ -58,6 +60,7 @@ pub use notional::{MIN_NOTIONAL_USD, Notional};
 pub use oid::Oid;
 pub use price::Price;
 pub use price_quote::PriceQuote;
+pub use priced::Priced;
 pub use qty::Qty;
 pub use qty_quote::QtyQuote;
 pub use rounding::Rounding;

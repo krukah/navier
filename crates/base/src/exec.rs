@@ -4,6 +4,7 @@
 //! (CONVENTIONS §10, "Types are all you need").
 
 use crate::price::Price;
+use crate::priced::Priced;
 use crate::qty::Qty;
 
 /// A `(price, size)` pair for a trade, fill, or order line.
@@ -26,6 +27,16 @@ impl Exec {
 
     /// The size.
     pub const fn qty(self) -> Qty {
+        self.qty
+    }
+}
+
+impl Priced for Exec {
+    fn price(self) -> Price {
+        self.price
+    }
+
+    fn qty(self) -> Qty {
         self.qty
     }
 }

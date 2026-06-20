@@ -2,6 +2,7 @@
 //! (reconstruction) and `venue` (normalized events).
 
 use crate::price::Price;
+use crate::priced::Priced;
 use crate::qty::Qty;
 
 /// One aggregated `(price, size)` rung of an L2 book.
@@ -24,6 +25,16 @@ impl Level {
 
     /// The total resting size at this level.
     pub const fn qty(self) -> Qty {
+        self.qty
+    }
+}
+
+impl Priced for Level {
+    fn price(self) -> Price {
+        self.price
+    }
+
+    fn qty(self) -> Qty {
         self.qty
     }
 }

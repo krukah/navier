@@ -58,7 +58,7 @@ Signed cumulative executed volume: buy-initiated minus sell-initiated trade size
 
 ![CVD vs price](./figures/cvd.svg)
 
-_Cumulative signed trade-flow under mid; price holding while CVD bleeds is flow not supporting price. Recorded BTC (1h), via [`research/viz.py`](../research/viz.py)._
+_Cumulative signed trade-flow under mid; price holding while CVD bleeds is flow not supporting price. Recorded BTC (1h), via [`navier-research viz`](../crates/research/src/viz)._
 
 ### Funding (Hyperliquid)
 
@@ -152,7 +152,7 @@ $g(I, S)$ is data-estimated (discrete Markov chain over imbalance/spread states)
 
 ![Microprice − mid vs imbalance](./figures/micro.svg)
 
-_The anchor's lean $g = P_\text{micro} - M$ tracking imbalance $I$ off ½ — bid-heavy ⇒ lean up. Recorded BTC (1h), currently the $P_\text{wmid}$ stand-in (§2.3), via [`research/viz.py`](../research/viz.py)._
+_The anchor's lean $g = P_\text{micro} - M$ tracking imbalance $I$ off ½ — bid-heavy ⇒ lean up. Recorded BTC (1h), currently the $P_\text{wmid}$ stand-in (§2.3), via [`navier-research viz`](../crates/research/src/viz)._
 
 ### Mid price
 
@@ -174,7 +174,7 @@ $D$ = order-book depth (avg queue size), so impact per unit imbalance is inverse
 
 ![OFI vs contemporaneous mid change](./figures/ofi.svg)
 
-_$\Delta P$ vs net best-queue flow; per-interval $\Delta P$ is mostly zero (grey), so the gold per-bin means trace the $\beta\cdot\text{OFI}$ line. Recorded BTC (1h), via [`research/viz.py`](../research/viz.py)._
+_$\Delta P$ vs net best-queue flow; per-interval $\Delta P$ is mostly zero (grey), so the gold per-bin means trace the $\beta\cdot\text{OFI}$ line. Recorded BTC (1h), via [`navier-research viz`](../crates/research/src/viz)._
 
 ### Oracle price
 
@@ -222,7 +222,7 @@ Rises on one-sided/informed flow. A **defensive trigger** in navier: high VPIN w
 
 ![VPIN toxicity over the volume clock](./figures/vpin.svg)
 
-_Toxicity over the volume clock (mid faint behind); the warm-up gap is buckets filling, spikes past the threshold are the widen/pull trigger. Recorded BTC (1h), via [`research/viz.py`](../research/viz.py)._
+_Toxicity over the volume clock (mid faint behind); the warm-up gap is buckets filling, spikes past the threshold are the widen/pull trigger. Recorded BTC (1h), via [`navier-research viz`](../crates/research/src/viz)._
 
 ---
 

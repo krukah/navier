@@ -39,6 +39,7 @@ mod l1_action;
 mod meta;
 mod meta_error;
 mod network;
+mod nonce;
 mod normalize;
 mod order_action;
 mod order_wire;
@@ -72,6 +73,7 @@ pub use l1_action::L1Action;
 pub use meta::{fetch_universe, parse_universe};
 pub use meta_error::MetaError;
 pub use network::Network;
+pub use nonce::Nonce;
 pub use normalize::{
     NormalizeError, normalize_asset_ctx, normalize_bbo, normalize_book, normalize_trades,
 };

@@ -41,8 +41,8 @@ mod substrate;
 mod vol_estimator;
 mod vpin;
 
-pub use cdf::Cdf;
-pub use cvd::Cvd;
+pub use cdf::CDF;
+pub use cvd::CVD;
 pub use depth_imbalance::DepthImbalance;
 pub use ewma_vol::EwmaVol;
 pub use exp_decay::ExpDecay;

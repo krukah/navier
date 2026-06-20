@@ -2,11 +2,11 @@
 
 use std::collections::BTreeMap;
 
-use base::{AssetId, Exec, Level, MonoInstant, Notional, Price, SCALE_DECIMALS, Side};
+use base::{AssetId, Exec, Level, MonoInstant, Notional, Pxx, SCALE_DECIMALS, Side};
 use book::Book;
 
-use crate::cdf::Cdf;
-use crate::cvd::Cvd;
+use crate::cdf::CDF;
+use crate::cvd::CVD;
 use crate::depth_imbalance::DepthImbalance;
 use crate::ewma_vol::EwmaVol;
 use crate::exp_decay::ExpDecay;
@@ -130,7 +130,7 @@ impl SubstrateConfig {
 /// the VPIN bucket varies per instrument, ADR-0005), so a prototype clone == a fresh build.
 struct AssetSignals<W, C, E> {
     book: Book,
-    cvd: Cvd,
+    cvd: CVD,
     ofi: MultiOfi<W>,
     vpin: Vpin<C>,
     sigma: Sigma<E>,
@@ -140,7 +140,7 @@ struct AssetSignals<W, C, E> {
 impl<W, C, E> AssetSignals<W, C, E>
 where
     W: LevelWeights,
-    C: Cdf,
+    C: CDF,
     E: VolEstimator,
 {
     fn new(
@@ -153,7 +153,7 @@ where
     ) -> Self {
         Self {
             book: Book::new(),
-            cvd: Cvd::new(),
+            cvd: CVD::new(),
             ofi: MultiOfi::new(levels, weights),
             vpin: Vpin::new(bucket, window, cdf),
             sigma: Sigma::new(estimators),
@@ -196,7 +196,7 @@ impl Substrate<ExpDecay, StandardNormal, EwmaVol> {
 impl<W, C, E> Substrate<W, C, E>
 where
     W: LevelWeights + Clone,
-    C: Cdf + Clone,
+    C: CDF + Clone,
     E: VolEstimator + Clone,
 {
     /// A substrate over explicit signal policy families — depth `weights`, the VPIN
@@ -262,7 +262,7 @@ where
     }
 
     /// Update `asset`'s funding context (oracle/mark kept distinct, CLAUDE.md §5.5).
-    pub fn apply_funding(&mut self, asset: AssetId, oracle: Price, mark: Price, rate: i64) {
+    pub fn apply_funding(&mut self, asset: AssetId, oracle: Pxx, mark: Pxx, rate: i64) {
         self.signals(asset).funding = Some(FundingCtx::new(oracle, mark, rate));
     }
 
@@ -336,11 +336,11 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use base::{Price, Qty};
+    use base::{Pxx, Qty};
 
     fn lvl(px: f64, sz: f64) -> Level {
         Level::new(
-            Price::from_mantissa((px * 1e8) as i64),
+            Pxx::from_mantissa((px * 1e8) as i64),
             Qty::from_mantissa((sz * 1e8) as i64),
         )
     }
@@ -364,8 +364,8 @@ mod tests {
         );
         sub.apply_funding(
             BTC,
-            Price::from_mantissa(10_025_000_000),
-            Price::from_mantissa(10_030_000_000),
+            Pxx::from_mantissa(10_025_000_000),
+            Pxx::from_mantissa(10_030_000_000),
             1_250,
         );
         let (fair, features) = sub.materialize(MonoInstant::new(3));
@@ -376,7 +376,7 @@ mod tests {
         assert!((features[0].cvd() - 1.5).abs() <= 1e-9);
         assert_eq!(
             features[0].funding().unwrap().mark(),
-            Price::from_mantissa(10_030_000_000)
+            Pxx::from_mantissa(10_030_000_000)
         );
         // I^(L) over one bid/ask level reduces to the best-level imbalance (0.6).
         assert!((features[0].depth_imbalance().unwrap() - 0.6).abs() <= 1e-9);

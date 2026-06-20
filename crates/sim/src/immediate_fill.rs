@@ -1,6 +1,6 @@
 //! Optimistic immediate-fill model — an upper bound (RESEARCH §3.1).
 
-use base::{Exec, Price, Qty, Side};
+use base::{Exec, Pxx, Qty, Side};
 
 use crate::fill_model::{FillModel, reaches};
 
@@ -12,13 +12,13 @@ use crate::fill_model::{FillModel, reaches};
 /// alternate model drops in with no change to the execution loop.
 pub struct ImmediateFill {
     side: Side,
-    price: Price,
+    price: Pxx,
     remaining: i64,
 }
 
 impl ImmediateFill {
     /// A resting order on `side` at `price` for `size`.
-    pub fn new(side: Side, price: Price, size: Qty) -> Self {
+    pub fn new(side: Side, price: Pxx, size: Qty) -> Self {
         Self {
             side,
             price,
@@ -46,8 +46,8 @@ impl FillModel for ImmediateFill {
 mod tests {
     use super::*;
 
-    fn px(v: f64) -> Price {
-        Price::from_mantissa((v * 1e8) as i64)
+    fn px(v: f64) -> Pxx {
+        Pxx::from_mantissa((v * 1e8) as i64)
     }
 
     fn qty(v: f64) -> Qty {

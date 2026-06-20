@@ -80,7 +80,7 @@ impl QuoteIntent {
     }
 
     /// The quote price.
-    pub fn price(&self) -> Price {
+    pub fn price(&self) -> Pxx {
         self.exec().price()
     }
 
@@ -114,7 +114,7 @@ mod tests {
             StrategyId::new(1),
             AssetId::new(0),
             Side::Bid,
-            Exec::new(Price::from_mantissa(100), Qty::from_mantissa(5)),
+            Exec::new(Pxx::from_mantissa(100), Qty::from_mantissa(5)),
         )
     }
 
@@ -124,7 +124,7 @@ mod tests {
         assert!(q.is_maker_only());
         assert!(!q.is_reduce_only());
         assert_eq!(q.urgency(), Urgency::Normal);
-        assert_eq!(q.price(), Price::from_mantissa(100));
+        assert_eq!(q.price(), Pxx::from_mantissa(100));
     }
 
     #[test]

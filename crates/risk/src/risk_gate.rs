@@ -52,7 +52,7 @@ impl RiskGate {
         &self,
         target: &mut TargetBook,
         position: SignedQty,
-        mark: Price,
+        mark: Pxx,
         limits: &Limits,
     ) -> Verdict {
         let ctx = RiskContext::new(position, mark, *limits);
@@ -72,8 +72,8 @@ impl RiskGate {
 mod tests {
     use super::*;
 
-    fn px(v: f64) -> Price {
-        Price::from_mantissa((v * 1e8) as i64)
+    fn px(v: f64) -> Pxx {
+        Pxx::from_mantissa((v * 1e8) as i64)
     }
 
     fn qty(v: f64) -> Qty {

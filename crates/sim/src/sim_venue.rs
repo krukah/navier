@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use base::{AssetId, Cloid, Level, MonoInstant, Price, Qty, Side};
+use base::{AssetId, Cloid, Level, MonoInstant, Pxx, Qty, Side};
 use venue::{MarketEvent, OrderAction, OrderPlan, PlaceOrder, Trade};
 
 use crate::fill_model::FillModel;
@@ -26,7 +26,7 @@ pub enum FillKind {
 impl FillKind {
     /// Build a fresh per-order fill model. `queue_ahead` is the resting size ahead of us at
     /// submit (ignored by [`ImmediateFill`](crate::ImmediateFill)).
-    fn build(self, side: Side, price: Price, queue_ahead: Qty, size: Qty) -> Box<dyn FillModel> {
+    fn build(self, side: Side, price: Pxx, queue_ahead: Qty, size: Qty) -> Box<dyn FillModel> {
         match self {
             FillKind::Maker => Box::new(MakerFill::new(side, price, queue_ahead, size)),
             FillKind::Immediate => Box::new(ImmediateFill::new(side, price, size)),
@@ -38,7 +38,7 @@ impl FillKind {
 struct RestingSim {
     asset: AssetId,
     side: Side,
-    price: Price,
+    price: Pxx,
     fill: Box<dyn FillModel>,
     live_at: MonoInstant,
 }
@@ -55,7 +55,7 @@ struct RestingSim {
 pub struct SimVenue<L> {
     resting: BTreeMap<Cloid, RestingSim>,
     depth: BTreeMap<(AssetId, i64), Qty>,
-    touch: BTreeMap<AssetId, (Option<Price>, Option<Price>)>,
+    touch: BTreeMap<AssetId, (Option<Pxx>, Option<Pxx>)>,
     kind: FillKind,
     latency: L,
     placed: u64,
@@ -138,7 +138,7 @@ where
     /// Resting size ahead of a new order: 0 if it improves the touch (legitimately no queue),
     /// else the last-known L2 size at its price (an estimate without L4, 0 if that level is
     /// unknown).
-    fn queue_ahead(&self, asset: AssetId, side: Side, price: Price) -> Qty {
+    fn queue_ahead(&self, asset: AssetId, side: Side, price: Pxx) -> Qty {
         if self.improves_touch(asset, side, price) {
             return Qty::from_mantissa(0);
         }
@@ -149,7 +149,7 @@ where
     }
 
     /// Whether `price` is strictly better than the current touch on `side` (inside the spread).
-    fn improves_touch(&self, asset: AssetId, side: Side, price: Price) -> bool {
+    fn improves_touch(&self, asset: AssetId, side: Side, price: Pxx) -> bool {
         match self.touch.get(&asset) {
             Some((bid, ask)) => match side {
                 Side::Bid => bid.is_none_or(|b| price > b),
@@ -246,8 +246,8 @@ mod tests {
     use crate::latency::Latency;
     use base::Exec;
 
-    fn px(v: f64) -> Price {
-        Price::from_mantissa((v * 1e8) as i64)
+    fn px(v: f64) -> Pxx {
+        Pxx::from_mantissa((v * 1e8) as i64)
     }
 
     fn qty(v: f64) -> Qty {

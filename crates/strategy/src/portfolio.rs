@@ -66,7 +66,7 @@ where
             .into_iter()
             .map(|(px, group)| {
                 let (size, reduce) = self.policy.resolve(&group);
-                TargetLevel::new(Price::from_mantissa(px), size, reduce)
+                TargetLevel::new(Pxx::from_mantissa(px), size, reduce)
             })
             .collect();
         // Best-first: bids descending by price, asks ascending (BTreeMap gave ascending).
@@ -149,8 +149,8 @@ fn budget_side(levels: Vec<TargetLevel>, budget: &Budget) -> Vec<TargetLevel> {
 mod tests {
     use super::*;
 
-    fn px(v: f64) -> Price {
-        Price::from_mantissa((v * 1e8) as i64)
+    fn px(v: f64) -> Pxx {
+        Pxx::from_mantissa((v * 1e8) as i64)
     }
 
     fn qty(v: f64) -> Qty {

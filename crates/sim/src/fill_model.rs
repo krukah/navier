@@ -1,6 +1,6 @@
 //! The maker-fill seam (RESEARCH §3, §3.1).
 
-use base::{Exec, Price, Side};
+use base::{Exec, Pxx, Side};
 
 /// One resting maker order's fill behavior against the replayed public trade stream — the
 /// seam the simulator's fill modeling plugs into (RESEARCH §3). [`MakerFill`](crate::MakerFill)
@@ -27,7 +27,7 @@ pub trait FillModel {
 /// Whether a trade removes liquidity at or through a resting level on `side` at `price`: a
 /// sell-aggressor trade at/below a resting bid, or a buy-aggressor at/above a resting ask. A
 /// print *through* the level counts (RESEARCH §3.1). Shared by the fill-model impls.
-pub(crate) fn reaches(side: Side, price: Price, aggressor: Side, traded: Price) -> bool {
+pub(crate) fn reaches(side: Side, price: Pxx, aggressor: Side, traded: Pxx) -> bool {
     match side {
         Side::Bid => aggressor == Side::Ask && traded <= price,
         Side::Ask => aggressor == Side::Bid && traded >= price,

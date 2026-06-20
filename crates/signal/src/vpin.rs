@@ -2,9 +2,9 @@
 
 use std::collections::VecDeque;
 
-use base::{Notional, Price, Qty};
+use base::{Notional, Pxx, Qty};
 
-use crate::cdf::Cdf;
+use crate::cdf::CDF;
 
 /// VPIN (Volume-synchronized Probability of Informed Trading, Easley–López de Prado–O'Hara):
 /// the volume-clock toxicity gauge (SIGNALS §5.3). The trade tape is partitioned into
@@ -29,7 +29,7 @@ pub struct Vpin<C> {
 
 impl<C> Vpin<C>
 where
-    C: Cdf,
+    C: CDF,
 {
     /// A VPIN gauge with bucket size `bucket` (notional), a `window` of `n` buckets, and the
     /// bulk-classification distribution `cdf`.
@@ -47,7 +47,7 @@ where
     /// Fold one public trade into the volume clock. Volume accrues into the current bucket;
     /// each time it reaches `V` the bucket closes at the crossing trade's price (recording
     /// `ΔP = close − open`) and the next bucket opens there.
-    pub fn update(&mut self, price: Price, size: Qty) {
+    pub fn update(&mut self, price: Pxx, size: Qty) {
         let close = price.as_f64();
         let mut notional = Notional::of(price, size).as_f64();
         if self.open.is_none() {
@@ -104,8 +104,8 @@ mod tests {
     use super::*;
     use crate::standard_normal::StandardNormal;
 
-    fn px(v: f64) -> Price {
-        Price::from_mantissa((v * 1e8) as i64)
+    fn px(v: f64) -> Pxx {
+        Pxx::from_mantissa((v * 1e8) as i64)
     }
 
     fn qty(v: f64) -> Qty {

@@ -1,6 +1,6 @@
 //! The Hyperliquid funding context the snapshot carries (SIGNALS §7).
 
-use base::{Price, SCALE_DECIMALS};
+use base::{Pxx, SCALE_DECIMALS};
 
 /// The read-only funding feature for one instrument (SIGNALS §7). Carries what the snapshot
 /// _holds_; the carry math itself is CARRY's (FUNDING_CARRY.md). Mark and oracle are kept
@@ -13,15 +13,15 @@ use base::{Price, SCALE_DECIMALS};
 /// research model and `next_funding` is stamped at the edge, not in the substrate.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FundingCtx {
-    oracle: Price,
-    mark: Price,
+    oracle: Pxx,
+    mark: Pxx,
     funding: i64,
 }
 
 impl FundingCtx {
     /// The funding context from an asset-context update: `funding` is the hourly rate as a
     /// signed mantissa scaled by `10^SCALE_DECIMALS` (the recorded form).
-    pub fn new(oracle: Price, mark: Price, funding: i64) -> Self {
+    pub fn new(oracle: Pxx, mark: Pxx, funding: i64) -> Self {
         Self {
             oracle,
             mark,
@@ -30,12 +30,12 @@ impl FundingCtx {
     }
 
     /// Oracle price — the funding basis (weighted CEX-spot median). **Not** the mark.
-    pub fn oracle(&self) -> Price {
+    pub fn oracle(&self) -> Pxx {
         self.oracle
     }
 
     /// Mark price — drives margin/liquidation/PnL; carried for hygiene, never the funding basis.
-    pub fn mark(&self) -> Price {
+    pub fn mark(&self) -> Pxx {
         self.mark
     }
 
@@ -54,8 +54,8 @@ impl FundingCtx {
 mod tests {
     use super::*;
 
-    fn px(v: f64) -> Price {
-        Price::from_mantissa((v * 1e8) as i64)
+    fn px(v: f64) -> Pxx {
+        Pxx::from_mantissa((v * 1e8) as i64)
     }
 
     #[test]

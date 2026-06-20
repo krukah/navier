@@ -1,7 +1,7 @@
 //! The shared price/size read interface over any `(price, qty)` carrier.
 
 use crate::notional::Notional;
-use crate::price::Price;
+use crate::price::Pxx;
 use crate::qty::Qty;
 
 /// The one read interface over a `(price, size)` carrier — an order line ([`Exec`](crate::Exec))
@@ -12,7 +12,7 @@ use crate::qty::Qty;
 /// a generic consumer needs the bound.
 pub trait Priced: Copy {
     /// The price.
-    fn price(self) -> Price;
+    fn price(self) -> Pxx;
 
     /// The size.
     fn qty(self) -> Qty;

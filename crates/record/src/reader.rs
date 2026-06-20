@@ -2,7 +2,7 @@
 //! only cursor returning `Option`, so a short/garbled body decodes to `None` rather than
 //! panicking. The matching encoder is [`Writer`](crate::writer::Writer).
 
-use base::{AssetId, Cloid, Exec, Level, MonoInstant, Oid, Price, Qty, Side, WallMs};
+use base::{AssetId, Cloid, Exec, Level, MonoInstant, Oid, Pxx, Qty, Side, WallMs};
 
 use crate::stamps::Stamps;
 
@@ -58,8 +58,8 @@ impl<'a> Reader<'a> {
         }
     }
 
-    pub(crate) fn price(&mut self) -> Option<Price> {
-        self.i64().map(Price::from_mantissa)
+    pub(crate) fn price(&mut self) -> Option<Pxx> {
+        self.i64().map(Pxx::from_mantissa)
     }
 
     pub(crate) fn qty(&mut self) -> Option<Qty> {

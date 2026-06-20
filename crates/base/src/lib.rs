@@ -58,7 +58,7 @@ pub use manual_clock::ManualClock;
 pub use mono_instant::MonoInstant;
 pub use notional::{MIN_NOTIONAL_USD, Notional};
 pub use oid::Oid;
-pub use price::Price;
+pub use price::Pxx;
 pub use price_quote::PriceQuote;
 pub use priced::Priced;
 pub use qty::Qty;

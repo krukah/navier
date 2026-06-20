@@ -1,6 +1,6 @@
 //! One per-event feature observation — the unit the replay-parity harness compares (RESEARCH §4).
 
-use base::{AssetId, MonoInstant, Price};
+use base::{AssetId, MonoInstant, Pxx};
 
 /// The feature view captured after one event during replay: the closed-form fair value plus
 /// the stateful accumulators, for one instrument at one tick. It is the comparison unit of the
@@ -18,9 +18,9 @@ pub struct FeatureRow {
     /// The instrument this row describes.
     pub asset: AssetId,
     /// Best bid price (fixed-point, exact).
-    pub best_bid: Option<Price>,
+    pub best_bid: Option<Pxx>,
     /// Best ask price (fixed-point, exact).
-    pub best_ask: Option<Price>,
+    pub best_ask: Option<Pxx>,
     /// Mid `M`.
     pub mid: Option<f64>,
     /// Spread `S`.
@@ -40,9 +40,9 @@ pub struct FeatureRow {
     /// σ in price units per `Quote`/`Risk`/`Carry` horizon (`Horizon::index` order).
     pub sigma: [Option<f64>; 3],
     /// Oracle price from the latest funding context (fixed-point, exact).
-    pub oracle: Option<Price>,
+    pub oracle: Option<Pxx>,
     /// Mark price from the latest funding context (fixed-point, exact).
-    pub mark: Option<Price>,
+    pub mark: Option<Pxx>,
 }
 
 fn close(a: Option<f64>, b: Option<f64>, eps: f64) -> bool {
@@ -88,8 +88,8 @@ mod tests {
         FeatureRow {
             t_mono: MonoInstant::new(1),
             asset: AssetId::new(0),
-            best_bid: Some(Price::from_mantissa(100)),
-            best_ask: Some(Price::from_mantissa(101)),
+            best_bid: Some(Pxx::from_mantissa(100)),
+            best_ask: Some(Pxx::from_mantissa(101)),
             mid: Some(100.5),
             spread: Some(1.0),
             imbalance: Some(0.6),
@@ -99,8 +99,8 @@ mod tests {
             ofi: -1.0,
             vpin: Some(0.4),
             sigma: [Some(1.2), None, None],
-            oracle: Some(Price::from_mantissa(100)),
-            mark: Some(Price::from_mantissa(101)),
+            oracle: Some(Pxx::from_mantissa(100)),
+            mark: Some(Pxx::from_mantissa(101)),
         }
     }
 
@@ -117,7 +117,7 @@ mod tests {
         assert!(!row().parity_eq(&drifted, 0.0)); // not bit-exact
 
         let mut moved = row();
-        moved.best_bid = Some(Price::from_mantissa(99)); // a fixed-point field differs
+        moved.best_bid = Some(Pxx::from_mantissa(99)); // a fixed-point field differs
         assert!(!row().parity_eq(&moved, 1.0)); // no tolerance for fixed-point
     }
 }

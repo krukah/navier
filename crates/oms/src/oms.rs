@@ -30,7 +30,7 @@ impl Oms {
     /// An OMS with no believed orders and the no-churn tolerance band `(px_tol, sz_tol)` — a
     /// matched level within both bands is left untouched (OMS §4.1; non-zero by design, else
     /// the book churns on every microprice tick). Tolerances are injected config.
-    pub fn new(px_tol: Price, sz_tol: Qty) -> Self {
+    pub fn new(px_tol: Pxx, sz_tol: Qty) -> Self {
         Self {
             believed: BTreeMap::new(),
             next_cloid: 0,
@@ -154,8 +154,8 @@ fn place(cloid: Cloid, asset: AssetId, side: Side, target: TargetLevel) -> Place
 mod tests {
     use super::*;
 
-    fn px(v: f64) -> Price {
-        Price::from_mantissa((v * 1e8) as i64)
+    fn px(v: f64) -> Pxx {
+        Pxx::from_mantissa((v * 1e8) as i64)
     }
 
     fn qty(v: f64) -> Qty {

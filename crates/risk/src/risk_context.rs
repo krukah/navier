@@ -10,13 +10,13 @@ use crate::limits::Limits;
 #[derive(Clone, Copy, Debug)]
 pub struct RiskContext {
     position: SignedQty,
-    mark: Price,
+    mark: Pxx,
     limits: Limits,
 }
 
 impl RiskContext {
     /// The context for one instrument's gate pass.
-    pub fn new(position: SignedQty, mark: Price, limits: Limits) -> Self {
+    pub fn new(position: SignedQty, mark: Pxx, limits: Limits) -> Self {
         Self {
             position,
             mark,
@@ -30,7 +30,7 @@ impl RiskContext {
     }
 
     /// The venue mark price.
-    pub fn mark(self) -> Price {
+    pub fn mark(self) -> Pxx {
         self.mark
     }
 

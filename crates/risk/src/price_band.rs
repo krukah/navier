@@ -23,7 +23,7 @@ impl RiskCheck for PriceBand {
             };
             if let Some(edge) = edge {
                 *level = TargetLevel::new(
-                    Price::from_mantissa(edge),
+                    Pxx::from_mantissa(edge),
                     level.qty(),
                     level.is_reduce_only(),
                 );

@@ -80,7 +80,7 @@ mod tests {
     use crate::journal_reader::JournalReader;
     use crate::journal_writer::JournalWriter;
     use crate::segment_header::SegmentHeader;
-    use base::{MonoInstant, Price, Qty, WallMs};
+    use base::{MonoInstant, Pxx, Qty, WallMs};
 
     fn stamps() -> Stamps {
         Stamps::new(
@@ -91,7 +91,7 @@ mod tests {
     }
 
     fn lvl(px: i64, sz: i64) -> Level {
-        Level::new(Price::from_mantissa(px), Qty::from_mantissa(sz))
+        Level::new(Pxx::from_mantissa(px), Qty::from_mantissa(sz))
     }
 
     #[test]

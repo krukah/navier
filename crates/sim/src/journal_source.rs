@@ -126,12 +126,12 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use base::{AssetId, Clock, Exec, Level, Price, Qty, Side, WallMs};
+    use base::{AssetId, Clock, Exec, Level, Pxx, Qty, Side, WallMs};
     use book::Book;
     use record::{JournalWriter, SegmentHeader, Stamps};
 
     fn lvl(px: i64, sz: i64) -> Level {
-        Level::new(Price::from_mantissa(px), Qty::from_mantissa(sz))
+        Level::new(Pxx::from_mantissa(px), Qty::from_mantissa(sz))
     }
 
     fn stamps(mono: u64) -> Stamps {
@@ -164,7 +164,7 @@ mod tests {
             AssetId::new(0),
             Side::Ask,
             Exec::new(
-                Price::from_mantissa(10_050_000_000),
+                Pxx::from_mantissa(10_050_000_000),
                 Qty::from_mantissa(100_000_000),
             ),
         );
@@ -179,8 +179,8 @@ mod tests {
         let ctx = AssetCtxRecord::new(
             stamps(1_004),
             AssetId::new(0),
-            Price::from_mantissa(10_025_000_000),
-            Price::from_mantissa(10_030_000_000),
+            Pxx::from_mantissa(10_025_000_000),
+            Pxx::from_mantissa(10_030_000_000),
             1_250,
         );
         w.append(kind::ASSET_CTX, 1, &ctx.encode()).unwrap();

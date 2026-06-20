@@ -1,6 +1,6 @@
 //! A recorded funding / asset-context update ([`kind::ASSET_CTX`](crate::kind::ASSET_CTX)).
 
-use base::{AssetId, Price};
+use base::{AssetId, Pxx};
 
 use crate::reader::Reader;
 use crate::stamps::Stamps;
@@ -13,8 +13,8 @@ use crate::writer::Writer;
 pub struct AssetCtxRecord {
     stamps: Stamps,
     asset: AssetId,
-    oracle: Price,
-    mark: Price,
+    oracle: Pxx,
+    mark: Pxx,
     funding: i64,
 }
 
@@ -23,7 +23,7 @@ impl AssetCtxRecord {
     pub const SCHEMA_VERSION: u8 = 1;
 
     /// An asset-context record.
-    pub fn new(stamps: Stamps, asset: AssetId, oracle: Price, mark: Price, funding: i64) -> Self {
+    pub fn new(stamps: Stamps, asset: AssetId, oracle: Pxx, mark: Pxx, funding: i64) -> Self {
         Self {
             stamps,
             asset,
@@ -44,12 +44,12 @@ impl AssetCtxRecord {
     }
 
     /// Oracle price (drives funding).
-    pub fn oracle(&self) -> Price {
+    pub fn oracle(&self) -> Pxx {
         self.oracle
     }
 
     /// Mark price (drives margin/liquidation/PnL).
-    pub fn mark(&self) -> Price {
+    pub fn mark(&self) -> Pxx {
         self.mark
     }
 
@@ -101,8 +101,8 @@ mod tests {
         let r = AssetCtxRecord::new(
             stamps(),
             AssetId::new(0),
-            Price::from_mantissa(50),
-            Price::from_mantissa(51),
+            Pxx::from_mantissa(50),
+            Pxx::from_mantissa(51),
             -1234,
         );
         assert_eq!(AssetCtxRecord::decode(&r.encode()), Some(r));

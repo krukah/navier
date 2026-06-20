@@ -18,33 +18,32 @@ use crate::horizon::Horizon;
 /// view (its derived accessors read neutral), and [`with_features`](FeatureSnapshot::with_features)
 /// attaches the stateful outputs the [`Substrate`](crate::Substrate) materializes.
 #[derive(Clone, Copy)]
-pub struct FeatureSnapshot<'a> {
-    fair: &'a [Fair],
-    features: &'a [Features],
-    t_engine: MonoInstant,
+pub struct FeatureSnapshot<'tick> {
+    t: MonoInstant,
+    fair: &'tick [Fair],
+    feat: &'tick [Features],
 }
 
-impl<'a> FeatureSnapshot<'a> {
+impl<'tick> FeatureSnapshot<'tick> {
     /// Assemble the view over the substrate's `fair` buffer (indexed by `AssetId`) and the
     /// monotonic clock read at tick entry — the only time source a signal or strategy may
     /// read (SIGNALS §1, §9.1). The derived-signal buffer is empty; attach it with
     /// [`with_features`](FeatureSnapshot::with_features).
-    pub fn new(fair: &'a [Fair], t_engine: MonoInstant) -> Self {
-        Self {
-            fair,
-            features: &[],
-            t_engine,
-        }
+    pub fn new(fair: &'tick [Fair], t: MonoInstant) -> Self {
+        Self { fair, feat: &[], t }
     }
 
     /// Attach the derived per-instrument signal buffer (indexed by `AssetId`).
-    pub fn with_features(self, features: &'a [Features]) -> Self {
-        Self { features, ..self }
+    pub fn with_features(self, features: &'tick [Features]) -> Self {
+        Self {
+            feat: features,
+            ..self
+        }
     }
 
     /// The engine clock at tick entry.
     pub fn t_engine(&self) -> MonoInstant {
-        self.t_engine
+        self.t
     }
 
     /// The closed-form features for `a`, or `None` if the asset is outside the universe
@@ -55,7 +54,7 @@ impl<'a> FeatureSnapshot<'a> {
 
     /// The derived (stateful) signals for `a`, or `None` if outside the buffer / unattached.
     fn features(&self, a: AssetId) -> Option<&Features> {
-        self.features.get(a.index() as usize)
+        self.feat.get(a.index() as usize)
     }
 
     /// Mid `M` for `a` (SIGNALS §2.1).
@@ -75,7 +74,7 @@ impl<'a> FeatureSnapshot<'a> {
 
     /// The analytic weighted-mid `P_wmid` for `a` (SIGNALS §2.2).
     pub fn weighted_mid(&self, a: AssetId) -> Option<f64> {
-        self.fair(a).and_then(Fair::weighted_mid)
+        self.fair(a).and_then(Fair::microprice)
     }
 
     /// The microprice anchor `P_micro` for `a` (SIGNALS §2.3; `:= P_wmid` until calibrated).
@@ -125,11 +124,11 @@ mod tests {
     use super::*;
     use book::Book;
 
-    use base::{Level, Price, Qty};
+    use base::{Level, Pxx, Qty};
 
     fn lvl(px: f64, sz: f64) -> Level {
         Level::new(
-            Price::from_mantissa((px * 1e8) as i64),
+            Pxx::from_mantissa((px * 1e8) as i64),
             Qty::from_mantissa((sz * 1e8) as i64),
         )
     }

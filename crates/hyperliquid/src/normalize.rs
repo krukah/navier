@@ -2,7 +2,7 @@
 //! vocabulary. The caller resolves `coin → AssetId` from the universe and stamps the
 //! engine receive time; normalization stays pure.
 
-use base::{AssetId, CoreError, Exec, Level, MonoInstant, Price, Qty, Side, WallMs};
+use base::{AssetId, CoreError, Exec, Level, MonoInstant, Pxx, Qty, Side, WallMs};
 use venue::{MarketEvent, Trade};
 
 use crate::ws_asset_ctx::WsAssetCtx;
@@ -29,7 +29,7 @@ pub enum NormalizeError {
 
 fn level(raw: &WsLevel) -> Result<Level, NormalizeError> {
     Ok(Level::new(
-        Price::from_decimal_str(&raw.px)?,
+        Pxx::from_decimal_str(&raw.px)?,
         Qty::from_decimal_str(&raw.sz)?,
     ))
 }
@@ -90,7 +90,7 @@ pub fn normalize_trades(
                     asset,
                     aggressor: side(&t.side)?,
                     exec: Exec::new(
-                        Price::from_decimal_str(&t.px)?,
+                        Pxx::from_decimal_str(&t.px)?,
                         Qty::from_decimal_str(&t.sz)?,
                     ),
                 },
@@ -115,8 +115,8 @@ pub fn normalize_asset_ctx(
         .map_err(|_| NormalizeError::Funding(ctx.ctx.funding.clone()))?;
     Ok(MarketEvent::FundingCtx {
         asset,
-        oracle: Price::from_decimal_str(&ctx.ctx.oracle_px)?,
-        mark: Price::from_decimal_str(&ctx.ctx.mark_px)?,
+        oracle: Pxx::from_decimal_str(&ctx.ctx.oracle_px)?,
+        mark: Pxx::from_decimal_str(&ctx.ctx.mark_px)?,
         funding: (rate * 1e8) as i64, // 10^SCALE_DECIMALS
         t_mono,
     })
@@ -151,11 +151,11 @@ mod tests {
         book.apply_snapshot(&bids, &asks);
         assert_eq!(
             book.best_bid().unwrap().price(),
-            Price::from_decimal_str("104250.0").unwrap()
+            Pxx::from_decimal_str("104250.0").unwrap()
         );
         assert_eq!(
             book.best_ask().unwrap().price(),
-            Price::from_decimal_str("104251.0").unwrap()
+            Pxx::from_decimal_str("104251.0").unwrap()
         );
         assert_eq!(book.mid(), Some(104_250.5));
     }
@@ -206,8 +206,8 @@ mod tests {
         else {
             panic!("funding")
         };
-        assert_eq!(oracle, Price::from_decimal_str("62500.0").unwrap());
-        assert_eq!(mark, Price::from_decimal_str("62501.0").unwrap());
+        assert_eq!(oracle, Pxx::from_decimal_str("62500.0").unwrap());
+        assert_eq!(mark, Pxx::from_decimal_str("62501.0").unwrap());
         assert_eq!(funding, 1250); // 0.0000125 * 1e8
     }
 

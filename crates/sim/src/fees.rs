@@ -38,11 +38,11 @@ impl FeeModel for Fees {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use base::{Price, Qty};
+    use base::{Pxx, Qty};
 
     fn exc(p: f64, s: f64) -> Exec {
         Exec::new(
-            Price::from_mantissa((p * 1e8) as i64),
+            Pxx::from_mantissa((p * 1e8) as i64),
             Qty::from_mantissa((s * 1e8) as i64),
         )
     }

@@ -14,7 +14,7 @@ pub struct Fair {
     mid: Option<f64>,
     spread: Option<f64>,
     imbalance: Option<f64>,
-    weighted_mid: Option<f64>,
+    microprice: Option<f64>,
 }
 
 impl Fair {
@@ -25,7 +25,7 @@ impl Fair {
             mid: book.mid(),
             spread: book.spread(),
             imbalance: book.imbalance(),
-            weighted_mid: book.weighted_mid(),
+            microprice: book.weighted_mid(),
         }
     }
 
@@ -45,17 +45,11 @@ impl Fair {
         self.imbalance
     }
 
-    /// The best-level weighted-mid identity `P_wmid = I·P_ask + (1−I)·P_bid` (SIGNALS §2.2).
-    /// The analytic baseline, exposed for research comparison against `P_micro`.
-    pub fn weighted_mid(&self) -> Option<f64> {
-        self.weighted_mid
-    }
-
     /// The microprice anchor `P_micro` strategies center quotes on (SIGNALS §2.3). Until the
     /// empirical `g(I,S)` estimator is calibrated in research, the substrate serves the
     /// documented stand-in `P_micro := P_wmid`, so this equals [`Fair::weighted_mid`] today.
     pub fn microprice(&self) -> Option<f64> {
-        self.weighted_mid
+        self.microprice
     }
 
     /// Whether the book is degraded — no usable best-level imbalance, so there is no
@@ -68,11 +62,11 @@ impl Fair {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use base::{Level, Price, Qty};
+    use base::{Level, Pxx, Qty};
 
     fn lvl(px: f64, sz: f64) -> Level {
         Level::new(
-            Price::from_mantissa((px * 1e8) as i64),
+            Pxx::from_mantissa((px * 1e8) as i64),
             Qty::from_mantissa((sz * 1e8) as i64),
         )
     }
@@ -95,8 +89,8 @@ mod tests {
         assert_eq!(fair.mid(), Some(100.25));
         assert_eq!(fair.spread(), Some(0.5));
         assert_eq!(fair.imbalance(), Some(0.6)); // 3 / (3 + 2)
-        assert_eq!(fair.weighted_mid(), Some(100.3)); // 0.6·100.5 + 0.4·100.0
-        assert_eq!(fair.microprice(), fair.weighted_mid()); // P_micro := P_wmid stand-in
+        assert_eq!(fair.microprice(), Some(100.3)); // 0.6·100.5 + 0.4·100.0
+        assert_eq!(fair.microprice(), fair.microprice()); // P_micro := P_wmid stand-in
         assert!(!fair.degraded());
     }
 

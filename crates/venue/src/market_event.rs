@@ -1,6 +1,6 @@
 //! The normalized inbound event crossing the ingress ring. SKETCH (ADR-0004).
 
-use base::{AssetId, Cloid, Level, MonoInstant, Oid, Price, Qty, Side, WallMs};
+use base::{AssetId, Cloid, Level, MonoInstant, Oid, Pxx, Qty, Side, WallMs};
 
 use crate::trade::Trade;
 
@@ -49,9 +49,9 @@ pub enum MarketEvent {
         /// Instrument.
         asset: AssetId,
         /// Oracle price (drives funding).
-        oracle: Price,
+        oracle: Pxx,
         /// Mark price (drives margin/liquidation/PnL).
-        mark: Price,
+        mark: Pxx,
         /// Hourly funding rate, signed mantissa scaled by `10^SCALE_DECIMALS`.
         funding: i64,
         /// Engine monotonic receive time.
@@ -78,7 +78,7 @@ pub enum MarketEvent {
         /// Fill side.
         side: Side,
         /// Fill price.
-        price: Price,
+        price: Pxx,
         /// Fill size.
         qty: Qty,
         /// Engine monotonic receive time.

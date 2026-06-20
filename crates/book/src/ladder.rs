@@ -76,14 +76,14 @@ impl Ladder {
         }
     }
 
-    fn remove(&mut self, price: Price) {
+    fn remove(&mut self, price: Pxx) {
         if let Some(i) = self.levels.iter().position(|l| l.price() == price) {
             self.levels.remove(i);
         }
     }
 
     /// First index whose price is worse (further from the touch) than `price`.
-    fn insertion_index(&self, price: Price) -> usize {
+    fn insertion_index(&self, price: Pxx) -> usize {
         self.levels
             .iter()
             .position(|l| match self.side {

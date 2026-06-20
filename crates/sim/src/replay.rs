@@ -4,7 +4,7 @@
 use base::{AssetId, MonoInstant};
 use book::Book;
 use signal::{
-    Cdf, EwmaVol, ExpDecay, Fair, Horizon, LevelWeights, StandardNormal, Substrate,
+    CDF, EwmaVol, ExpDecay, Fair, Horizon, LevelWeights, StandardNormal, Substrate,
     SubstrateConfig, VolEstimator,
 };
 use venue::{MarketDataSource, MarketEvent};
@@ -72,7 +72,7 @@ impl Replay<ExpDecay, StandardNormal, EwmaVol> {
 impl<W, C, E> Replay<W, C, E>
 where
     W: LevelWeights + Clone,
-    C: Cdf + Clone,
+    C: CDF + Clone,
     E: VolEstimator + Clone,
 {
     /// A harness over an explicit signal [`Substrate`] — the research entry point for swapping a
@@ -168,14 +168,14 @@ where
 mod tests {
     use super::*;
     use crate::journal_source::JournalSource;
-    use base::{Exec, Level, Price, Qty, Side, WallMs};
+    use base::{Exec, Level, Pxx, Qty, Side, WallMs};
     use record::{
         AssetCtxRecord, BboRecord, JournalWriter, L2SnapshotRecord, SegmentHeader, Stamps,
         TradeRecord, kind,
     };
 
     fn lvl(px: i64, sz: i64) -> Level {
-        Level::new(Price::from_mantissa(px), Qty::from_mantissa(sz))
+        Level::new(Pxx::from_mantissa(px), Qty::from_mantissa(sz))
     }
 
     fn stamps(mono: u64) -> Stamps {
@@ -201,7 +201,7 @@ mod tests {
             AssetId::new(0),
             Side::Bid,
             Exec::new(
-                Price::from_mantissa(10_050_000_000),
+                Pxx::from_mantissa(10_050_000_000),
                 Qty::from_mantissa(150_000_000),
             ),
         );
@@ -216,8 +216,8 @@ mod tests {
         let ctx = AssetCtxRecord::new(
             stamps(1_004),
             AssetId::new(0),
-            Price::from_mantissa(10_025_000_000),
-            Price::from_mantissa(10_030_000_000),
+            Pxx::from_mantissa(10_025_000_000),
+            Pxx::from_mantissa(10_030_000_000),
             1_250,
         );
         w.append(kind::ASSET_CTX, 1, &ctx.encode()).unwrap();
@@ -284,7 +284,7 @@ mod tests {
         // A buy-aggressor trade of 1.5 lifts CVD.
         assert!((rows[1].cvd - 1.5).abs() <= 1e-9);
         // Funding context arrives on the last event.
-        assert_eq!(rows[3].oracle, Some(Price::from_mantissa(10_025_000_000)));
-        assert_eq!(rows[3].mark, Some(Price::from_mantissa(10_030_000_000)));
+        assert_eq!(rows[3].oracle, Some(Pxx::from_mantissa(10_025_000_000)));
+        assert_eq!(rows[3].mark, Some(Pxx::from_mantissa(10_030_000_000)));
     }
 }

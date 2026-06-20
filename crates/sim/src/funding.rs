@@ -1,6 +1,6 @@
 //! Hourly funding accrual on the oracle price (RESEARCH §3.1, CLAUDE.md §5.5).
 
-use base::{Price, SCALE_DECIMALS, SignedQty};
+use base::{Pxx, SCALE_DECIMALS, SignedQty};
 
 /// Funding accrual. HL funding is **hourly on the oracle price** (never mark): each funding
 /// hour a position owes `payment = size · oracle_px · F`, where `F > 0 ⇒ longs pay shorts`.
@@ -14,7 +14,7 @@ impl Funding {
     /// The cashflow to our account for holding `position` across one funding hour at hourly
     /// rate `funding` (signed mantissa scaled by `10^SCALE_DECIMALS`) on `oracle`. **Negative
     /// ⇒ we paid** (a long pays when `F > 0`); positive ⇒ we received.
-    pub fn accrue(position: SignedQty, oracle: Price, funding: i64) -> f64 {
+    pub fn accrue(position: SignedQty, oracle: Pxx, funding: i64) -> f64 {
         let scale = 10f64.powi(SCALE_DECIMALS as i32);
         let rate = funding as f64 / scale;
         let size = position.mantissa() as f64 / scale;
@@ -27,8 +27,8 @@ mod tests {
     use super::*;
     use base::{Qty, Side};
 
-    fn oracle(v: f64) -> Price {
-        Price::from_mantissa((v * 1e8) as i64)
+    fn oracle(v: f64) -> Pxx {
+        Pxx::from_mantissa((v * 1e8) as i64)
     }
 
     fn pos(side: Side, v: f64) -> SignedQty {

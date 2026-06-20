@@ -80,7 +80,7 @@ mod tests {
             out: &mut IntentBuf,
         ) {
             if let Some(micro) = snap.microprice(ASSET) {
-                let price = Price::from_mantissa((micro * 1e8) as i64);
+                let price = Pxx::from_mantissa((micro * 1e8) as i64);
                 out.push(QuoteIntent::new(
                     self.id(),
                     ASSET,
@@ -99,7 +99,7 @@ mod tests {
 
     fn lvl(px: f64, sz: f64) -> Level {
         Level::new(
-            Price::from_mantissa((px * 1e8) as i64),
+            Pxx::from_mantissa((px * 1e8) as i64),
             Qty::from_mantissa((sz * 1e8) as i64),
         )
     }
@@ -121,7 +121,7 @@ mod tests {
         assert_eq!(out.len(), 1);
         let intent = out.iter().next().unwrap();
         // Microprice of the seed book is 100.3 (0.6·100.5 + 0.4·100.0).
-        assert_eq!(intent.price(), Price::from_mantissa(10_030_000_000));
+        assert_eq!(intent.price(), Pxx::from_mantissa(10_030_000_000));
         assert!(intent.is_maker_only());
         assert_eq!(quoter.target_inventory(&snap, ASSET), SignedQty::zero());
     }

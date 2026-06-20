@@ -40,7 +40,7 @@ fn expected_path() -> PathBuf {
 }
 
 fn lvl(px: i64, sz: i64) -> Level {
-    Level::new(Price::from_mantissa(px), Qty::from_mantissa(sz))
+    Level::new(Pxx::from_mantissa(px), Qty::from_mantissa(sz))
 }
 
 /// Three deterministic clocks per event, derived from `mono` so the fixture is stable.
@@ -90,7 +90,7 @@ fn canonical_journal() -> Vec<u8> {
         AssetId::new(0),
         Side::Ask,
         Exec::new(
-            Price::from_mantissa(10_050_000_000),
+            Pxx::from_mantissa(10_050_000_000),
             Qty::from_mantissa(100_000_000),
         ),
     );
@@ -109,8 +109,8 @@ fn canonical_journal() -> Vec<u8> {
     let ctx = AssetCtxRecord::new(
         stamps(1_004),
         AssetId::new(0),
-        Price::from_mantissa(10_025_000_000),
-        Price::from_mantissa(10_030_000_000),
+        Pxx::from_mantissa(10_025_000_000),
+        Pxx::from_mantissa(10_030_000_000),
         1_250,
     );
     w.append(

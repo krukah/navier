@@ -104,7 +104,7 @@ impl<W: Write> Recorder<W> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use base::{AssetId, Exec, Level, MonoInstant, Price, Qty, Side};
+    use base::{AssetId, Exec, Level, MonoInstant, Pxx, Qty, Side};
     use venue::Trade;
 
     fn header() -> SegmentHeader {
@@ -115,8 +115,8 @@ mod tests {
     fn records_then_reads_back() {
         let snapshot = MarketEvent::L2Snapshot {
             asset: AssetId::new(0),
-            bids: vec![Level::new(Price::from_mantissa(100), Qty::from_mantissa(1))],
-            asks: vec![Level::new(Price::from_mantissa(101), Qty::from_mantissa(2))],
+            bids: vec![Level::new(Pxx::from_mantissa(100), Qty::from_mantissa(1))],
+            asks: vec![Level::new(Pxx::from_mantissa(101), Qty::from_mantissa(2))],
             t_mono: MonoInstant::new(1),
             t_wall: WallMs::new(7),
         };
@@ -124,7 +124,7 @@ mod tests {
             trade: Trade {
                 asset: AssetId::new(0),
                 aggressor: Side::Bid,
-                exec: Exec::new(Price::from_mantissa(100), Qty::from_mantissa(3)),
+                exec: Exec::new(Pxx::from_mantissa(100), Qty::from_mantissa(3)),
             },
             t_mono: MonoInstant::new(2),
         };

@@ -9,8 +9,8 @@ use base::*;
 /// with the calibrated parameter set when it lands.
 #[derive(Clone, Copy, Debug)]
 pub struct MmParams {
-    half_spread: Price,
-    step: Price,
+    half_spread: Pxx,
+    step: Pxx,
     levels: u8,
     size: Qty,
 }
@@ -18,7 +18,7 @@ pub struct MmParams {
 impl MmParams {
     /// A ladder of `levels` rungs per side, the nearest `half_spread` off the microprice and
     /// each subsequent rung `step` deeper, every rung sized `size`.
-    pub fn new(half_spread: Price, step: Price, levels: u8, size: Qty) -> Self {
+    pub fn new(half_spread: Pxx, step: Pxx, levels: u8, size: Qty) -> Self {
         Self {
             half_spread,
             step,
@@ -28,12 +28,12 @@ impl MmParams {
     }
 
     /// Price offset from the microprice to the nearest (touch) rung.
-    pub fn half_spread(self) -> Price {
+    pub fn half_spread(self) -> Pxx {
         self.half_spread
     }
 
     /// Price offset between successive rungs.
-    pub fn step(self) -> Price {
+    pub fn step(self) -> Pxx {
         self.step
     }
 

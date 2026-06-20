@@ -63,13 +63,13 @@ impl Strategy for MicropriceMaker {
                     self.id(),
                     asset,
                     Side::Bid,
-                    Exec::new(Price::from_mantissa(bid), size),
+                    Exec::new(Pxx::from_mantissa(bid), size),
                 ));
                 out.push(QuoteIntent::new(
                     self.id(),
                     asset,
                     Side::Ask,
-                    Exec::new(Price::from_mantissa(anchor + offset), size),
+                    Exec::new(Pxx::from_mantissa(anchor + offset), size),
                 ));
             }
         }
@@ -92,8 +92,8 @@ mod tests {
 
     const BTC: AssetId = AssetId::new(0);
 
-    fn px(v: f64) -> Price {
-        Price::from_mantissa((v * 1e8) as i64)
+    fn px(v: f64) -> Pxx {
+        Pxx::from_mantissa((v * 1e8) as i64)
     }
 
     fn qty(v: f64) -> Qty {

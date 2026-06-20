@@ -3,25 +3,25 @@
 //! `Level` is aggregated depth at a price; an `Exec` is a single traded/quoted quantity
 //! (CONVENTIONS §10, "Types are all you need").
 
-use crate::price::Price;
+use crate::price::Pxx;
 use crate::priced::Priced;
 use crate::qty::Qty;
 
 /// A `(price, size)` pair for a trade, fill, or order line.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Exec {
-    price: Price,
+    price: Pxx,
     qty: Qty,
 }
 
 impl Exec {
     /// An execution/order line at `price` for `qty`.
-    pub const fn new(price: Price, qty: Qty) -> Self {
+    pub const fn new(price: Pxx, qty: Qty) -> Self {
         Self { price, qty }
     }
 
     /// The price.
-    pub const fn price(self) -> Price {
+    pub const fn price(self) -> Pxx {
         self.price
     }
 
@@ -32,7 +32,7 @@ impl Exec {
 }
 
 impl Priced for Exec {
-    fn price(self) -> Price {
+    fn price(self) -> Pxx {
         self.price
     }
 

@@ -1,6 +1,6 @@
 //! Conservative maker-fill model: FIFO-back queue, driven by recorded flow (RESEARCH §3.1).
 
-use base::{Exec, Price, Qty, Side};
+use base::{Exec, Pxx, Qty, Side};
 
 use crate::fill_model::{FillModel, reaches};
 
@@ -17,7 +17,7 @@ use crate::fill_model::{FillModel, reaches};
 /// aggressor matching our resting order must cancel it (no fill) — the integration's job.
 pub struct MakerFill {
     side: Side,
-    price: Price,
+    price: Pxx,
     queue_ahead: i64,
     remaining: i64,
 }
@@ -25,7 +25,7 @@ pub struct MakerFill {
 impl MakerFill {
     /// A resting order on `side` at `price`, joining the back of a queue of `queue_ahead`
     /// resting size (the L2 size at our price at submit time), for `size`.
-    pub fn new(side: Side, price: Price, queue_ahead: Qty, size: Qty) -> Self {
+    pub fn new(side: Side, price: Pxx, queue_ahead: Qty, size: Qty) -> Self {
         Self {
             side,
             price,
@@ -60,8 +60,8 @@ impl FillModel for MakerFill {
 mod tests {
     use super::*;
 
-    fn px(v: f64) -> Price {
-        Price::from_mantissa((v * 1e8) as i64)
+    fn px(v: f64) -> Pxx {
+        Pxx::from_mantissa((v * 1e8) as i64)
     }
 
     fn qty(v: f64) -> Qty {

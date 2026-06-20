@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use base::{AssetId, MonoInstant, Notional, Price, Qty, SCALE_DECIMALS, Side, SignedQty};
+use base::{AssetId, MonoInstant, Notional, Pxx, Qty, SCALE_DECIMALS, Side, SignedQty};
 
 use crate::funding::Funding;
 use crate::report::{AssetReport, Report};
@@ -18,8 +18,8 @@ fn scale() -> f64 {
 /// PnL, fees, and funding accrued, and the last mark for unrealized.
 struct Account {
     position: SignedQty,
-    avg_entry: Price,
-    mark: Option<Price>,
+    avg_entry: Pxx,
+    mark: Option<Pxx>,
     realized: f64,
     fees: f64,
     funding: f64,
@@ -32,7 +32,7 @@ impl Default for Account {
     fn default() -> Self {
         Self {
             position: SignedQty::zero(),
-            avg_entry: Price::from_mantissa(0),
+            avg_entry: Pxx::from_mantissa(0),
             mark: None,
             realized: 0.0,
             fees: 0.0,
@@ -81,7 +81,7 @@ impl Ledger {
     /// Fold one own fill: signed average-cost accounting. Same-direction adds blend the entry;
     /// a reduction realizes `closed·(price−entry)·sign`; a flip across zero closes the whole
     /// position then opens the remainder at the fill price. `fee` is signed (positive = paid).
-    pub fn on_fill(&mut self, asset: AssetId, side: Side, price: Price, qty: Qty, fee: f64) {
+    pub fn on_fill(&mut self, asset: AssetId, side: Side, price: Pxx, qty: Qty, fee: f64) {
         let account = self.accounts.entry(asset).or_default();
         let signed = if side.is_buy() {
             qty.mantissa()
@@ -101,7 +101,7 @@ impl Ledger {
             let blended = (pos.unsigned_abs() as i128 * account.avg_entry.mantissa() as i128
                 + signed.unsigned_abs() as i128 * price.mantissa() as i128)
                 / denom;
-            account.avg_entry = Price::from_mantissa(blended as i64);
+            account.avg_entry = Pxx::from_mantissa(blended as i64);
         } else if signed.unsigned_abs() > pos.unsigned_abs() {
             // Flip: the part beyond the old position opens fresh at the fill price.
             account.avg_entry = price;
@@ -118,7 +118,7 @@ impl Ledger {
     pub fn accrue_funding(
         &mut self,
         asset: AssetId,
-        oracle: Price,
+        oracle: Pxx,
         funding: i64,
         now: MonoInstant,
     ) {
@@ -131,7 +131,7 @@ impl Ledger {
     }
 
     /// Update the mark used for unrealized PnL (from `FundingCtx`, per the engine's own mark).
-    pub fn mark(&mut self, asset: AssetId, mark: Price) {
+    pub fn mark(&mut self, asset: AssetId, mark: Pxx) {
         self.accounts.entry(asset).or_default().mark = Some(mark);
     }
 
@@ -185,8 +185,8 @@ impl Ledger {
 mod tests {
     use super::*;
 
-    fn px(v: f64) -> Price {
-        Price::from_mantissa((v * 1e8) as i64)
+    fn px(v: f64) -> Pxx {
+        Pxx::from_mantissa((v * 1e8) as i64)
     }
 
     fn qty(v: f64) -> Qty {

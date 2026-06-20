@@ -10,12 +10,12 @@ use base::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Inventory {
     position: SignedQty,
-    avg_entry: Option<Price>,
+    avg_entry: Option<Pxx>,
 }
 
 impl Inventory {
     /// An inventory entry for `position` with optional `avg_entry` (`None` when flat).
-    pub fn new(position: SignedQty, avg_entry: Option<Price>) -> Self {
+    pub fn new(position: SignedQty, avg_entry: Option<Pxx>) -> Self {
         Self {
             position,
             avg_entry,
@@ -36,7 +36,7 @@ impl Inventory {
     }
 
     /// The average entry price, or `None` when flat.
-    pub fn avg_entry(&self) -> Option<Price> {
+    pub fn avg_entry(&self) -> Option<Pxx> {
         self.avg_entry
     }
 }
@@ -62,9 +62,9 @@ mod tests {
     fn carries_a_signed_position_and_entry() {
         let i = Inventory::new(
             SignedQty::new(Side::Ask, Qty::from_mantissa(500)),
-            Some(Price::from_mantissa(100)),
+            Some(Pxx::from_mantissa(100)),
         );
         assert_eq!(i.position().side(), Some(Side::Ask));
-        assert_eq!(i.avg_entry(), Some(Price::from_mantissa(100)));
+        assert_eq!(i.avg_entry(), Some(Pxx::from_mantissa(100)));
     }
 }

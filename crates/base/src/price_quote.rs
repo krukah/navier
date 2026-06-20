@@ -4,7 +4,7 @@
 
 use crate::error::CoreError;
 use crate::instrument::Instrument;
-use crate::price::Price;
+use crate::price::Pxx;
 use crate::rounding::Rounding;
 use crate::side::Side;
 
@@ -28,23 +28,23 @@ pub struct PriceQuote<'ins> {
 
 impl PriceQuote<'_> {
     /// Round to the nearest valid price.
-    pub fn nearest(self) -> Result<Price, CoreError> {
+    pub fn nearest(self) -> Result<Pxx, CoreError> {
         self.rounding(Rounding::Nearest)
     }
 
     /// Round down (toward zero) — the passive direction for a bid.
-    pub fn down(self) -> Result<Price, CoreError> {
+    pub fn down(self) -> Result<Pxx, CoreError> {
         self.rounding(Rounding::Down)
     }
 
     /// Round up — the passive direction for an ask.
-    pub fn up(self) -> Result<Price, CoreError> {
+    pub fn up(self) -> Result<Pxx, CoreError> {
         self.rounding(Rounding::Up)
     }
 
     /// Round passively for `side`: a bid rounds down, an ask rounds up, so a maker quote
     /// is never rounded *through* the spread (CONVENTIONS §1).
-    pub fn passive(self, side: Side) -> Result<Price, CoreError> {
+    pub fn passive(self, side: Side) -> Result<Pxx, CoreError> {
         self.rounding(match side {
             Side::Bid => Rounding::Down,
             Side::Ask => Rounding::Up,
@@ -52,8 +52,8 @@ impl PriceQuote<'_> {
     }
 
     /// Round under an explicit [`Rounding`] mode.
-    pub fn rounding(self, mode: Rounding) -> Result<Price, CoreError> {
-        Price::round(self.raw, self.ins, mode)
+    pub fn rounding(self, mode: Rounding) -> Result<Pxx, CoreError> {
+        Pxx::round(self.raw, self.ins, mode)
     }
 }
 

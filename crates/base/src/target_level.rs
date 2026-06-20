@@ -2,7 +2,7 @@
 
 use crate::exec::Exec;
 use crate::notional::Notional;
-use crate::price::Price;
+use crate::price::Pxx;
 use crate::priced::Priced;
 use crate::qty::Qty;
 
@@ -21,7 +21,7 @@ pub struct TargetLevel {
 
 impl TargetLevel {
     /// A level at `price` for `qty`, reduce-only iff `reduce_only`.
-    pub fn new(price: Price, qty: Qty, reduce_only: bool) -> Self {
+    pub fn new(price: Pxx, qty: Qty, reduce_only: bool) -> Self {
         Self {
             exec: Exec::new(price, qty),
             reduce_only,
@@ -29,7 +29,7 @@ impl TargetLevel {
     }
 
     /// The level price.
-    pub fn price(self) -> Price {
+    pub fn price(self) -> Pxx {
         self.exec().price()
     }
 

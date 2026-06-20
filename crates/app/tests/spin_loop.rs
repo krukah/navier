@@ -20,8 +20,8 @@ use venue::{MarketDataSource, OrderAction};
 
 const BTC: AssetId = AssetId::new(0);
 
-fn px(v: f64) -> Price {
-    Price::from_mantissa((v * 1e8) as i64)
+fn px(v: f64) -> Pxx {
+    Pxx::from_mantissa((v * 1e8) as i64)
 }
 
 fn qty(v: f64) -> Qty {

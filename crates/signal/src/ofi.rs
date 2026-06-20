@@ -111,11 +111,11 @@ impl Ofi {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use base::{Price, Qty};
+    use base::{Pxx, Qty};
 
     fn lvl(px: f64, sz: f64) -> Level {
         Level::new(
-            Price::from_mantissa((px * 1e8) as i64),
+            Pxx::from_mantissa((px * 1e8) as i64),
             Qty::from_mantissa((sz * 1e8) as i64),
         )
     }

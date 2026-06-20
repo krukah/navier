@@ -112,7 +112,7 @@ impl OwnFillRecord {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use base::{MonoInstant, Price, Qty, WallMs};
+    use base::{MonoInstant, Pxx, Qty, WallMs};
 
     fn stamps() -> Stamps {
         Stamps::new(
@@ -123,7 +123,7 @@ mod tests {
     }
 
     fn lvl(px: i64, sz: i64) -> Exec {
-        Exec::new(Price::from_mantissa(px), Qty::from_mantissa(sz))
+        Exec::new(Pxx::from_mantissa(px), Qty::from_mantissa(sz))
     }
 
     #[test]

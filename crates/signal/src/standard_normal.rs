@@ -2,7 +2,7 @@
 
 use std::f64::consts::PI;
 
-use crate::cdf::Cdf;
+use crate::cdf::CDF;
 
 /// The standard-normal CDF `Φ`, the default bulk-volume-classification distribution
 /// (Easley–López de Prado–O'Hara 2012). Evaluated via the Abramowitz–Stegun 26.2.17 rational
@@ -11,7 +11,7 @@ use crate::cdf::Cdf;
 #[derive(Clone, Copy, Debug, Default)]
 pub struct StandardNormal;
 
-impl Cdf for StandardNormal {
+impl CDF for StandardNormal {
     fn cdf(&self, x: f64) -> f64 {
         const B: [f64; 5] = [
             0.319381530,

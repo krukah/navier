@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Result, anyhow, bail};
 use base::{
-    AssetId, Clock, Exec, MonoInstant, Notional, Price, Qty, StrategyId, Universe, WallClock,
+    AssetId, Clock, Exec, MonoInstant, Notional, Pxx, Qty, StrategyId, Universe, WallClock,
 };
 use engine::{Engine, Pipeline, ingress};
 use lz4_flex::frame::FrameDecoder;
@@ -271,7 +271,7 @@ async fn backtest(path: String, flags: Vec<String>) -> Result<()> {
     let assets: Vec<AssetId> = universe.instruments().iter().map(|i| i.asset()).collect();
 
     // Placeholder ladder + risk/budget/oms — proves the loop, not a calibrated strategy.
-    let px = |v: f64| Price::from_mantissa((v * 1e8) as i64);
+    let px = |v: f64| Pxx::from_mantissa((v * 1e8) as i64);
     let qty = |v: f64| Qty::from_mantissa((v * 1e8) as i64);
     let usd = |v: f64| Notional::of(px(v), qty(1.0));
     let params = MmParams::new(px(0.5), px(0.5), 3, qty(0.01));
@@ -355,7 +355,7 @@ fn cell(x: Option<f64>) -> String {
 }
 
 /// CSV cell for an optional fixed-point price: its `f64` value, empty when absent.
-fn pxcell(p: Option<Price>) -> String {
+fn pxcell(p: Option<Pxx>) -> String {
     p.map(|v| v.as_f64().to_string()).unwrap_or_default()
 }
 
@@ -592,8 +592,8 @@ mod tests {
     use record::{JournalWriter, Stamps};
     use signal::SubstrateConfig;
 
-    fn p(v: f64) -> Price {
-        Price::from_mantissa((v * 1e8) as i64)
+    fn p(v: f64) -> Pxx {
+        Pxx::from_mantissa((v * 1e8) as i64)
     }
 
     fn q(v: f64) -> Qty {

@@ -76,7 +76,7 @@ impl TradeRecord {
 mod tests {
     use super::*;
     use crate::{L2SnapshotRecord, OwnOrderRecord};
-    use base::{MonoInstant, Price, Qty, WallMs};
+    use base::{MonoInstant, Pxx, Qty, WallMs};
 
     fn stamps() -> Stamps {
         Stamps::new(
@@ -88,7 +88,7 @@ mod tests {
 
     #[test]
     fn trade_round_trips() {
-        let exec = Exec::new(Price::from_mantissa(101), Qty::from_mantissa(9));
+        let exec = Exec::new(Pxx::from_mantissa(101), Qty::from_mantissa(9));
         let r = TradeRecord::new(stamps(), AssetId::new(2), Side::Ask, exec);
         assert_eq!(TradeRecord::decode(&r.encode()), Some(r));
     }

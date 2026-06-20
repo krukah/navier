@@ -1,7 +1,7 @@
 //! The quote-currency notional newtype and the venue min-notional floor.
 
 use crate::error::CoreError;
-use crate::price::Price;
+use crate::price::Pxx;
 use crate::qty::Qty;
 use crate::scale::SCALE_I128;
 
@@ -17,7 +17,7 @@ pub struct Notional(i128);
 
 impl Notional {
     /// Compute the (unchecked) notional of `price * qty`.
-    pub fn of(price: Price, qty: Qty) -> Self {
+    pub fn of(price: Pxx, qty: Qty) -> Self {
         // Both mantissas are scaled by SCALE; their product is scaled by SCALE^2, so
         // divide once by SCALE to land back at SCALE.
         Notional(price.mantissa() as i128 * qty.mantissa() as i128 / SCALE_I128)
@@ -26,7 +26,7 @@ impl Notional {
     /// Compute the notional of an order and reject it if it falls below the venue
     /// minimum (`$10`). This is the type-level enforcement of the min-notional floor
     /// (CONVENTIONS §1); call it at intent → target-book conversion.
-    pub fn checked_order(price: Price, qty: Qty) -> Result<Self, CoreError> {
+    pub fn checked_order(price: Pxx, qty: Qty) -> Result<Self, CoreError> {
         let n = Notional::of(price, qty);
         if n >= MIN_NOTIONAL_USD {
             Ok(n)

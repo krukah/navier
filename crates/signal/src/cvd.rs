@@ -24,20 +24,20 @@ fn units(mantissa: i128) -> f64 {
 ///
 /// `flow` is windowed over the monotonic engine clock; the window `w` is an injected
 /// calibration parameter (SIGNALS Open questions), never baked in.
-pub struct Cvd {
+pub struct CVD {
     total: i128,
     // (event time, cumulative total after the event), oldest first. Bounds memory to the
     // window: `flow` prunes everything before the newest sample at or before the cutoff.
     history: VecDeque<(MonoInstant, i128)>,
 }
 
-impl Default for Cvd {
+impl Default for CVD {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl Cvd {
+impl CVD {
     /// A fresh accumulator at `CVD = 0`.
     pub fn new() -> Self {
         Self {
@@ -101,7 +101,7 @@ mod tests {
 
     #[test]
     fn cumulative_sums_signed_volume_in_order() {
-        let mut cvd = Cvd::new();
+        let mut cvd = CVD::new();
         cvd.update(Side::Bid, qty(3.0), MonoInstant::new(1)); // +3
         cvd.update(Side::Ask, qty(1.0), MonoInstant::new(2)); // −1
         cvd.update(Side::Bid, qty(2.0), MonoInstant::new(3)); // +2
@@ -110,7 +110,7 @@ mod tests {
 
     #[test]
     fn flow_is_the_windowed_first_difference() {
-        let mut cvd = Cvd::new();
+        let mut cvd = CVD::new();
         cvd.update(Side::Bid, qty(5.0), MonoInstant::new(10)); // CVD = 5
         cvd.update(Side::Ask, qty(2.0), MonoInstant::new(20)); // CVD = 3
         cvd.update(Side::Bid, qty(4.0), MonoInstant::new(30)); // CVD = 7
@@ -122,7 +122,7 @@ mod tests {
 
     #[test]
     fn reseed_drops_pre_gap_window_but_keeps_cumulative() {
-        let mut cvd = Cvd::new();
+        let mut cvd = CVD::new();
         cvd.update(Side::Bid, qty(5.0), MonoInstant::new(10));
         cvd.reseed();
         cvd.update(Side::Ask, qty(1.0), MonoInstant::new(40)); // CVD = 4

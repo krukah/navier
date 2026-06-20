@@ -6,7 +6,7 @@ use base::*;
 use oms::Oms;
 use risk::{Limits, RiskGate};
 use signal::{
-    Cdf, EwmaVol, ExpDecay, FeatureSnapshot, Features, LevelWeights, StandardNormal, Substrate,
+    CDF, EwmaVol, ExpDecay, FeatureSnapshot, Features, LevelWeights, StandardNormal, Substrate,
     SubstrateConfig, VolEstimator,
 };
 use strategy::{Allocator, Budget, IntentBuf, Inventory, InventoryView, Portfolio, Strategy};
@@ -73,7 +73,7 @@ impl<S, A, W, C, E> Pipeline<S, A, W, C, E>
 where
     S: Strategy,
     A: Allocator,
-    C: Clone + Cdf,
+    C: Clone + CDF,
     W: Clone + LevelWeights,
     E: Clone + VolEstimator,
 {
@@ -243,8 +243,8 @@ mod tests {
 
     const BTC: AssetId = AssetId::new(0);
 
-    fn px(v: f64) -> Price {
-        Price::from_mantissa((v * 1e8) as i64)
+    fn px(v: f64) -> Pxx {
+        Pxx::from_mantissa((v * 1e8) as i64)
     }
 
     fn qty(v: f64) -> Qty {
@@ -282,8 +282,8 @@ mod tests {
         ) {
             use strategy::QuoteIntent;
             if let Some(micro) = snap.microprice(BTC) {
-                let bid = Price::from_mantissa((micro * 1e8) as i64 - 100_000_000);
-                let ask = Price::from_mantissa((micro * 1e8) as i64 + 100_000_000);
+                let bid = Pxx::from_mantissa((micro * 1e8) as i64 - 100_000_000);
+                let ask = Pxx::from_mantissa((micro * 1e8) as i64 + 100_000_000);
                 out.push(QuoteIntent::new(
                     self.id(),
                     BTC,

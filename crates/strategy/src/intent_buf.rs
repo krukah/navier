@@ -66,7 +66,7 @@ mod tests {
             StrategyId::new(1),
             AssetId::new(0),
             Side::Bid,
-            Exec::new(Price::from_mantissa(px), Qty::from_mantissa(1)),
+            Exec::new(Pxx::from_mantissa(px), Qty::from_mantissa(1)),
         )
     }
 
@@ -82,7 +82,7 @@ mod tests {
         buf.push(intent(102));
         assert_eq!(
             buf.as_slice().iter().map(|q| q.price()).collect::<Vec<_>>(),
-            [Price::from_mantissa(102)]
+            [Pxx::from_mantissa(102)]
         );
     }
 }

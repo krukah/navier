@@ -113,22 +113,26 @@ graph TD
 ## 2. The engine spin loop (hot path)
 
 One tick, on the core-pinned engine thread, allocation-free in steady state (RUNTIME §3). Drawn as a
-clock, because the loop *is* a ring. The two SPSC **rings** (parallelograms) sit adjacent at the top —
-`egress ring` at 11:59, `ingress ring` at 12:01 — since both mark the *same* async↔sync boundary. The
-eight hot stages run **clockwise** from `ingress` round to `egress` (read 1→8); the control plane
-closes the top arc — `egress → sign + send → ingress`, one venue round-trip (RTT). Two arcs, one
-boundary: the long arc (stages 1–8, **thick border**) is the pinned engine thread; the short arc through
-the control plane is `engine` code on the tokio side, plain-bordered. Each stage names its owning crate
-in parentheses **and** in its fill colour; `engine::Pipeline` orchestrates.
+clock, because the loop *is* a ring. The two SPSC **rings** (parallelograms) sit adjacent at 9 o'clock —
+`ingress ring` just above, `egress ring` just below, the control plane due west between them — since both
+rings mark the *same* async↔sync boundary. The eight hot stages run **clockwise** from `ingress` round to
+`egress` (read 1→8); the control plane closes the western arc — `egress → sign + send → ingress`, one
+venue round-trip. Two arcs, one boundary: the long arc (stages 1–8, **thick border**) is the pinned
+engine thread; the short western arc through the control plane is `engine` code on the tokio side,
+plain-bordered. Each stage names its owning crate in parentheses **and** in its fill colour;
+`engine::Pipeline` orchestrates.
 
 ```mermaid
+%%{init: {'theme':'base','themeVariables':{'primaryTextColor':'#102a43','textColor':'#102a43','lineColor':'#5f6368','fontSize':'14px'}}}%%
 block-beta
     columns 7
-    space space egr cp ing space space
-    space s8 space:3 s1 space
-    s7 space:5 s2
-    space s6 space:3 s3 space
-    space space s5 space s4 space space
+    space:3 s2 space:3
+    space s1 space:3 s3 space
+    ing space:5 s4
+    cp space:6
+    egr space:5 s5
+    space s8 space:3 s6 space
+    space:3 s7 space:3
 
     ing[/"ingress ring"/]
     egr[/"egress ring"/]
@@ -152,7 +156,7 @@ block-beta
     s7 --> s8
     s8 --> egr
     egr --> cp
-    cp -- "venue RTT" --> ing
+    cp --> ing
 
     class ing,egr,cp kEngine
     class s1,s4 kEngine

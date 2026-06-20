@@ -6,55 +6,19 @@
 //! `scheduleCancel` `DeadMansSwitch`, and the user-signed `approveAgent` scheme (`MasterWallet`).
 //! Every signed action is proven byte-for-byte against the Python SDK (`tests/signing_golden.rs`,
 //! `tests/golden/`). Encoded once; the engine never builds wire bytes (CLAUDE §5.4).
+//!
+//! Sub-grouped: [`action`] (the L1Action catalog), [`signing`] (msgpack hash + EIP-712), [`wire`]
+//! (the serialized order/decimal/tif/network types), [`send`] (request envelopes, the Execution
+//! sink, nonce, dead-man's switch), and `translate` (OrderPlan → L1Action). Re-exported flat.
 
-mod action_hash;
-mod agent_wallet;
-mod approve_agent;
-mod batch_modify_action;
-mod cancel_action;
-mod cancel_by_cloid_action;
-mod dead_mans_switch;
-mod exchange;
-mod execution;
-mod l1_action;
-mod master_wallet;
-mod modify_target;
-mod network;
-mod nonce;
-mod order_action;
-mod order_wire;
-mod phantom_agent;
-mod post_request;
-mod schedule_cancel_action;
-mod sign_error;
-mod signature;
-mod tif;
+mod action;
+mod send;
+mod signing;
 mod translate;
-mod user_signed;
-mod wire_decimal;
+mod wire;
 
-pub use action_hash::*;
-pub use agent_wallet::*;
-pub use approve_agent::*;
-pub use batch_modify_action::*;
-pub use cancel_action::*;
-pub use cancel_by_cloid_action::*;
-pub use dead_mans_switch::*;
-pub use exchange::*;
-pub use execution::*;
-pub use l1_action::*;
-pub use master_wallet::*;
-pub use modify_target::*;
-pub use network::*;
-pub use nonce::*;
-pub use order_action::*;
-pub use order_wire::*;
-pub(crate) use phantom_agent::*;
-pub use post_request::*;
-pub use schedule_cancel_action::*;
-pub use sign_error::*;
-pub use signature::*;
-pub use tif::*;
+pub use action::*;
+pub use send::*;
+pub use signing::*;
 pub use translate::*;
-pub(crate) use user_signed::*;
-pub(crate) use wire_decimal::*;
+pub use wire::*;

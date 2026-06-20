@@ -2,7 +2,7 @@
 
 use base::MonoInstant;
 
-use crate::latency_model::LatencyModel;
+use crate::model::LatencyModel;
 
 /// Fixed per-side latency offsets (nanoseconds) — the default [`LatencyModel`] (RESEARCH
 /// §3.1): `action` delays an `OrderPlan` reaching the venue, `feed` delays a venue event

@@ -9,7 +9,7 @@ use signal::{
 };
 use venue::{MarketDataSource, MarketEvent};
 
-use crate::feature_row::FeatureRow;
+use crate::replay::FeatureRow;
 
 /// How a full L2 snapshot folds into the OFI accumulator.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -167,7 +167,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::journal_source::JournalSource;
+    use crate::replay::JournalSource;
     use base::{Exec, Level, Pxx, Qty, Side, WallMs};
     use record::{
         AssetCtxRecord, BboRecord, JournalWriter, L2SnapshotRecord, SegmentHeader, Stamps,

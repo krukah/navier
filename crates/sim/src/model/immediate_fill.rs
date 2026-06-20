@@ -2,7 +2,7 @@
 
 use base::{Exec, Pxx, Qty, Side};
 
-use crate::fill_model::{FillModel, reaches};
+use crate::model::{FillModel, reaches};
 
 /// An optimistic [`FillModel`] that fills the **entire** remaining order on the first trade
 /// that reaches the level, ignoring queue position — the **upper bound** on fill probability,

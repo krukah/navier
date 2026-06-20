@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use base::{AssetId, MonoInstant, Notional, Pxx, Qty, SCALE_DECIMALS, Side, SignedQty};
 
-use crate::funding::Funding;
+use crate::model::Funding;
 use crate::report::{AssetReport, Report};
 
 const HOUR_NS: u64 = 3_600_000_000_000;
@@ -115,13 +115,7 @@ impl Ledger {
 
     /// Accrue funding once per funding hour (asset-ctx events arrive far more often than hourly,
     /// so accruing per event would massively over-count CARRY). Hourly on the oracle price.
-    pub fn accrue_funding(
-        &mut self,
-        asset: AssetId,
-        oracle: Pxx,
-        funding: i64,
-        now: MonoInstant,
-    ) {
+    pub fn accrue_funding(&mut self, asset: AssetId, oracle: Pxx, funding: i64, now: MonoInstant) {
         let hour = now.nanos() / HOUR_NS;
         if self.last_funding_hour.insert(asset, hour) == Some(hour) {
             return;

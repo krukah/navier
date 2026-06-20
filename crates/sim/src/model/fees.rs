@@ -2,7 +2,7 @@
 
 use base::{Exec, Notional};
 
-use crate::fee_model::FeeModel;
+use crate::model::FeeModel;
 
 /// Flat maker/taker fees as signed fractions of traded notional — the default [`FeeModel`]
 /// (RESEARCH §3.1). Sign convention: **positive = fee paid, negative = rebate received**. The

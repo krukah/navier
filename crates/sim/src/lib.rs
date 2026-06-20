@@ -23,34 +23,16 @@
 //! artifact two runs (or live vs sim) must agree on bit-for-bit / within `ε_sig` (RESEARCH §4).
 //! See `docs/RESEARCH.md`.
 
-mod feature_row;
-mod fee_model;
-mod fees;
-mod fill_model;
-mod funding;
-mod immediate_fill;
-mod journal_source;
-mod latency;
-mod latency_model;
 mod ledger;
-mod maker_fill;
+mod model;
 mod replay;
 mod report;
 mod sim_venue;
-mod virtual_clock;
 
-pub use feature_row::FeatureRow;
-pub use fee_model::FeeModel;
-pub use fees::Fees;
-pub use fill_model::FillModel;
-pub use funding::Funding;
-pub use immediate_fill::ImmediateFill;
-pub use journal_source::JournalSource;
-pub use latency::Latency;
-pub use latency_model::LatencyModel;
 pub use ledger::Ledger;
-pub use maker_fill::MakerFill;
-pub use replay::{Replay, SnapshotFold};
+pub use model::{
+    FeeModel, Fees, FillModel, Funding, ImmediateFill, Latency, LatencyModel, MakerFill,
+};
+pub use replay::{FeatureRow, JournalSource, Replay, SnapshotFold, VirtualClock};
 pub use report::{AssetReport, Report};
 pub use sim_venue::{FillKind, SimVenue};
-pub use virtual_clock::VirtualClock;

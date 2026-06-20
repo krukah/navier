@@ -9,7 +9,7 @@ use record::{
 };
 use venue::{MarketDataSource, MarketEvent, Trade};
 
-use crate::virtual_clock::VirtualClock;
+use crate::replay::VirtualClock;
 
 /// A [`MarketDataSource`] backed by a recorded journal: it decodes each frame back into the
 /// same normalized [`MarketEvent`] the live feed produced and advances a [`VirtualClock`] to

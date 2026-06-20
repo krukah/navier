@@ -9,6 +9,7 @@
 //! [`Sample`] + [`Fit`] back the OFI price-impact regression, and [`calibrate`] folds them
 //! into the SIGNALS §10 calibration report. The Parquet *lake* (`lake`) and the Reservoir
 //! VPIN refit (`reservoir`) carry the heavier `polars`/`duckdb` deps and land beside these.
+//! [`viz`] renders the CVD/OFI/VPIN/microprice figures from the signal CSV (SVG + animated GIF).
 //!
 //! Nothing here is on the live path: the heavy columnar/DB deps are quarantined in this leaf,
 //! which `app` does not depend on, so the live binary never compiles them.
@@ -20,6 +21,7 @@ pub mod microprice;
 mod record;
 mod reservoir;
 mod sample;
+pub mod viz;
 
 pub use calibrate::{OFI_WINDOW_SECS, calibrate, ofi_impact, ofi_impact_value, read_signals};
 pub use fit::Fit;

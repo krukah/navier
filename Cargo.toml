@@ -56,6 +56,10 @@ csv = "1"          # parse the signal-output CSV in `research` calibration — o
 #   duckdb — requester-pays S3 read for the Reservoir VPIN refit (RESEARCH §1.5)
 polars = { version = "0.51", features = ["lazy", "parquet", "partition_by"] }
 duckdb = { version = "1", features = ["bundled"] }
+# SVG render + GIF encode for `research viz` signal figures — pure-Rust, no external binary
+# (the broken-ffmpeg lesson), offline-only like the deps above. resvg pulls usvg + tiny-skia.
+resvg = "0.47"
+gif = "0.14"
 
 # Workspace-wide lints, inherited by every crate via `[lints] workspace = true`.
 # Rationale lives in docs/CONVENTIONS.md §2, §3, §7.

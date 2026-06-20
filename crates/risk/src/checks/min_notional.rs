@@ -2,8 +2,8 @@
 
 use base::*;
 
-use crate::risk_check::RiskCheck;
-use crate::risk_context::RiskContext;
+use crate::check::RiskCheck;
+use crate::context::RiskContext;
 use crate::verdict::Verdict;
 
 /// Drops any level below the `$10` venue min-notional as unrealizable (RISK §2.3) — runs last,

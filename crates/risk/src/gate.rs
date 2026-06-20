@@ -2,14 +2,14 @@
 
 use base::*;
 
+use crate::check::RiskCheck;
 use crate::checks::FatFinger;
 use crate::checks::InventoryCap;
 use crate::checks::MinNotional;
 use crate::checks::PriceBand;
 use crate::checks::ReduceOnly;
+use crate::context::RiskContext;
 use crate::limits::Limits;
-use crate::risk_check::RiskCheck;
-use crate::risk_context::RiskContext;
 use crate::verdict::Verdict;
 
 /// The mandatory pre-trade gate between strategy composition and the OMS (RISK §1): every

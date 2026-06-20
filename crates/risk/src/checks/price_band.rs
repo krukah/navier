@@ -2,8 +2,8 @@
 
 use base::*;
 
-use crate::risk_check::RiskCheck;
-use crate::risk_context::RiskContext;
+use crate::check::RiskCheck;
+use crate::context::RiskContext;
 use crate::verdict::Verdict;
 
 /// Clamps each quote inward to the mark-relative sanity band (RISK §2.1): a bid above the band

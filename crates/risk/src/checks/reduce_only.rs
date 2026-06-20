@@ -2,8 +2,8 @@
 
 use base::{Side, TargetLevel};
 
-use crate::risk_check::RiskCheck;
-use crate::risk_context::RiskContext;
+use crate::check::RiskCheck;
+use crate::context::RiskContext;
 use crate::verdict::Verdict;
 
 /// Vetoes a reduce-only level on the **risk-increasing** side — it would grow `|position|`,

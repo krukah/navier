@@ -17,19 +17,19 @@
 //! type per module (CONVENTIONS §10), re-exported here. Depends on `base` and `signal`. See
 //! `docs/RISK.md`.
 
+mod check;
 mod checks;
+mod context;
+mod gate;
 mod limits;
-mod risk_check;
-mod risk_context;
-mod risk_gate;
 mod verdict;
 
 #[cfg(test)]
 mod tests;
 
+pub use check::RiskCheck;
 pub use checks::{FatFinger, InventoryCap, MinNotional, PriceBand, ReduceOnly};
+pub use context::RiskContext;
+pub use gate::RiskGate;
 pub use limits::Limits;
-pub use risk_check::RiskCheck;
-pub use risk_context::RiskContext;
-pub use risk_gate::RiskGate;
 pub use verdict::Verdict;

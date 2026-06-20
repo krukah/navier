@@ -2,8 +2,8 @@
 
 use base::*;
 
-use crate::risk_check::RiskCheck;
-use crate::risk_context::RiskContext;
+use crate::check::RiskCheck;
+use crate::context::RiskContext;
 use crate::verdict::Verdict;
 
 /// Bounds the risk-increasing side so worst-case post-fill `|q|` (every level fills) stays

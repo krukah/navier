@@ -2,8 +2,8 @@
 
 use base::*;
 
-use crate::risk_check::RiskCheck;
-use crate::risk_context::RiskContext;
+use crate::check::RiskCheck;
+use crate::context::RiskContext;
 use crate::verdict::Verdict;
 
 /// Clamps each level's size to the per-level fat-finger caps (RISK §2.2): the absolute lot cap

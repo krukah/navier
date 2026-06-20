@@ -36,7 +36,7 @@ pub struct Series {
     gsub: Vec<f64>,
 }
 
-/// Per-asset columns from a `navier signals` / `archive-signals` CSV. Rows missing mid,
+/// Per-asset columns from a `navier signals` / `archive` CSV. Rows missing mid,
 /// imbalance, or microprice are skipped.
 pub fn load(path: impl AsRef<Path>) -> Result<BTreeMap<String, Series>> {
     let path = path.as_ref();

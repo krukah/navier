@@ -33,7 +33,7 @@ ofi_window_secs = 10
 
 # OFI price-impact slope β (§4.4): Δmid = β·OFI + α regressed over non-overlapping 10s windows,
 # fit by `navier-research calibrate` (ofi_impact) over a week of the HL historical archive (2026-05-26..06-01,
-# ~3.27M l2Book snapshots → `navier archive-signals`, RESEARCH §1.5). n≈57.5k intervals/asset —
+# ~3.27M l2Book snapshots → `navier archive`, RESEARCH §1.5). n≈57.5k intervals/asset —
 # vs the 600s live fit's n≈59 (R² 0.01-0.22, drift-dominated, discarded). β is price move (USDC)
 # per unit net order flow (base-asset units), so it scales with price level across assets.
 #

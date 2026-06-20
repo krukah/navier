@@ -1,4 +1,4 @@
-//! The `signals` and `archive-signals` subcommands: replay recorded data through the shared
+//! The `signals` and `archive` subcommands: replay recorded data through the shared
 //! signal `Substrate` and write the **recorded Rust signal output** as CSV (SIGNALS §9.3) —
 //! the parity contract and the calibration input. Both producers share one schema so
 //! `navier-research calibrate` reads one format regardless of source.

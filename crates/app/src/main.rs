@@ -45,7 +45,7 @@ async fn main() -> Result<()> {
             (Some(path), Some(out)) => mode::signals::run(path, out),
             _ => usage(),
         },
-        Some("archive-signals") => match (args.next(), args.next()) {
+        Some("archive") => match (args.next(), args.next()) {
             (Some(dir), Some(out)) => mode::signals::archive(dir, out),
             _ => usage(),
         },
@@ -68,7 +68,7 @@ async fn main() -> Result<()> {
 
 fn usage() -> Result<()> {
     eprintln!(
-        "navier {} — usage:\n  navier tape [secs]            live tape via read→ring→engine\n  navier record <file> [secs]  record the live feed to a journal\n  navier replay <file>         read a journal back and verify every frame\n  navier signals <file> <csv>  replay a journal → signal-output CSV (calibration input)\n  navier archive-signals <dir> <csv>  replay the l2Book archive → signal-output CSV\n  navier config <toml>         load a calibration TOML → resolved SubstrateConfig (against live meta)\n  navier backtest <journal> [--fills maker|immediate] [--out csv]  replay a journal through the full pipeline → P&L",
+        "navier {} — usage:\n  navier tape [secs]            live tape via read→ring→engine\n  navier record <file> [secs]  record the live feed to a journal\n  navier replay <file>         read a journal back and verify every frame\n  navier signals <file> <csv>  replay a journal → signal-output CSV (calibration input)\n  navier archive <dir> <csv>  replay the l2Book archive → signal-output CSV\n  navier config <toml>         load a calibration TOML → resolved SubstrateConfig (against live meta)\n  navier backtest <journal> [--fills maker|immediate] [--out csv]  replay a journal through the full pipeline → P&L",
         env!("CARGO_PKG_VERSION")
     );
     Ok(())

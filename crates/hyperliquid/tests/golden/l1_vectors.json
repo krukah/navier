@@ -1,0 +1,298 @@
+{
+  "key": "0x0123456789012345678901234567890123456789012345678901234567890123",
+  "vectors": [
+    {
+      "name": "dummy",
+      "action": {
+        "type": "dummy",
+        "num": 100000000000
+      },
+      "nonce": 0,
+      "vault_address": null,
+      "expires_after": null,
+      "connection_id": "0xf528daee6a0bd11407b483cfcd9a48c56884180b70ee86f124053e5fc1bf4d57",
+      "mainnet": {
+        "r": "0x53749d5b30552aeb2fca34b530185976545bb22d0b3ce6f62e31be961a59298",
+        "s": "0x755c40ba9bf05223521753995abb2f73ab3229be8ec921f350cb447e384d8ed8",
+        "v": 27
+      },
+      "testnet": {
+        "r": "0x542af61ef1f429707e3c76c5293c80d01f74ef853e34b76efffcb57e574f9510",
+        "s": "0x17b8b32f086e8cdede991f1e2c529f5dd5297cbe8128500e00cbaf766204a613",
+        "v": 28
+      }
+    },
+    {
+      "name": "order_gtc_eth",
+      "action": {
+        "type": "order",
+        "orders": [
+          {
+            "a": 1,
+            "b": true,
+            "p": "100",
+            "s": "100",
+            "r": false,
+            "t": {
+              "limit": {
+                "tif": "Gtc"
+              }
+            }
+          }
+        ],
+        "grouping": "na"
+      },
+      "nonce": 0,
+      "vault_address": null,
+      "expires_after": null,
+      "connection_id": "0x884f2c32bb6dbdd65f6033e32fb28c0cb6f5b345db0f6471fd3366d85c9252c1",
+      "mainnet": {
+        "r": "0xd65369825a9df5d80099e513cce430311d7d26ddf477f5b3a33d2806b100d78e",
+        "s": "0x2b54116ff64054968aa237c20ca9ff68000f977c93289157748a3162b6ea940e",
+        "v": 28
+      },
+      "testnet": {
+        "r": "0x82b2ba28e76b3d761093aaded1b1cdad4960b3af30212b343fb2e6cdfa4e3d54",
+        "s": "0x6b53878fc99d26047f4d7e8c90eb98955a109f44209163f52d8dc4278cbbd9f5",
+        "v": 27
+      }
+    },
+    {
+      "name": "order_ioc_production",
+      "action": {
+        "type": "order",
+        "orders": [
+          {
+            "a": 4,
+            "b": true,
+            "p": "1670.1",
+            "s": "0.0147",
+            "r": false,
+            "t": {
+              "limit": {
+                "tif": "Ioc"
+              }
+            }
+          }
+        ],
+        "grouping": "na"
+      },
+      "nonce": 1677777606040,
+      "vault_address": null,
+      "expires_after": null,
+      "connection_id": "0x0fcbeda5ae3c4950a548021552a4fea2226858c4453571bf3f24ba017eac2908",
+      "mainnet": {
+        "r": "0xe302c107c0048633293299b066317048f69f685aa4f536fe56c050efaf04996c",
+        "s": "0x70e01d4d26e3d724fb8f8ab54b3f2544a37ea1b092f83532349405274f3f3962",
+        "v": 28
+      },
+      "testnet": {
+        "r": "0x54d5cc489d4fa822a2788ecbdfe19d8dd478b9373cf0024b19aeb8452dc15474",
+        "s": "0xeef26897cba04c5670c683b27c3601deb3189295a5670dda0b7cb97efe1b860",
+        "v": 28
+      }
+    },
+    {
+      "name": "order_alo_btc_cloid",
+      "action": {
+        "type": "order",
+        "orders": [
+          {
+            "a": 0,
+            "b": true,
+            "p": "50000",
+            "s": "0.001",
+            "r": false,
+            "t": {
+              "limit": {
+                "tif": "Alo"
+              }
+            },
+            "c": "0x00000000000000000000000000000001"
+          }
+        ],
+        "grouping": "na"
+      },
+      "nonce": 1700000000000,
+      "vault_address": null,
+      "expires_after": null,
+      "connection_id": "0x317ef8e46e06a56dc6de11750c4b05d07152c65bfeafb9d7949f4e52da41587a",
+      "mainnet": {
+        "r": "0x63b1535754a66b51c80f79d535938a0a546d6c5763c8c72d30c62ab1d3beaa67",
+        "s": "0x5419a29bdae0f98ed1728353e044d0dd304cfb67abdc86267a48b55a8f208d9b",
+        "v": 28
+      },
+      "testnet": {
+        "r": "0x8ec71f1118626c60369b025a36f0fba178c1b5b4edbc4d07689cc356429d59a9",
+        "s": "0x2a551117d1f6155424895da607144ecc27e66c2eeaee387e8a6d24f7b2a38eec",
+        "v": 28
+      }
+    },
+    {
+      "name": "cancel",
+      "action": {
+        "type": "cancel",
+        "cancels": [
+          {
+            "a": 0,
+            "o": 77
+          }
+        ]
+      },
+      "nonce": 1700000000001,
+      "vault_address": null,
+      "expires_after": null,
+      "connection_id": "0xf161b6b75b70043ee54547d052d000962a6bb05ea1dff8c3730d0242136567df",
+      "mainnet": {
+        "r": "0xddcc15cf02735315855a05fb3e84c94c73290fd0b68b47ec9419c0015c85987a",
+        "s": "0x118b96f759b871d1617e6de81a6c4e85ddf8a1fa2a28a41381599553d43640e1",
+        "v": 27
+      },
+      "testnet": {
+        "r": "0x357c3c28a212e3018c402462a34c887695eadc5725bc37551618c261d50d64cd",
+        "s": "0x1882c60c483d69748595a24d0a7c62c97ac3f6a88758d045c8cf1bf01a5aa806",
+        "v": 28
+      }
+    },
+    {
+      "name": "cancel_by_cloid",
+      "action": {
+        "type": "cancelByCloid",
+        "cancels": [
+          {
+            "asset": 0,
+            "cloid": "0x00000000000000000000000000000001"
+          }
+        ]
+      },
+      "nonce": 1700000000002,
+      "vault_address": null,
+      "expires_after": null,
+      "connection_id": "0xdf61cc42091a2bb725cbae8a57725910329cd209cdcec8792c3d65ee3b19a089",
+      "mainnet": {
+        "r": "0xff3cc04585546038d265bb307fcdde54014e5f531a7fecc473e931739f95350a",
+        "s": "0x6034101ccfe37d34e4279275ef8452f6e67fa76b74a83e92c9dd8009f1aec479",
+        "v": 27
+      },
+      "testnet": {
+        "r": "0x4338255711fd01287b4cca6c6d0eac12775e0874157064c5939dfa189d7829aa",
+        "s": "0x6782464f3cff6db1c930856072ea3582f4e884e6d2cafcce4e1a7904cc69acb1",
+        "v": 28
+      }
+    },
+    {
+      "name": "batch_modify",
+      "action": {
+        "type": "batchModify",
+        "modifies": [
+          {
+            "oid": 77,
+            "order": {
+              "a": 0,
+              "b": false,
+              "p": "50001",
+              "s": "0.002",
+              "r": false,
+              "t": {
+                "limit": {
+                  "tif": "Alo"
+                }
+              },
+              "c": "0x00000000000000000000000000000001"
+            }
+          }
+        ]
+      },
+      "nonce": 1700000000003,
+      "vault_address": null,
+      "expires_after": null,
+      "connection_id": "0xcc1ffe64e3de4bb6eb4d920c8ddca8517737ed0ca69b18ac67b105b76eacfc29",
+      "mainnet": {
+        "r": "0x40245b7f1bbd54067916a9740f44d3dfbb5b53c646c9159edb2f876de70d2964",
+        "s": "0x159d92ad95c0ab7cdc9082a9b27a3d4fac0c641842736646fe8f86b18f793c04",
+        "v": 27
+      },
+      "testnet": {
+        "r": "0x9f0df0d58cb1f90d9fb34cbf15db5c60ca036d51352beb3d33e8d3c02fa6f92",
+        "s": "0x4d384c835dccc47a2f337a476d45b359ca78ae5443bd9035e09706e20f2e1fc8",
+        "v": 28
+      }
+    },
+    {
+      "name": "schedule_cancel_none",
+      "action": {
+        "type": "scheduleCancel"
+      },
+      "nonce": 0,
+      "vault_address": null,
+      "expires_after": null,
+      "connection_id": "0xa2887a3147b6542306b61d311a056fd1753913d63cc904f30cba61712a98f4ae",
+      "mainnet": {
+        "r": "0x6cdfb286702f5917e76cd9b3b8bf678fcc49aec194c02a73e6d4f16891195df9",
+        "s": "0x6557ac307fa05d25b8d61f21fb8a938e703b3d9bf575f6717ba21ec61261b2a0",
+        "v": 27
+      },
+      "testnet": {
+        "r": "0xc75bb195c3f6a4e06b7d395acc20bbb224f6d23ccff7c6a26d327304e6efaeed",
+        "s": "0x342f8ede109a29f2c0723bd5efb9e9100e3bbb493f8fb5164ee3d385908233df",
+        "v": 28
+      }
+    },
+    {
+      "name": "schedule_cancel_time",
+      "action": {
+        "type": "scheduleCancel",
+        "time": 123456789
+      },
+      "nonce": 0,
+      "vault_address": null,
+      "expires_after": null,
+      "connection_id": "0x4be18e445114437c5d1d9dd35a09f5601a3cc34ed4ac94a0281251b9bd8f6832",
+      "mainnet": {
+        "r": "0x609cb20c737945d070716dcc696ba030e9976fcf5edad87afa7d877493109d55",
+        "s": "0x16c685d63b5c7a04512d73f183b3d7a00da5406ff1f8aad33f8ae2163bab758b",
+        "v": 28
+      },
+      "testnet": {
+        "r": "0x4e4f2dbd4107c69783e251b7e1057d9f2b9d11cee213441ccfa2be63516dc5bc",
+        "s": "0x706c656b23428c8ba356d68db207e11139ede1670481a9e01ae2dfcdb0e1a678",
+        "v": 27
+      }
+    },
+    {
+      "name": "order_alo_vault",
+      "action": {
+        "type": "order",
+        "orders": [
+          {
+            "a": 0,
+            "b": true,
+            "p": "50000",
+            "s": "0.001",
+            "r": false,
+            "t": {
+              "limit": {
+                "tif": "Alo"
+              }
+            }
+          }
+        ],
+        "grouping": "na"
+      },
+      "nonce": 1700000000004,
+      "vault_address": "0x1719884eb866cb12b2287399b15f7db5e7d775ea",
+      "expires_after": null,
+      "connection_id": "0x6fe5362d09717e574144835cd0e1ab66fd74b12ef0e875f857cc43ef4b3e3883",
+      "mainnet": {
+        "r": "0x91e5a5d76669b64252b98b9e677c5d9d9d0629ce8f4c09fcc922ca8705984e65",
+        "s": "0x4e4d9cc4f194a4494003ce99af20c68a9558befc755613e1830c009a93e62c24",
+        "v": 27
+      },
+      "testnet": {
+        "r": "0x6998869da20836d1de89ec327ecb7b8e5701d9c30fa12c52565c208e11436802",
+        "s": "0x1ffcfefc44900c537f97ff49020859cea9e5e261bab4ca61356b3f13303a948c",
+        "v": 28
+      }
+    }
+  ]
+}

@@ -54,10 +54,10 @@ impl L2SnapshotRecord {
     pub fn encode(&self) -> Vec<u8> {
         let mut buf = Vec::new();
         Writer::new(&mut buf)
-            .stamps(self.stamps)
-            .asset(self.asset)
-            .levels(&self.bids)
-            .levels(&self.asks);
+            .stamps(self.stamps())
+            .asset(self.asset())
+            .levels(self.bids())
+            .levels(self.asks());
         buf
     }
 

@@ -34,21 +34,21 @@ impl TargetBook {
     /// Levels on `side`, best first.
     pub fn side(&self, side: Side) -> &[TargetLevel] {
         match side {
-            Side::Bid => &self.bids,
-            Side::Ask => &self.asks,
+            Side::Bid => self.bids(),
+            Side::Ask => self.asks(),
         }
     }
 
     /// Whether the book has no levels on either side.
     pub fn is_empty(&self) -> bool {
-        self.bids.is_empty() && self.asks.is_empty()
+        self.bids().is_empty() && self.asks().is_empty()
     }
 
     /// Whether the best bid crosses or locks the best ask — always `false` for a composed
     /// book; exposed so tests, risk, and the OMS can assert the self-trade invariant.
     pub fn is_self_crossing(&self) -> bool {
         matches!(
-            (self.bids.first(), self.asks.first()),
+            (self.bids().first(), self.asks().first()),
             (Some(b), Some(a)) if b.price() >= a.price()
         )
     }

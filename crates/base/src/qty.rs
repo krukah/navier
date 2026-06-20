@@ -38,7 +38,7 @@ impl Qty {
 
     /// Lossy conversion to `f64`, for signal math and display only.
     pub fn as_f64(self) -> f64 {
-        self.0 as f64 / SCALE as f64
+        self.mantissa() as f64 / SCALE as f64
     }
 
     /// Round `raw` to the instrument's `szDecimals`. Returns [`CoreError::InvalidQty`] for

@@ -60,13 +60,13 @@ impl Strategy for MicropriceMaker {
                 }
                 let size = self.params.size();
                 out.push(QuoteIntent::new(
-                    self.id,
+                    self.id(),
                     asset,
                     Side::Bid,
                     Exec::new(Price::from_mantissa(bid), size),
                 ));
                 out.push(QuoteIntent::new(
-                    self.id,
+                    self.id(),
                     asset,
                     Side::Ask,
                     Exec::new(Price::from_mantissa(anchor + offset), size),

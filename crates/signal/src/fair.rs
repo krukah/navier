@@ -61,7 +61,7 @@ impl Fair {
     /// Whether the book is degraded — no usable best-level imbalance, so there is no
     /// closed-form anchor and consumers fall back to `M` (SIGNALS §2.1, §9.1).
     pub fn degraded(&self) -> bool {
-        self.imbalance.is_none()
+        self.imbalance().is_none()
     }
 }
 

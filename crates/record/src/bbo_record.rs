@@ -54,10 +54,10 @@ impl BboRecord {
     pub fn encode(&self) -> Vec<u8> {
         let mut buf = Vec::new();
         Writer::new(&mut buf)
-            .stamps(self.stamps)
-            .asset(self.asset)
-            .opt_level(self.bid)
-            .opt_level(self.ask);
+            .stamps(self.stamps())
+            .asset(self.asset())
+            .opt_level(self.bid())
+            .opt_level(self.ask());
         buf
     }
 

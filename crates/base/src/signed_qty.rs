@@ -33,7 +33,7 @@ impl SignedQty {
 
     /// The side this exposure leans to, or `None` when flat.
     pub fn side(self) -> Option<Side> {
-        match self.0.signum() {
+        match self.mantissa().signum() {
             1 => Some(Side::Bid),
             -1 => Some(Side::Ask),
             _ => None,
@@ -42,7 +42,7 @@ impl SignedQty {
 
     /// The unsigned magnitude as a [`Qty`].
     pub fn magnitude(self) -> Qty {
-        Qty::from_mantissa(self.0.abs())
+        Qty::from_mantissa(self.mantissa().abs())
     }
 }
 

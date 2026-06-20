@@ -19,6 +19,6 @@ impl MonoInstant {
 
     /// Nanoseconds elapsed since `earlier`, saturating at zero if `earlier` is later.
     pub fn saturating_nanos_since(self, earlier: MonoInstant) -> u64 {
-        self.0.saturating_sub(earlier.0)
+        self.nanos().saturating_sub(earlier.nanos())
     }
 }

@@ -62,11 +62,11 @@ impl AssetCtxRecord {
     pub fn encode(&self) -> Vec<u8> {
         let mut buf = Vec::new();
         Writer::new(&mut buf)
-            .stamps(self.stamps)
-            .asset(self.asset)
-            .price(self.oracle)
-            .price(self.mark)
-            .i64(self.funding);
+            .stamps(self.stamps())
+            .asset(self.asset())
+            .price(self.oracle())
+            .price(self.mark())
+            .i64(self.funding());
         buf
     }
 

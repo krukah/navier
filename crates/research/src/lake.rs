@@ -121,7 +121,7 @@ impl Base {
         };
         self.asset.push(asset_name(asset, symbols));
         self.dt.push(dt_utc(s.wall().0));
-        self.mono.push(s.mono().0);
+        self.mono.push(s.mono().nanos());
         self.wall.push(s.wall().0);
         self.venue.push(s.venue().map(|v| v.0));
     }

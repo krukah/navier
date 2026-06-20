@@ -53,10 +53,10 @@ impl TradeRecord {
     pub fn encode(&self) -> Vec<u8> {
         let mut buf = Vec::new();
         Writer::new(&mut buf)
-            .stamps(self.stamps)
-            .asset(self.asset)
-            .side(self.side)
-            .exec(self.exec);
+            .stamps(self.stamps())
+            .asset(self.asset())
+            .side(self.side())
+            .exec(self.exec());
         buf
     }
 

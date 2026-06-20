@@ -84,13 +84,13 @@ impl OwnFillRecord {
     pub fn encode(&self) -> Vec<u8> {
         let mut buf = Vec::new();
         Writer::new(&mut buf)
-            .stamps(self.stamps)
-            .asset(self.asset)
-            .cloid(self.cloid)
-            .side(self.side)
-            .exec(self.exec)
-            .i64(self.fee)
-            .bool(self.maker);
+            .stamps(self.stamps())
+            .asset(self.asset())
+            .cloid(self.cloid())
+            .side(self.side())
+            .exec(self.exec())
+            .i64(self.fee())
+            .bool(self.maker());
         buf
     }
 

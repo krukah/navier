@@ -84,13 +84,13 @@ impl OwnOrderRecord {
     pub fn encode(&self) -> Vec<u8> {
         let mut buf = Vec::new();
         Writer::new(&mut buf)
-            .stamps(self.stamps)
-            .asset(self.asset)
-            .cloid(self.cloid)
-            .opt_oid(self.oid)
-            .u8(self.status.code())
-            .side(self.side)
-            .exec(self.exec);
+            .stamps(self.stamps())
+            .asset(self.asset())
+            .cloid(self.cloid())
+            .opt_oid(self.oid())
+            .u8(self.status().code())
+            .side(self.side())
+            .exec(self.exec());
         buf
     }
 

@@ -30,12 +30,12 @@ impl TargetLevel {
 
     /// The level price.
     pub fn price(self) -> Price {
-        self.exec.price()
+        self.exec().price()
     }
 
     /// The level size.
     pub fn qty(self) -> Qty {
-        self.exec.qty()
+        self.exec().qty()
     }
 
     /// The level's price and size as an [`Exec`].
@@ -50,6 +50,6 @@ impl TargetLevel {
 
     /// The level's quote-currency notional `price · qty`.
     pub fn notional(self) -> Notional {
-        self.exec.notional()
+        self.exec().notional()
     }
 }

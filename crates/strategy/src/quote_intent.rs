@@ -81,12 +81,12 @@ impl QuoteIntent {
 
     /// The quote price.
     pub fn price(&self) -> Price {
-        self.exec.price()
+        self.exec().price()
     }
 
     /// The quote size.
     pub fn qty(&self) -> Qty {
-        self.exec.qty()
+        self.exec().qty()
     }
 
     /// Whether the quote is maker-only (`Alo`).

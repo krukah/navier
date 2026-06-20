@@ -35,8 +35,8 @@ impl ControlRecord {
     pub fn encode(&self) -> Vec<u8> {
         let mut buf = Vec::new();
         Writer::new(&mut buf)
-            .stamps(self.stamps)
-            .u8(self.event.code());
+            .stamps(self.stamps())
+            .u8(self.event().code());
         buf
     }
 

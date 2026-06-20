@@ -47,9 +47,9 @@ impl SegmentHeader {
         W: Write,
     {
         w.write_all(&MAGIC)?;
-        w.write_all(&self.version.to_le_bytes())?;
-        w.write_all(&self.mono_anchor.nanos().to_le_bytes())?;
-        w.write_all(&self.wall_anchor.0.to_le_bytes())
+        w.write_all(&self.version().to_le_bytes())?;
+        w.write_all(&self.mono_anchor().nanos().to_le_bytes())?;
+        w.write_all(&self.wall_anchor().0.to_le_bytes())
     }
 
     pub(crate) fn read_from<R>(r: &mut R) -> Result<Self, RecordError>

@@ -113,30 +113,29 @@ graph TD
 ## 2. The engine spin loop (hot path)
 
 One tick, on the core-pinned engine thread, allocation-free in steady state (RUNTIME §3). Read
-top-to-bottom: the `ingress ring` feeds in, the eight hot stages run **1→8** straight down a single
-column, the `egress ring` publishes, and the control plane (`sign + send`) closes the
-loop back to `ingress` — one venue round-trip per tick (the `↺` node). The **thick border** marks the
-hot path: every stage 1–8 runs on the pinned engine thread. The ingress/egress **rings**
-(parallelograms) are the async↔sync boundary; `sign + send` past egress is `engine` code on the tokio
-side, plain-bordered. Each stage names its owning crate in parentheses **and** in its fill colour;
+top-to-bottom: the `ingress ring` feeds in and the eight hot stages run **1→8** straight down to the
+`egress ring`. Past egress, the control plane (`sign + send`) closes the loop back to `ingress` — one
+venue round-trip per tick — but that arc is off the hot path and lives in the prose, not the diagram.
+Each numbered box is one stage, read as **`verb → Output (crate)`**: a lowercase action, the artifact
+it produces (a `CamelCase` type where one exists, else a plain concept), and the owning crate — which
+is also its fill colour. The **thick border** marks the hot path (every stage 1–8 on the pinned
+engine thread); the ingress/egress **rings** (parallelograms) are the async↔sync boundary.
 `engine::Pipeline` orchestrates.
 
 ```mermaid
 flowchart TB
     ing[/"ingress ring"/]:::kEngine
-    s1["1 · drain ingress (engine)"]:::kEngine
-    s2["2 · apply to book (book)"]:::kSub
-    s3["3 · signals → FeatureSnapshot (signal)"]:::kSub
-    s4["4 · inventory ← own fills (engine)"]:::kEngine
-    s5["5 · strategies → IntentBuf (strategy)"]:::kDecide
-    s6["6 · Allocator → TargetBook (strategy)"]:::kDecide
-    s7["7 · RiskGate → approved book (risk)"]:::kDecide
-    s8["8 · OMS diff → OrderPlan (oms)"]:::kExec
+    s1["1 · drain →<br/>MarketEvents (engine)"]:::kEngine
+    s2["2 · apply →<br/>Book (book)"]:::kSub
+    s3["3 · compute →<br/>FeatureSnapshot (signal)"]:::kSub
+    s4["4 · fold fills →<br/>inventory (engine)"]:::kEngine
+    s5["5 · run →<br/>IntentBuf (strategy)"]:::kDecide
+    s6["6 · allocate →<br/>TargetBook (strategy)"]:::kDecide
+    s7["7 · risk-gate →<br/>approved book (risk)"]:::kDecide
+    s8["8 · diff →<br/>OrderPlan (oms)"]:::kExec
     egr[/"egress ring"/]:::kEngine
-    cp["sign + send (control plane)"]:::kEngine
-    loop(["↺ next tick → ingress (one venue RTT)"]):::kEngine
 
-    ing --> s1 --> s2 --> s3 --> s4 --> s5 --> s6 --> s7 --> s8 --> egr --> cp --> loop
+    ing --> s1 --> s2 --> s3 --> s4 --> s5 --> s6 --> s7 --> s8 --> egr
 
     class s1,s2,s3,s4,s5,s6,s7,s8 kHot
 

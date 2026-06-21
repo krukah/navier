@@ -166,13 +166,23 @@ fn log_event(event: &MarketEvent) {
             price,
             qty,
             ..
-        } => tracing::info!(?asset, ?side, ?price, ?qty, "fill"),
+        } => tracing::info!(
+            asset = asset.index(),
+            ?side,
+            px = price.as_f64(),
+            qty = qty.as_f64(),
+            "fill"
+        ),
         MarketEvent::OwnOrderUpdate {
             asset, cloid, oid, ..
-        } => tracing::debug!(?asset, ?cloid, ?oid, "own order update"),
-        MarketEvent::Bbo { asset, .. } => tracing::trace!(?asset, "bbo"),
-        MarketEvent::L2Snapshot { asset, .. } => tracing::trace!(?asset, "l2 snapshot"),
+        } => tracing::debug!(asset = asset.index(), ?cloid, ?oid, "own order update"),
+        MarketEvent::Bbo { asset, .. } => tracing::trace!(asset = asset.index(), "bbo"),
+        MarketEvent::L2Snapshot { asset, .. } => {
+            tracing::trace!(asset = asset.index(), "l2 snapshot")
+        }
         MarketEvent::Trade { .. } => tracing::trace!("trade print"),
-        MarketEvent::FundingCtx { asset, .. } => tracing::trace!(?asset, "funding ctx"),
+        MarketEvent::FundingCtx { asset, .. } => {
+            tracing::trace!(asset = asset.index(), "funding ctx")
+        }
     }
 }

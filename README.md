@@ -73,6 +73,10 @@ Three durable, literature-grounded edges, each first-class and independently tog
 
 `mark` drives margin/liquidation/TP-SL/uPnL; `oracle` drives funding. Never conflate them.
 
+## Running (operator)
+
+Funding and going live are terminal-native. A `cast` (Foundry) keystore holds the funded **master** key; `navier` signs the Hyperliquid actions with a low-privilege **agent** key that can trade but never withdraw. The full path — fund USDC + ETH on Arbitrum → Bridge2 deposit → testnet faucet (`navier faucet`) → `approveAgent` (`navier agent`) → `navier trade` — is [docs/OPERATIONS.md](./docs/OPERATIONS.md), every step wrapped as a `just` recipe in the repo-root `justfile`. Live params come from `config/trade.toml`, signals from `config/calibration.toml`.
+
 ## Documentation index
 
 Start with the [Design canon](./docs/DECISIONS.md) — the single source of truth — and the [Glossary](./docs/GLOSSARY.md).
@@ -97,6 +101,7 @@ Start with the [Design canon](./docs/DECISIONS.md) — the single source of trut
 | [docs/RISK.md](./docs/RISK.md)                                     | `risk`: pre-trade checks, position/notional/leverage/drawdown limits, the kill switch + connectivity-state machine, rate-limit/open-order-cap awareness, defense-in-depth layering with the venue-side `scheduleCancel`; the target universe (ADR-0005) and its liquidity thresholds + review cadence.              |
 | [docs/RESEARCH.md](./docs/RESEARCH.md)                             | The Rust research workflow and its contract: the `record` on-disk format, `sim` replay through the real code paths, fill/fee/funding/latency modeling, parameter calibration over recorded data in the `research` crate, and the live/sim/research replay-parity CI harness (ADR-0003).                         |
 | [docs/ROADMAP.md](./docs/ROADMAP.md)                               | Implementation sequencing after this docs-first pass: crate buildout order, parity-harness-first milestones, the to-confirm-before-implementation list.                                                                                                                                                                    |
+| [docs/OPERATIONS.md](./docs/OPERATIONS.md)                         | Terminal-native operator runbook (Foundry `cast` + `navier`): create the master keystore, fund USDC+ETH on Arbitrum, Bridge2 deposit, testnet faucet, `approveAgent`, run `navier trade`. The two-key model and the repo-root `justfile`.                                                                                   |
 
 ## Open questions
 

@@ -167,6 +167,7 @@ Domain `{ name:"HyperliquidSignTransaction", version:"1", chainId:421614, verify
 - **Each agent address has its own nonce set** (§nonces). Master starts with 3 API wallets, +2 per sub-account.
 - Agents expire / are pruned on deregistration/expiry/funds-loss. **Do not reuse agent addresses.**
 - **Scaling lever**: spread quoting across multiple agent wallets and/or sub-accounts to (a) widen the effective 100-nonce window, (b) parallelize signing, (c) multiply per-address rate-limit and open-order budgets (§rate-limits). This is a config + Allocator-budget concern, not a hot-path one.
+- **Keystore-native approval**: navier can approve an *externally generated* agent address (`MasterWallet::approve_agent_request_hex`, `navier agent --agent-address 0x..`) — the agent key is created and held outside navier (e.g. a `cast` keystore) and is never generated or printed. Otherwise `navier agent` mints one in-place. Either path leaves the master key the only secret the binary touches. See [OPERATIONS.md](../OPERATIONS.md).
 
 ```rust
 // SKETCH — hyperliquid. Shapes only.
@@ -345,6 +346,8 @@ Reconciliation corrections loop back through the **ingress ring** as `MarketEven
 | `fundingHistory`                    | `[{coin, fundingRate, premium, time}]`               | CARRY research/seed                  |
 | `predictedFundings`                 | cross-venue predicted rates + nextFundingTime        | CARRY                                |
 | `perpsAtOpenInterestCap`            | OI-capped perps                                      | risk gate (avoid capped names)       |
+
+**Testnet faucet (operator, onboarding).** `POST /info {type:"claimDrip", user:<addr>}` — **unsigned** — credits 1,000 mock USDC to `user`, gated venue-side by a prior **mainnet** deposit on the same address (anti-sybil). Testnet only. Wired as `hyperliquid::claim_drip` / `navier faucet`; full operator runbook in [OPERATIONS.md](../OPERATIONS.md).
 
 ---
 

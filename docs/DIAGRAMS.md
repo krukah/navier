@@ -536,3 +536,51 @@ flowchart TB
     classDef kHot stroke-width:3px;
     classDef kGhost stroke-dasharray:4 3;
 ```
+
+---
+
+## 9. The operator path (fund → authorize → run)
+
+How an empty wallet becomes a live bot ([OPERATIONS.md](./OPERATIONS.md)). Two tools, one seam:
+**cast** owns Arbitrum custody + on-chain (uncoloured nodes — external to navier); **navier** (`app`,
+yellow) signs the Hyperliquid actions; the venue is purple. The master key lives in a `cast` keystore
+and is decrypted for exactly one call (`approveAgent`); the bot then runs on the low-privilege agent
+key (trades, cannot withdraw). The **mainnet deposit is the gate** that unlocks the testnet faucet.
+
+```mermaid
+flowchart TB
+    subgraph ext["external — not navier (cast owns custody + on-chain)"]
+        direction TB
+        cb["CEX (Coinbase)<br/>→ USDC + ETH on Arbitrum"]
+        ks(["cast keystore<br/>master key · encrypted"])
+        br["Bridge2 · Arbitrum<br/>USDC transfer"]
+    end
+    subgraph nav["navier · app CLI"]
+        direction TB
+        agt["navier agent --agent-address<br/>approveAgent · master-signed"]:::kApp
+        fau["navier faucet<br/>claimDrip · unsigned"]:::kApp
+        trd["navier trade<br/>live MM loop · agent-signed"]:::kApp
+    end
+    hl["Hyperliquid<br/>account + /exchange"]:::kVenue
+
+    cb -->|"withdraw · Arbitrum network"| ks
+    ks -->|"cast send: USDC → Bridge2"| br
+    br -->|"mainnet deposit — unlocks faucet"| hl
+    ks -->|"decrypt master · one call"| agt
+    agt -->|"authorizes agent key"| hl
+    fau -->|"1,000 mock USDC · testnet"| hl
+    hl -->|"funded + agent live"| trd
+    trd -->|"agent-signed orders"| hl
+
+    classDef kBase fill:#e3e6ea,stroke:#5f6368,color:#102a43;
+    classDef kSub fill:#b2dfdb,stroke:#00897b,color:#102a43;
+    classDef kVenue fill:#d1c4e9,stroke:#5e35b1,color:#102a43;
+    classDef kDecide fill:#c8e6c9,stroke:#2e7d32,color:#102a43;
+    classDef kExec fill:#ffe0b2,stroke:#ef6c00,color:#102a43;
+    classDef kEngine fill:#bbdefb,stroke:#1565c0,color:#102a43;
+    classDef kSim fill:#f8bbd0,stroke:#c2185b,color:#102a43;
+    classDef kApp fill:#fff3b0,stroke:#f9a825,color:#102a43;
+    classDef kResearch fill:#d7ccc8,stroke:#6d4c41,color:#3e2723;
+    classDef kHot stroke-width:3px;
+    classDef kGhost stroke-dasharray:4 3;
+```

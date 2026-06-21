@@ -23,7 +23,7 @@ use engine::{Pipeline, Spinner, egress, ingress};
 use hyperliquid::{ActionSender, AgentWallet, DeadMansSwitch, Execution, Network};
 use signal::SubstrateConfig;
 use strategy::MicropriceMaker;
-use venue::ExecutionSink;
+use venue::{ExecutionSink, MarketEvent};
 
 use crate::calibration::Calibration;
 use crate::clock::{MonoClock, SystemWall};
@@ -98,6 +98,7 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
         let coins = reader_universe.coins();
         let resolve = move |coin: &str| reader_universe.resolve(coin);
         hyperliquid::Reader::new(resolve, MonoClock::new(), SystemWall, move |event| {
+            log_event(&event);
             let _ = ingress_tx.push(event);
         })
         .with_user(account)
@@ -134,6 +135,9 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
                     }
                 }
                 _ = poll.tick() => egress_rx.by_ref().for_each(|plan| {
+                    if !plan.is_empty() {
+                        tracing::debug!(actions = plan.actions.len(), "submitting order plan");
+                    }
                     let _ = execution
                         .submit(&plan)
                         .inspect_err(|error| tracing::warn!(%error, "execution submit"));
@@ -145,4 +149,27 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
     // Transport: drain the signed-request channel and send over WS post / REST. Runs until the
     // channel closes; keeps the process alive.
     sender.run().await.map_err(anyhow::Error::from)
+}
+
+/// Log inbound events at the control-plane edge (the reader task — **never** the spin loop): our
+/// own fills at `info`, our own order-state changes at `debug`, raw market data at `trace`. Tune
+/// with `RUST_LOG` — `info` for fills + lifecycle (default), `debug` to add quoting, `trace` for
+/// the full feed.
+fn log_event(event: &MarketEvent) {
+    match event {
+        MarketEvent::OwnFill {
+            asset,
+            side,
+            price,
+            qty,
+            ..
+        } => tracing::info!(?asset, ?side, ?price, ?qty, "fill"),
+        MarketEvent::OwnOrderUpdate {
+            asset, cloid, oid, ..
+        } => tracing::debug!(?asset, ?cloid, ?oid, "own order update"),
+        MarketEvent::Bbo { asset, .. } => tracing::trace!(?asset, "bbo"),
+        MarketEvent::L2Snapshot { asset, .. } => tracing::trace!(?asset, "l2 snapshot"),
+        MarketEvent::Trade { .. } => tracing::trace!("trade print"),
+        MarketEvent::FundingCtx { asset, .. } => tracing::trace!(?asset, "funding ctx"),
+    }
 }

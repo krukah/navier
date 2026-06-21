@@ -21,3 +21,7 @@ __pycache__/
 
 # Claude Code session-local scheduler lock
 .claude/scheduled_tasks.lock
+
+# Credential env files (private keys) — sourced before live commands, NEVER committed.
+.env
+.env.*

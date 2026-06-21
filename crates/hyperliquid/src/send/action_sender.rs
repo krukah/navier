@@ -76,22 +76,20 @@ impl ActionSender {
             tokio::select! {
                 request = self.egress.recv(), if self.inflight < MAX_INFLIGHT => match request {
                     Some(request) => {
-                        let frame = post_frame(self.next_id, &request);
-                        self.next_id += 1;
-                        ws.send(Message::Text(frame))
+                        let id = self.next_id;
+                        ws.send(Message::Text(post_frame(id, &request)))
                             .await
                             .map_err(|e| VenueError::Transport(e.to_string()))?;
+                        self.next_id += 1;
                         self.inflight += 1;
+                        tracing::debug!(id, "post sent");
                     }
                     None => return Ok(()),
                 },
                 message = ws.next() => match message {
                     Some(Ok(Message::Text(text))) => {
                         self.inflight = self.inflight.saturating_sub(1);
-                        match post_response_id(&text) {
-                            Some(id) => tracing::debug!(id, "post response"),
-                            None => tracing::debug!(frame = %text, "post response (unparsed)"),
-                        }
+                        log_post_response(&text);
                     }
                     Some(Ok(_)) => {}
                     Some(Err(e)) => return Err(VenueError::Transport(e.to_string())),
@@ -129,13 +127,76 @@ fn post_frame(id: u64, request: &ExchangeRequest) -> String {
     serde_json::to_string(&PostRequest::new(id, request.clone())).unwrap_or_default()
 }
 
-/// The `id` of a WS `post`-channel response, for inflight correlation. The frame is
-/// `{"channel":"post","data":{"id":n,"response":{…}}}` — **TODO-VERIFY** the exact response shape and
-/// the accept/reject payload against the live venue; the authoritative order state still arrives via
-/// `orderUpdates` on the read path.
-fn post_response_id(text: &str) -> Option<u64> {
-    let value: serde_json::Value = serde_json::from_str(text).ok()?;
-    value.get("data")?.get("id")?.as_u64()
+/// One order's outcome parsed from a `post` response. The exact envelope is **TODO-VERIFY**, so the
+/// parse is defensive: it recurses to the `statuses` array (order action) and also catches a
+/// top-level `{"status":"err",…}`. Authoritative order state still arrives via `orderUpdates`.
+#[derive(Debug, PartialEq)]
+enum Outcome {
+    Resting(u64),
+    Filled,
+    Rejected(String),
+}
+
+/// The correlation id and per-order outcomes of a WS `post`-channel response
+/// (`{"channel":"post","data":{"id":n,"response":{…}}}`).
+fn post_outcomes(text: &str) -> (Option<u64>, Vec<Outcome>) {
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(text) else {
+        return (None, Vec::new());
+    };
+    let id = value
+        .pointer("/data/id")
+        .and_then(serde_json::Value::as_u64);
+    let mut outcomes = Vec::new();
+    collect(&value, &mut outcomes);
+    (id, outcomes)
+}
+
+/// Walk the response to the order `statuses` (or a top-level error), pushing each outcome.
+fn collect(value: &serde_json::Value, out: &mut Vec<Outcome>) {
+    if let Some(statuses) = value.get("statuses").and_then(serde_json::Value::as_array) {
+        for status in statuses {
+            if let Some(oid) = status
+                .pointer("/resting/oid")
+                .and_then(serde_json::Value::as_u64)
+            {
+                out.push(Outcome::Resting(oid));
+            } else if status.get("filled").is_some() {
+                out.push(Outcome::Filled);
+            } else if let Some(error) = status.get("error").and_then(serde_json::Value::as_str) {
+                out.push(Outcome::Rejected(error.to_string()));
+            }
+        }
+        return;
+    }
+    if value.get("status").and_then(serde_json::Value::as_str) == Some("err")
+        && let Some(error) = value.get("response").and_then(serde_json::Value::as_str)
+    {
+        out.push(Outcome::Rejected(error.to_string()));
+        return;
+    }
+    match value {
+        serde_json::Value::Object(map) => map.values().for_each(|c| collect(c, out)),
+        serde_json::Value::Array(items) => items.iter().for_each(|c| collect(c, out)),
+        _ => {}
+    }
+}
+
+/// Log a `post` response so order outcomes are traceable: **rejections at `warn`** (the venue's
+/// reason, visible at the default level), rests at `debug`, fills at `info`; an unrecognized frame
+/// logs raw at `debug`.
+fn log_post_response(text: &str) {
+    let (id, outcomes) = post_outcomes(text);
+    if outcomes.is_empty() {
+        tracing::debug!(?id, frame = %text, "post response (unclassified)");
+        return;
+    }
+    for outcome in outcomes {
+        match outcome {
+            Outcome::Resting(oid) => tracing::debug!(?id, oid, "order resting"),
+            Outcome::Filled => tracing::info!(?id, "order filled (post ack)"),
+            Outcome::Rejected(reason) => tracing::warn!(?id, %reason, "venue rejected order"),
+        }
+    }
 }
 
 // Leaf-private helpers (`post_frame`/`post_response_id`) are tested inline — the `src/tests/` tree
@@ -166,13 +227,24 @@ mod tests {
     }
 
     #[test]
-    fn post_response_id_extracts_the_correlation_id() {
-        let response = r#"{"channel":"post","data":{"id":42,"response":{"type":"action"}}}"#;
-        assert_eq!(post_response_id(response), Some(42));
-        assert_eq!(post_response_id("not json"), None);
+    fn post_outcomes_extracts_id_and_classifies_each_status() {
+        let resting = r#"{"channel":"post","data":{"id":42,"response":{"type":"action","payload":{"status":"ok","response":{"type":"order","data":{"statuses":[{"resting":{"oid":777}}]}}}}}}"#;
         assert_eq!(
-            post_response_id(r#"{"channel":"subscriptionResponse"}"#),
-            None
+            post_outcomes(resting),
+            (Some(42), vec![Outcome::Resting(777)])
         );
+
+        let rejected = r#"{"channel":"post","data":{"id":7,"response":{"payload":{"status":"ok","response":{"type":"order","data":{"statuses":[{"error":"Price must be divisible by tick size."}]}}}}}}"#;
+        assert_eq!(
+            post_outcomes(rejected),
+            (
+                Some(7),
+                vec![Outcome::Rejected(
+                    "Price must be divisible by tick size.".to_string()
+                )]
+            )
+        );
+
+        assert_eq!(post_outcomes("not json"), (None, Vec::new()));
     }
 }

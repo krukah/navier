@@ -11,6 +11,7 @@ use crate::ModifyTarget;
 use crate::OrderAction;
 use crate::OrderWire;
 use crate::Tif;
+use crate::round_px;
 use crate::wire_decimal;
 
 /// Map one instrument's [`OrderPlan`] into the HL [`L1Action`]s that realize it. The plan is
@@ -50,7 +51,7 @@ fn wire(asset: AssetId, order: &PlaceOrder) -> OrderWire {
     OrderWire::new(
         asset.index(),
         order.side.is_buy(),
-        wire_decimal(order.exec.price().mantissa()),
+        wire_decimal(round_px(order.exec.price().mantissa(), order.side.is_buy())),
         wire_decimal(order.exec.qty().mantissa()),
         order.reduce_only,
         Tif::Alo,

@@ -13,6 +13,20 @@ mod wire_decimal {
         assert_eq!(wire_decimal(0), "0");
     }
 
+    /// Round to HL's 5 significant figures, directionally (bid floors, ask ceils — never crosses).
+    #[test]
+    fn round_px_to_five_sig_figs_directionally() {
+        use crate::round_px;
+        // 1730.847 (7 sig figs): bid floors to 1730.8, ask ceils to 1730.9.
+        assert_eq!(round_px(173_084_700_000, true), 173_080_000_000);
+        assert_eq!(round_px(173_084_700_000, false), 173_090_000_000);
+        // already ≤5 sig figs → unchanged (idempotent), either direction.
+        assert_eq!(round_px(173_080_000_000, true), 173_080_000_000);
+        // integer price (BTC 100000) passes through.
+        assert_eq!(round_px(10_000_000_000_000, false), 10_000_000_000_000);
+        assert_eq!(round_px(0, true), 0);
+    }
+
     /// `wire_decimal` is the exact inverse of `base`'s venue-string parse — this is the contract
     /// that keeps the two scales locked together regardless of `base::SCALE_DECIMALS`.
     #[test]

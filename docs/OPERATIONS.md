@@ -152,3 +152,32 @@ navier trade testnet
   the command, not the key. It is only needed for `deposit` and `agent`.
 - The agent key is low-privilege but still rotate it if leaked: mint a fresh agent and re-`approveAgent`;
   the old one keeps working until you cancel it, so revoke deliberately.
+
+---
+
+## 5. Logs & RUST_LOG
+
+Logs go to **stderr** (stdout stays clean for data); level via `RUST_LOG` (default `info`); pretty on a
+TTY, JSON when piped (`NAVIER_LOG_FORMAT=pretty|json` forces it). Two crates emit: the binary is crate
+**`navier`** (lifecycle, quoting, fills) and the venue is crate **`hyperliquid`** (connection + the
+venue's order responses, including **rejections**). Target them by those names — *not* the package name
+`app`. A **bare level** (no `=target`) covers both and never mis-targets.
+
+| Goal | `RUST_LOG` |
+| --- | --- |
+| Fills + lifecycle + **rejections** + errors (default) | `info` |
+| + our quoting (order plans, order updates) | `info,navier=debug` |
+| + venue acks (resting oids, `post sent`) | `info,navier=debug,hyperliquid=debug` |
+| Market feed too | `trace` (firehose) |
+| Quiet — errors + rejections only | `warn` |
+
+Two pitfalls, both of which bite a first run:
+- **`navier=trace` hides the venue's rejection** — that log is emitted by the `hyperliquid` crate, so a
+  `navier`-only filter drops it. Use a bare level, or add `hyperliquid`.
+- **`app=…` matches nothing** — the package is `app` but the bin/crate is `navier`.
+
+By level:
+- **warn** — `venue rejected order reason="…"` (the exact venue reason), submit/dead-man errors, the LIVE banner.
+- **info** — your **fills**, `ws connected`, post-ack fills.
+- **debug** — `navier`: `submitting order plan actions=N`, `own order update`; `hyperliquid`: `post sent`, `order resting oid=…`.
+- **trace** — `navier`: every market event (bbo / book / trades / funding).

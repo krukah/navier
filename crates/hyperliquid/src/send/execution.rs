@@ -9,7 +9,9 @@ use venue::{ExecutionSink, OrderAction, OrderPlan, VenueError};
 
 use crate::AgentWallet;
 use crate::ExchangeRequest;
+use crate::L1Action;
 use crate::Nonce;
+use crate::ScheduleCancelAction;
 use crate::translate;
 
 /// The Hyperliquid [`ExecutionSink`]. `submit` runs on the control plane: it translates the plan
@@ -88,6 +90,26 @@ impl<C: WallClock> Execution<C> {
             }
         }
     }
+
+    /// The single signing path: take the agent's next nonce, sign one L1 action, and enqueue it.
+    /// Every action — orders **and** the dead-man's switch — goes through here, so they share one
+    /// strictly-increasing nonce cursor per agent (HYPERLIQUID §4.4); two signers would race it.
+    fn enqueue(&mut self, action: L1Action) -> Result<(), VenueError> {
+        let nonce = self.nonce.next(self.clock.now_unix_ms());
+        let request =
+            ExchangeRequest::sign(&self.wallet, action, nonce, self.vault, self.expires_after)
+                .map_err(|e| VenueError::Rejected(e.to_string()))?;
+        self.egress
+            .try_send(request)
+            .map_err(|e| VenueError::Transport(e.to_string()))
+    }
+
+    /// Sign and enqueue a `scheduleCancel` dead-man's-switch action through the shared signer
+    /// (HYPERLIQUID §10). The liveness task refreshes this on a timer; if the process dies the
+    /// venue cancels every resting order at the armed time — exposure bounded regardless of health.
+    pub fn arm(&mut self, action: ScheduleCancelAction) -> Result<(), VenueError> {
+        self.enqueue(L1Action::ScheduleCancel(action))
+    }
 }
 
 impl<C: WallClock> ExecutionSink for Execution<C> {
@@ -99,16 +121,8 @@ impl<C: WallClock> ExecutionSink for Execution<C> {
             VenueError::Rejected("OrderPlan carries no resolvable AssetId".into())
         })?;
         self.index(plan);
-        let now = self.clock.now_unix_ms();
-        for action in translate(asset, plan) {
-            let nonce = self.nonce.next(now);
-            let request =
-                ExchangeRequest::sign(&self.wallet, action, nonce, self.vault, self.expires_after)
-                    .map_err(|e| VenueError::Rejected(e.to_string()))?;
-            self.egress
-                .try_send(request)
-                .map_err(|e| VenueError::Transport(e.to_string()))?;
-        }
-        Ok(())
+        translate(asset, plan)
+            .into_iter()
+            .try_for_each(|action| self.enqueue(action))
     }
 }

@@ -5,16 +5,17 @@
 //! and runs the reference `MicropriceMaker` over it. **It places real orders**, so it is gated:
 //! it does nothing without `$NAVIER_AGENT_KEY` (the approved agent key) and `$NAVIER_ACCOUNT_ADDRESS`
 //! (the account whose fills/orders we watch), defaults to testnet, and the agent key never appears
-//! on the CLI. The `scheduleCancel` dead-man's switch shares the agent's nonce cursor with
-//! `Execution`, so it is wired through one signing authority in a follow-up; this cut is the order
-//! path. The pinned/isolated busy-spin thread is the Sleep/park fallback here (RUNTIME).
+//! on the CLI. The control-plane task that drains the egress ring also refreshes the `scheduleCancel`
+//! dead-man's switch (HYPERLIQUID §10) — both signed through the **one** `Execution` (a single agent
+//! nonce cursor), so a dead process leaves no unmanaged orders. The pinned/isolated busy-spin thread
+//! is the Sleep/park fallback here (RUNTIME).
 
 use std::time::Duration;
 
 use anyhow::{Context, Result};
-use base::{AssetId, Pxx, Qty, StrategyId};
+use base::{AssetId, Pxx, Qty, StrategyId, WallClock};
 use engine::{Pipeline, Spinner, egress, ingress};
-use hyperliquid::{ActionSender, AgentWallet, Execution, Network};
+use hyperliquid::{ActionSender, AgentWallet, DeadMansSwitch, Execution, Network};
 use oms::Oms;
 use risk::Limits;
 use strategy::{Budget, MicropriceMaker, MmParams};
@@ -22,6 +23,12 @@ use venue::ExecutionSink;
 
 use crate::clock::{MonoClock, SystemWall};
 use crate::session::network_universe;
+
+/// Schedule all-orders-cancel this far out, refreshed comfortably inside it (and above the venue's
+/// ≥5s scheduleCancel spacing floor) so the dead-man's switch always sits in the future while we're
+/// alive, and fires within ~`LEAD` of an unclean death (HYPERLIQUID §10).
+const DEAD_MAN_LEAD_MS: u64 = 15_000;
+const DEAD_MAN_REFRESH: Duration = Duration::from_secs(6);
 
 fn px(v: f64) -> Pxx {
     Pxx::from_mantissa((v * 1e8) as i64)
@@ -100,17 +107,29 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
         }
     });
 
-    // Control plane: drain the egress ring and sign+enqueue each plan (Execution is sync; the wire
-    // send is the ActionSender's async job).
+    // Control plane: ONE task owns Execution — the single signer/nonce. It both drains the egress
+    // ring (orders) and refreshes the scheduleCancel dead-man's switch on a timer (HYPERLIQUID §10);
+    // both sign through the same nonce cursor. If this process dies, the venue cancels every resting
+    // order ~DEAD_MAN_LEAD_MS later, exposure bounded regardless of process health.
+    let mut dead_man = DeadMansSwitch::new(DEAD_MAN_LEAD_MS);
     tokio::spawn(async move {
+        let mut refresh = tokio::time::interval(DEAD_MAN_REFRESH);
+        let mut poll = tokio::time::interval(Duration::from_millis(1));
         loop {
-            // Drain the whole available batch, then yield — one ring poll per idle wait.
-            egress_rx.by_ref().for_each(|plan| {
-                let _ = execution
-                    .submit(&plan)
-                    .inspect_err(|error| tracing::warn!(%error, "execution submit"));
-            });
-            tokio::time::sleep(Duration::from_millis(1)).await;
+            tokio::select! {
+                _ = refresh.tick() => {
+                    if let Some(action) = dead_man.refresh(SystemWall.now_unix_ms()) {
+                        let _ = execution
+                            .arm(action)
+                            .inspect_err(|error| tracing::warn!(%error, "dead-man's switch"));
+                    }
+                }
+                _ = poll.tick() => egress_rx.by_ref().for_each(|plan| {
+                    let _ = execution
+                        .submit(&plan)
+                        .inspect_err(|error| tracing::warn!(%error, "execution submit"));
+                }),
+            }
         }
     });
 

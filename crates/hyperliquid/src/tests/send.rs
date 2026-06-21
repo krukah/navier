@@ -208,6 +208,31 @@ mod execution {
         let err = exec.submit(&plan).unwrap_err();
         assert!(matches!(err, VenueError::Transport(_)));
     }
+
+    #[test]
+    fn arm_signs_a_schedule_cancel_through_the_shared_nonce_cursor() {
+        let (tx, mut rx) = mpsc::channel(8);
+        let mut exec = sink(tx);
+        // An order takes the first nonce off the agent's cursor...
+        exec.submit(&OrderPlan {
+            actions: vec![OrderAction::Place(vec![place(1)])],
+        })
+        .unwrap();
+        assert_eq!(rx.try_recv().unwrap().nonce(), 1_700_000_000_000);
+        // ...and arming the dead-man's switch takes the next nonce from the SAME cursor.
+        exec.arm(crate::ScheduleCancelAction::new(Some(1_700_000_015_000)))
+            .unwrap();
+        let armed = rx.try_recv().unwrap();
+        assert_eq!(
+            armed.nonce(),
+            1_700_000_000_001,
+            "shared, strictly-increasing nonce"
+        );
+        assert_eq!(
+            serde_json::to_value(&armed).unwrap()["action"]["type"],
+            "scheduleCancel"
+        );
+    }
 }
 
 mod nonce {

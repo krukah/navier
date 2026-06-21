@@ -122,13 +122,16 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
     // order ~lead later, exposure bounded regardless of process health.
     let mut dead_man = DeadMansSwitch::new(config.dead_man_lead_ms());
     let refresh_period = config.dead_man_refresh();
+    let dead_man_enabled = config.dead_man_enabled();
     tokio::spawn(async move {
         let mut refresh = tokio::time::interval(refresh_period);
         let mut poll = tokio::time::interval(Duration::from_millis(1));
         loop {
             tokio::select! {
                 _ = refresh.tick() => {
-                    if let Some(action) = dead_man.refresh(SystemWall.now_unix_ms()) {
+                    if dead_man_enabled
+                        && let Some(action) = dead_man.refresh(SystemWall.now_unix_ms())
+                    {
                         let _ = execution
                             .arm(action)
                             .inspect_err(|error| tracing::warn!(%error, "dead-man's switch"));

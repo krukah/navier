@@ -39,5 +39,8 @@ size_tol  = 0.001
 
 # The scheduleCancel dead-man's switch — cancel-all if the process dies (HYPERLIQUID §10).
 [dead_man]
+enabled      = false   # OFF: HL gates scheduleCancel behind $1M traded volume; a fresh account
+                       # can't arm it (every attempt is rejected). Flip to true once the account
+                       # qualifies. Defaults to true when omitted.
 lead_ms      = 15000   # schedule the cancel this far out
 refresh_secs = 6       # re-arm this often (must clear the venue's 5s spacing floor)

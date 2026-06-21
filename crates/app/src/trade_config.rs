@@ -69,8 +69,15 @@ struct OmsCfg {
 
 #[derive(Debug, Deserialize)]
 struct DeadMan {
+    #[serde(default = "default_true")]
+    enabled: bool,
     lead_ms: u64,
     refresh_secs: u64,
+}
+
+/// `enabled` defaults to true when the config omits it — the dead-man's switch is on by default.
+fn default_true() -> bool {
+    true
 }
 
 impl TradeConfig {
@@ -115,6 +122,12 @@ impl TradeConfig {
     /// The OMS no-churn tolerance band.
     pub(crate) fn oms(&self) -> Oms {
         Oms::new(px(self.oms.price_tol), qty(self.oms.size_tol))
+    }
+
+    /// Whether to arm the dead-man's switch at all. HL volume-gates `scheduleCancel` (≥ $1M traded),
+    /// so a fresh account must disable it or every arm is rejected.
+    pub(crate) fn dead_man_enabled(&self) -> bool {
+        self.dead_man.enabled
     }
 
     /// How far out to schedule the dead-man's cancel.

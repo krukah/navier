@@ -147,9 +147,10 @@ impl Oms {
     }
 
     fn alloc_cloid(&mut self) -> Cloid {
-        let cloid = Cloid::new(self.next_cloid);
+        // Pre-increment: cloids start at 1. HL rejects a zero cloid ("A nonzero cloid is required
+        // for each order"), so the cursor must never hand out 0.
         self.next_cloid += 1;
-        cloid
+        Cloid::new(self.next_cloid)
     }
 }
 

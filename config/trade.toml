@@ -15,8 +15,8 @@ coins = ["ETH"]
 
 # The MM quote ladder (MicropriceMaker / MmParams).
 [strategy]
-half_spread = 1.0    # nearest rung this far off the microprice (price units = USDC)
-step        = 1.0    # each deeper rung this much further out
+half_spread = 0.1    # nearest rung this far off the microprice (price units = USDC) — ~touch on ETH
+step        = 0.1    # each deeper rung this much further out (ETH ticks at 0.1 near $1700)
 levels      = 3      # rungs per side
 size        = 0.01   # per-rung size (ETH) — ≈ $17, above the $10 min-notional
 

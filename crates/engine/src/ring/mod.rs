@@ -4,12 +4,12 @@
 
 mod egress_rx;
 mod egress_tx;
-mod rx;
+mod ingress_rx;
+mod ingress_tx;
 mod spsc;
-mod tx;
 
 pub use egress_rx::*;
 pub use egress_tx::*;
-pub use rx::*;
+pub use ingress_rx::*;
+pub use ingress_tx::*;
 pub use spsc::*;
-pub use tx::*;

@@ -1,28 +1,33 @@
 # navier — operator runbook (Foundry-native). Requires `cast` (Foundry) and the `navier` binary;
 # `just` itself is optional sugar over the commands. Full story: docs/OPERATIONS.md.
 #
-# Key model: cast owns the Arbitrum on-chain + custody; navier owns the Hyperliquid-API actions
-# (approveAgent, faucet, trade). The master key lives only in a cast keystore — recipes that need it
-# decrypt on demand and pass it for a single command, never persisting it.
+# Key model: cast does the Arbitrum on-chain; navier signs the Hyperliquid-API actions
+# (approveAgent, faucet, trade). Keys are raw hex in the environment — export them from a password
+# manager (or a git-ignored .env, auto-loaded below). Two keys, two privilege levels:
+#   NAVIER_MASTER_KEY       funded, can withdraw — needed only for `deposit` and `agent-*`
+#   NAVIER_AGENT_KEY        trades, cannot withdraw — the bot runs on it
+#   NAVIER_ACCOUNT_ADDRESS  the master address (what the bot watches; where funds live)
+# Keep the MASTER key out of .env — export it per-session from your password manager. The agent key
+# (no withdraw) in .env is fine. Prefer encrypted keystores instead? swap "$NAVIER_MASTER_KEY" for
+# "--account <name>", or set NAVIER_MASTER_KEY from `cast wallet decrypt-keystore <name>`.
 
 set dotenv-load                                           # load ./.env (NAVIER_AGENT_KEY, …) if present
 
 rpc      := env_var_or_default("ARB_RPC_URL", "https://arb1.arbitrum.io/rpc")
 usdc     := "0xaf88d065e77c8cC2239327C5EDb3A432268e5831" # native USDC (Circle), Arbitrum One, 6 decimals
 bridge   := "0x2df1c51e09aecf9cacb7bc98cb1742757f163df7" # HL Bridge2 — run `just bridge` and verify before depositing
-keystore := env_var_or_default("NAVIER_KEYSTORE", "navier-master")
 
 # list the recipes
 default:
     @just --list
 
-# import a funded private key into an encrypted cast keystore (prompts for key + password)
-keystore-new:
-    cast wallet import {{keystore}} --interactive
+# generate a fresh keypair (Address + Private key) — copy the private key into your password manager
+key-new:
+    cast wallet new
 
-# the master account address held in the keystore (this is NAVIER_ACCOUNT_ADDRESS)
+# the master account address derived from $NAVIER_MASTER_KEY (this is NAVIER_ACCOUNT_ADDRESS)
 addr:
-    @cast wallet address --account {{keystore}}
+    @cast wallet address --private-key "$NAVIER_MASTER_KEY"
 
 # ETH (gas) + USDC balances of the master account on Arbitrum
 balances:
@@ -39,27 +44,22 @@ bridge:
 # deposit WHOLE USDC into Hyperliquid via Bridge2 (a plain transfer). e.g. `just deposit 10`
 deposit whole_usdc:
     @echo "depositing {{whole_usdc}} USDC to Bridge2 {{bridge}} — verify the address with: just bridge"
-    cast send --rpc-url {{rpc}} --account {{keystore}} \
+    cast send --rpc-url {{rpc}} --private-key "$NAVIER_MASTER_KEY" \
         {{usdc}} "transfer(address,uint256)" {{bridge}} $(( {{whole_usdc}} * 1000000 ))
 
-# generate a fresh agent keypair into its own encrypted keystore (its key is never printed)
-agent-new name="navier-agent":
-    cast wallet new ~/.foundry/keystores {{name}} -p
+# authorize the agent ($NAVIER_AGENT_KEY) under the master ($NAVIER_MASTER_KEY); the agent key never leaves env
+agent-approve network="testnet" name="navier":
+    navier agent {{network}} --name {{name}} \
+        --agent-address $(cast wallet address --private-key "$NAVIER_AGENT_KEY") --submit
 
-# authorize an EXTERNAL agent address (its key stays in your keystore). e.g. `just agent-approve 0xABC…`
-agent-approve agent_address network="testnet" name="navier":
-    NAVIER_MASTER_KEY=$(cast wallet decrypt-keystore {{keystore}}) \
-        navier agent {{network}} --name {{name}} --agent-address {{agent_address}} --submit
-
-# OR mint+approve in one step (navier generates and prints the agent key)
+# OR mint+approve in one step (navier generates and prints a fresh agent key)
 agent-mint network="testnet" name="navier":
-    NAVIER_MASTER_KEY=$(cast wallet decrypt-keystore {{keystore}}) \
-        navier agent {{network}} --name {{name}} --submit
+    navier agent {{network}} --name {{name}} --submit
 
 # claim the testnet faucet (1,000 mock USDC) for $NAVIER_ACCOUNT_ADDRESS
 faucet network="testnet":
     navier faucet {{network}}
 
-# run the live MM loop (NAVIER_AGENT_KEY + NAVIER_ACCOUNT_ADDRESS from ./.env)
+# run the live MM loop (NAVIER_AGENT_KEY + NAVIER_ACCOUNT_ADDRESS from env / ./.env)
 trade network="testnet":
     navier trade {{network}}

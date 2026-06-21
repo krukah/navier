@@ -15,7 +15,7 @@ See also: [`venue/HYPERLIQUID.md`](./venue/HYPERLIQUID.md) (wire details), the r
 ```mermaid
 flowchart LR
   subgraph cast["cast — Arbitrum on-chain + custody"]
-    ks["master keystore<br/>(~/.foundry/keystores)"]
+    ks["master key<br/>(password manager / env)"]
     dep["deposit: USDC transfer → Bridge2"]
   end
   subgraph navier["navier — Hyperliquid API"]
@@ -23,7 +23,7 @@ flowchart LR
     fau["faucet: claimDrip (unsigned)"]
     trd["trade: order flow (agent-signed)"]
   end
-  ks -->|"decrypt on demand"| appr
+  ks -->|"export to env"| appr
   ks --> dep
   dep -->|"unlocks"| fau
   appr -->|"authorizes"| agent["agent key<br/>(trades, cannot withdraw)"]
@@ -37,8 +37,8 @@ flowchart LR
 
 | Key        | Privilege                       | Lives in                      | Touched by                       |
 | ---------- | ------------------------------- | ----------------------------- | -------------------------------- |
-| **master** | full — can withdraw             | a `cast` keystore (encrypted) | `cast` (deposit), `navier agent` |
-| **agent**  | trade only — **cannot withdraw**| `.env` or its own keystore    | `navier trade` (every order)     |
+| **master** | full — can withdraw             | raw hex in your password manager (env), or a `cast` keystore | `cast` (deposit), `navier agent` |
+| **agent**  | trade only — **cannot withdraw**| env / `.env`, or its own keystore | `navier trade` (every order)     |
 
 The master key signs two things, rarely: the deposit (via `cast`) and the one `approveAgent`. The bot
 runs 24/7 on the agent key, whose blast radius is bounded — a leaked agent key cannot drain funds
@@ -59,13 +59,21 @@ runs 24/7 on the agent key, whose blast radius is bounded — a leaked agent key
 
 Each step lists the raw command and the `just` recipe. Defaults assume `keystore := navier-master`.
 
-### 3.1 Create the master keystore
+### 3.1 Create the master key
+
+A keypair is just a random 256-bit number; its address is valid on every EVM chain (the chain is
+chosen when you *send*, not baked into the key). Generate one and put the **private key** in your
+password manager:
 
 ```bash
-cast wallet import navier-master --interactive    # paste a funded key; set a password
-cast wallet address --account navier-master       # → your account address
+cast wallet new                                          # prints an Address + Private key; writes nothing to disk
+export NAVIER_MASTER_KEY=0x...                           # the private key, from your password manager (this session)
+cast wallet address --private-key "$NAVIER_MASTER_KEY"   # → your account address (= NAVIER_ACCOUNT_ADDRESS)
 ```
-`just keystore-new` · `just addr`. The key is encrypted at rest in `~/.foundry/keystores`.
+`just key-new` · `just addr`. Raw keys live in your password manager and are exported to the env only
+when needed; nothing is stored in `~/.foundry`. (Prefer encryption at rest? `cast wallet import
+navier-master --interactive` makes a password-guarded keystore; then pass `--account navier-master`
+instead of `--private-key`, or set `NAVIER_MASTER_KEY=$(cast wallet decrypt-keystore navier-master)`.)
 
 ### 3.2 Fund it on Arbitrum
 
@@ -90,7 +98,7 @@ A deposit is a plain ERC-20 `transfer` of native USDC to **Bridge2** — no appr
 
 ```bash
 just bridge                                       # prints the address + Arbiscan/docs links to eyeball
-cast send --rpc-url https://arb1.arbitrum.io/rpc --account navier-master \
+cast send --rpc-url https://arb1.arbitrum.io/rpc --private-key "$NAVIER_MASTER_KEY" \
   0xaf88d065e77c8cC2239327C5EDb3A432268e5831 "transfer(address,uint256)" \
   0x2df1c51e09aecf9cacb7bc98cb1742757f163df7 10000000   # 10 USDC = 10 * 10^6
 ```
@@ -106,28 +114,28 @@ navier faucet testnet                             # → 1,000 mock USDC, repeata
 
 ### 3.5 Authorize the trading agent
 
-Two paths. **Keystore-native** (preferred — the agent key never touches navier):
+Two paths. **Separate agent key** (preferred — a distinct, low-privilege key; navier only ever sees
+the master to sign the one approval):
 
 ```bash
-cast wallet new ~/.foundry/keystores navier-agent -p          # generate the agent, encrypted
-AGENT_ADDR=$(cast wallet address --account navier-agent)
-NAVIER_MASTER_KEY=$(cast wallet decrypt-keystore navier-master) \
-  navier agent testnet --agent-address $AGENT_ADDR --submit   # master signs approveAgent
+cast wallet new                                              # generate the agent keypair; save its key in your PM
+export NAVIER_AGENT_KEY=0x...                                # the agent private key
+navier agent testnet --agent-address $(cast wallet address --private-key "$NAVIER_AGENT_KEY") --submit
 ```
-`just agent-new` then `just agent-approve $AGENT_ADDR`.
+`just agent-approve` — `NAVIER_MASTER_KEY` (env) signs; the agent address is derived from `NAVIER_AGENT_KEY`.
 
-**Mint-in-place** (navier generates + prints the key — quicker, less hygienic):
+**Mint-in-place** (navier generates + prints a fresh agent key):
 
 ```bash
-NAVIER_MASTER_KEY=$(cast wallet decrypt-keystore navier-master) navier agent testnet --submit
+navier agent testnet --submit            # NAVIER_MASTER_KEY from env
 ```
 `just agent-mint`. Either way, drop `--submit` for a dry run that prints the signed request first.
 
 ### 3.6 Run the live loop
 
 ```bash
-export NAVIER_AGENT_KEY=$(cast wallet decrypt-keystore navier-agent)   # or paste the minted key
-export NAVIER_ACCOUNT_ADDRESS=$(cast wallet address --account navier-master)
+export NAVIER_AGENT_KEY=0x...                                          # the agent key, from your PM (or .env)
+export NAVIER_ACCOUNT_ADDRESS=$(cast wallet address --private-key "$NAVIER_MASTER_KEY")
 navier trade testnet
 ```
 `just trade`. Tunables live in `config/trade.toml` (`--config <path>`); signals in
@@ -138,7 +146,9 @@ navier trade testnet
 ## 4. Secrets
 
 - Put `NAVIER_AGENT_KEY` / `NAVIER_ACCOUNT_ADDRESS` in `./.env` (git-ignored) — `just` auto-loads it.
-- Never put the **master** key in `.env` or a CLI arg. Decrypt it from the keystore for the single
-  `navier agent` call, as above. `navier agent` only ever reads `NAVIER_MASTER_KEY` from the env.
-- The agent key is low-privilege (no withdraw) but still rotate it if leaked: mint a fresh agent and
-  re-`approveAgent`; the old one keeps working until you cancel it, so revoke deliberately.
+  The agent key can't withdraw, so `.env` is acceptable.
+- Keep the **master** key out of `.env`, out of CLI args, and out of shell history — `export` it from
+  your password manager per session (`export NAVIER_MASTER_KEY=$(<pm-cli> read …)`), so history records
+  the command, not the key. It is only needed for `deposit` and `agent`.
+- The agent key is low-privilege but still rotate it if leaked: mint a fresh agent and re-`approveAgent`;
+  the old one keeps working until you cancel it, so revoke deliberately.

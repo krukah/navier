@@ -64,4 +64,18 @@ impl MasterWallet {
         let (action, signature) = self.approve_agent(agent, name, nonce)?;
         Ok(ApproveAgentRequest::new(action, nonce, signature))
     }
+
+    /// As [`approve_agent_request`](Self::approve_agent_request), but parse `agent` from a 0x-hex
+    /// string — an **externally generated** agent address (e.g. `cast wallet new`), so the agent's
+    /// private key never touches navier. The operator approves an address they alone hold the key
+    /// for; the bot later runs on that key. Keeps the master the only key this binary sees here.
+    pub fn approve_agent_request_hex(
+        &self,
+        agent: &str,
+        name: &str,
+        nonce: u64,
+    ) -> Result<ApproveAgentRequest, SignError> {
+        let agent = agent.parse().map_err(SignError::parse)?;
+        self.approve_agent_request(agent, name, nonce)
+    }
 }

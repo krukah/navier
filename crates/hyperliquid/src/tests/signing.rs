@@ -57,6 +57,24 @@ mod master_wallet {
             28,
         );
     }
+
+    /// The keystore-native path (approve an externally generated agent by 0x-hex) must produce a
+    /// byte-identical signed request to the typed path — same action, nonce, and signature.
+    #[test]
+    fn hex_agent_address_matches_the_typed_path() {
+        let master = MasterWallet::from_hex(KEY, Network::Testnet).unwrap();
+        let typed = master
+            .approve_agent_request(agent(), "navier", 1_700_000_000_000)
+            .unwrap();
+        let hex = master
+            .approve_agent_request_hex(
+                "0x1719884eb866cb12b2287399b15f7db5e7d775ea",
+                "navier",
+                1_700_000_000_000,
+            )
+            .unwrap();
+        assert_eq!(typed.to_pretty_json(), hex.to_pretty_json());
+    }
 }
 
 mod agent_wallet {

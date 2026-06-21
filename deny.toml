@@ -9,7 +9,10 @@ yanked = "deny"
 # RUSTSEC-2025-0141: bincode is "unmaintained" — the team ceased development for
 # non-technical reasons and considers it complete; it is not a vulnerability. Pulled
 # transitively by polars (polars-utils). Offline research dep only, never on the live path.
-ignore = ["RUSTSEC-2025-0141"]
+# RUSTSEC-2024-0436 (paste) / RUSTSEC-2026-0173 (proc-macro-error2): both "unmaintained",
+# not vulnerabilities. Pulled transitively by alloy's signing stack (alloy-primitives and
+# alloy-sol-macro → alloy-signer-local) — unavoidable until alloy migrates off them.
+ignore = ["RUSTSEC-2025-0141", "RUSTSEC-2024-0436", "RUSTSEC-2026-0173"]
 
 [licenses]
 version = 2

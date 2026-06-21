@@ -1,12 +1,12 @@
 # research
 
 Fixtures and capture helpers for the Rust research layer. The research **code** is the
-[`research`](../crates/research) crate (binary `navier-research`); this directory now holds only
+[`research`](../crates/research) crate (binary `research`); this directory now holds only
 the committed parity fixture and the capture script.
 
 > **Note (2026-06-19).** This was the Python side of ADR-0003. The calibration/research tools were
 > ported to Rust for one toolchain — see [`docs/RESEARCH.md`](../docs/RESEARCH.md). `navier`
-> (live/record/replay/signals) and `navier-research`
+> (live/record/replay/signals) and `research`
 > (calibrate/transcode/scan/vpin/microprice/viz) replace them — no Python remains.
 
 ## Layout
@@ -16,7 +16,7 @@ the committed parity fixture and the capture script.
   Read by both the Rust parity gate and the `research` crate's tests.
 - [`capture.sh`](./capture.sh) — records the public mainnet WS to a journal (wraps `navier record`;
   no signing — inside the BUILD.md stop line).
-- [`../figures/`](../figures/) — signal figures from `navier-research viz` (the
+- [`../figures/`](../figures/) — signal figures from `research viz` (the
   [`viz`](../crates/research/src/viz) module) over a `navier signals` CSV — hand-authored SVG, with
   `resvg` + `gif` for the animated versions. The published `*.svg` the docs embed are **committed**;
   the bulky `*.png`/`*.gif` renders alongside them are gitignored scratch. Documentation visuals; not
@@ -36,7 +36,7 @@ cargo run -p research -- calibrate <session>.journal /tmp/sig.csv       # → su
 OFI impact slope `β`/R² (§4.4) from the signals CSV. **Calibrate on mainnet** (real flow) — testnet
 liquidity is too thin to fit on.
 
-Other `navier-research` subcommands:
+Other `research` subcommands:
 
 ```sh
 cargo run -p research -- transcode <session>.journal data/lake --assets BTC,ETH,SOL  # journal → Parquet lake

@@ -1,7 +1,7 @@
 //! The `signals` and `archive` subcommands: replay recorded data through the shared
 //! signal `Substrate` and write the **recorded Rust signal output** as CSV (SIGNALS §9.3) —
 //! the parity contract and the calibration input. Both producers share one schema so
-//! `navier-research calibrate` reads one format regardless of source.
+//! `research calibrate` reads one format regardless of source.
 
 use std::io::{BufRead, BufReader, BufWriter, Write};
 use std::path::PathBuf;
@@ -92,7 +92,7 @@ fn archive_files(dir: &str, coin: &str) -> Result<Vec<PathBuf>> {
     Ok(files)
 }
 
-/// The signal-output CSV header (SIGNALS §9.3). Shared by both producers so `navier-research
+/// The signal-output CSV header (SIGNALS §9.3). Shared by both producers so `research
 /// calibrate` reads one schema regardless of source.
 fn header<W: Write>(w: &mut W) -> std::io::Result<()> {
     writeln!(

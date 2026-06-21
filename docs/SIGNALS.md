@@ -156,7 +156,7 @@ Until calibrated, the substrate may serve `P_micro := P_wmid` as a documented st
 
 ![Microprice − mid vs imbalance](../figures/micro.svg)
 
-_The lean `g = P_micro − M` tracking imbalance `I` off ½ on recorded BTC — bid-heavy ⇒ lean up. This is the `P_wmid` stand-in above, not yet the calibrated `g` table. Via [`navier-research viz`](../crates/research/src/viz)._
+_The lean `g = P_micro − M` tracking imbalance `I` off ½ on recorded BTC — bid-heavy ⇒ lean up. This is the `P_wmid` stand-in above, not yet the calibrated `g` table. Via [`research viz`](../crates/research/src/viz)._
 
 ---
 
@@ -228,7 +228,7 @@ Contemporaneous mid change is linear in OFI:
 
 ![OFI vs contemporaneous mid change](../figures/ofi.svg)
 
-_`ΔP_k` vs `OFI_k` at the recorded cadence; single-interval `ΔP` is mostly zero (grey band), so the gold per-bin means recover the linear slope `β`. Single-interval R² is low by nature — binning is what surfaces it. Recorded BTC (1h), via [`navier-research viz`](../crates/research/src/viz)._
+_`ΔP_k` vs `OFI_k` at the recorded cadence; single-interval `ΔP` is mostly zero (grey band), so the gold per-bin means recover the linear slope `β`. Single-interval R² is low by nature — binning is what surfaces it. Recorded BTC (1h), via [`research viz`](../crates/research/src/viz)._
 
 ---
 
@@ -247,7 +247,7 @@ flow_w = CVD_t − CVD_{t−w}                                   # signed flow o
 
 ![CVD vs price](../figures/cvd.svg)
 
-_`CVD_t` under mid on recorded BTC; a falling CVD beneath a held price is the order-flow divergence PREDICTION reads. Via [`navier-research viz`](../crates/research/src/viz)._
+_`CVD_t` under mid on recorded BTC; a falling CVD beneath a held price is the order-flow divergence PREDICTION reads. Via [`research viz`](../crates/research/src/viz)._
 
 ### 5.2 Aggressor-side sourcing (the parity-critical classifier)
 
@@ -287,7 +287,7 @@ VPIN = Σ_{τ=1..n} | V_τ^S − V_τ^B | / (n · V)
 
 ![VPIN over the volume clock](../figures/vpin.svg)
 
-_VPIN over equal-volume buckets on recorded BTC (mid faint behind); the lead-in is the first buckets filling, threshold crossings are the defensive widen/pull trigger. Via [`navier-research viz`](../crates/research/src/viz)._
+_VPIN over equal-volume buckets on recorded BTC (mid faint behind); the lead-in is the first buckets filling, threshold crossings are the defensive widen/pull trigger. Via [`research viz`](../crates/research/src/viz)._
 
 ---
 
@@ -397,7 +397,7 @@ Beyond the replay-parity harness ([RESEARCH §4.2](./RESEARCH.md), [CONVENTIONS 
 A signal too hot-path-coupled to reimplement faithfully in Python (the stateful OFI accumulator over exact event ordering; the microprice over the exact in-place book; CVD/VPIN over the exact trade tape and aggressor classification) is **recorded** so Python consumes its output rather than forking the definition:
 
 - The transcode step ([RESEARCH §1.3, §4.3](./RESEARCH.md)) materializes the Rust-computed series into `lake/signals/sig=<name>/asset=<a>/dt=…/part-*.parquet`, timestamped with the same three clocks.
-- **Realized:** `navier signals <journal> <out.csv>` is the Rust producer — it folds a recorded session through the shared `signal::Substrate` (`sim::Replay`, the same code live uses) and emits the per-event `FeatureRow` trajectory (microprice/`I^(L)`/OFI/CVD/VPIN/σ). That CSV **is** the authoritative recorded series; `navier-research calibrate` reads it directly to fit the OFI impact slope `β`/R² ([§4.4](#44-price-impact-relation)). The `lake/signals/` Parquet partition is the optional heavier columnar path for multi-day scans.
+- **Realized:** `navier signals <journal> <out.csv>` is the Rust producer — it folds a recorded session through the shared `signal::Substrate` (`sim::Replay`, the same code live uses) and emits the per-event `FeatureRow` trajectory (microprice/`I^(L)`/OFI/CVD/VPIN/σ). That CSV **is** the authoritative recorded series; `research calibrate` reads it directly to fit the OFI impact slope `β`/R² ([§4.4](#44-price-impact-relation)). The `lake/signals/` Parquet partition is the optional heavier columnar path for multi-day scans.
 - Python research reads that authoritative series for the hot-path-only signals; it never reimplements them. This sidesteps reduction-order drift entirely for those signals and is the only sanctioned way a Rust-only signal becomes research-usable.
 - The recorder runs **off the hot path** (control plane / dedicated low-priority thread); the engine's only cost is a non-blocking push of an already-normalized event ([RESEARCH §1](./RESEARCH.md), [ADR-0003](./DECISIONS.md#adr-0003)).
 - The promotion lifecycle (discover in Python → specify here → implement in `signal` → record output → validate parity within `ε_sig` → calibrate & gate) is owned by [RESEARCH §5](./RESEARCH.md); this doc is step 2's destination — the precise, parity-binding spec.

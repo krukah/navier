@@ -6,10 +6,6 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
-[[bin]]
-name = "navier-research"
-path = "src/main.rs"
-
 # Offline research/calibration tooling. Reads the tier-1 journal via the canonical `record`
 # decoder (the same one `sim` uses — not a second implementation) and the signal-output CSV
 # `app` emits. Heavy columnar/DB deps (polars, duckdb) are added per-module below and are

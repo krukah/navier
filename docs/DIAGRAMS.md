@@ -411,7 +411,7 @@ flowchart TD
 
 ## 7. The research / calibration pipeline
 
-The offline `research` crate (binary `navier-research`, taupe) turns recorded data into the
+The offline `research` crate (binary `research`, taupe) turns recorded data into the
 calibrated parameters the live `Substrate` consumes. It reads two contracts — the **tier-1 journal**
 (via `record`) and the **signal-output CSV** `app` emits from the _same_ `Substrate` (§5), never a
 second signal definition. `polars` (Parquet lake) and `duckdb` (requester-pays S3) stay in this leaf,

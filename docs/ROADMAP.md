@@ -96,7 +96,7 @@ pub trait AccountState { /* positions, balances, resting orders, leverage */ }
 - `signal`: the `Snapshot` and the full feature set — microprice (Stoikov), order-book imbalance, multi-level OFI (Cont–Kukanov–Stoikov), signed trade-flow/CVD, VPIN-style toxicity, funding/carry context, cross-venue/spot lead-lag. Allocation-free on the hot path; definitions are the parity contract. See [Signals](./SIGNALS.md).
 - `sim`: an in-memory `venue` implementation backed by recorded (or synthetic) data and driven by an **injected virtual `Clock`**, replaying events through the real engine wiring where possible. Models fills, fees (maker rebate / taker), funding accrual on the oracle price, and latency.
 - The **replay parity harness** as a first-class CI artifact: replay a recorded session and assert that `Snapshot`s — and, once MM exists in Phase 3, `QuoteIntent`s — match between the live recording and the sim replay, bit-for-bit where types are deterministic and within explicit tolerance where float math is involved.
-- The `research` crate matured: `navier-research` calibrates over the recorded format, reading each signal's **recorded Rust output** rather than reimplementing it — one definition, no drift surface (ADR-0003).
+- The `research` crate matured: `research` calibrates over the recorded format, reading each signal's **recorded Rust output** rather than reimplementing it — one definition, no drift surface (ADR-0003).
 - Canonical formulas locked in code and docs, including:
   - Microprice (quote-centering anchor): `P_micro = mid + g(imbalance, spread)`.
   - OFI linear price response: `ΔP ≈ β · OFI`, with `β ≈ 1/(2·depth)`.

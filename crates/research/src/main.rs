@@ -1,4 +1,4 @@
-//! `navier-research` — offline calibration / transcode / VPIN tooling over recorded data.
+//! `research` — offline calibration / transcode / VPIN tooling over recorded data.
 //!
 //! The Rust research layer (ADR-0003): reads the tier-1 journal and the signal-output CSV
 //! `navier signals` emits — never the venue. Its heavy columnar/DB deps live here, off the
@@ -139,13 +139,13 @@ fn viz(signals: String, rest: Vec<String>) -> Result<()> {
 
 fn usage() -> Result<()> {
     eprintln!(
-        "navier-research {} — usage:\n  \
-         navier-research calibrate <file.journal> [signals.csv]   fit SIGNALS §10 priors → JSON report\n  \
-         navier-research transcode <file.journal> <lake> [--assets BTC,ETH,SOL]   journal → Parquet lake\n  \
-         navier-research scan <lake> <stream> [asset] [dt]        collect + print a lazy lake scan\n  \
-         navier-research vpin [YYYY-MM-DD …]                      refit VPIN buckets from Reservoir S3 (default v4 week)\n  \
-         navier-research microprice <signals.csv>                 forward-drift validation of g(I,S) (§2.3)\n  \
-         navier-research viz <signals.csv> [--asset N] [--out DIR] [--static|--animate] [--only cvd,ofi,vpin,micro]   signal figures → SVG + GIF",
+        "research {} — usage:\n  \
+         research calibrate <file.journal> [signals.csv]   fit SIGNALS §10 priors → JSON report\n  \
+         research transcode <file.journal> <lake> [--assets BTC,ETH,SOL]   journal → Parquet lake\n  \
+         research scan <lake> <stream> [asset] [dt]        collect + print a lazy lake scan\n  \
+         research vpin [YYYY-MM-DD …]                      refit VPIN buckets from Reservoir S3 (default v4 week)\n  \
+         research microprice <signals.csv>                 forward-drift validation of g(I,S) (§2.3)\n  \
+         research viz <signals.csv> [--asset N] [--out DIR] [--static|--animate] [--only cvd,ofi,vpin,micro]   signal figures → SVG + GIF",
         env!("CARGO_PKG_VERSION")
     );
     Ok(())

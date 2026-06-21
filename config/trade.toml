@@ -1,0 +1,38 @@
+# navier trade — live-loop parameters.
+#
+# Loaded at startup by `navier trade`; this file is authoritative for everything below. Prices and
+# sizes are in each instrument's own units (what you see on the venue). Override the path with
+# `navier trade testnet --config <path>`. Signal/substrate params come from config/calibration.toml
+# (loaded automatically if present, else the SIGNALS §10 default priors).
+
+# Which perps to quote — validated against the live HL `meta` universe at startup (ADR-0005).
+coins = ["BTC", "ETH", "SOL"]
+
+# The MM quote ladder (MicropriceMaker / MmParams).
+[strategy]
+half_spread = 0.5    # nearest rung this far off the microprice (price units)
+step        = 0.5    # each deeper rung this much further out
+levels      = 3      # rungs per side
+size        = 0.01   # per-rung size
+
+# Per-instrument composition budget (the Allocator).
+[budget]
+max_levels   = 8           # most rungs it composes per instrument
+max_notional = 1000000.0   # notional cap per instrument (USDC)
+
+# Pre-trade risk limits (the RiskGate).
+[risk]
+price_band_bps     = 500         # reject quotes outside ±this around the mark
+max_level_qty      = 100.0       # per-level size cap
+max_level_notional = 1000000.0   # per-level notional cap (USDC)
+inventory_cap      = 100.0       # |position| cap per instrument
+
+# Believed-vs-target no-churn band (the OMS) — drift under this is left resting (conserves queue).
+[oms]
+price_tol = 0.01
+size_tol  = 0.001
+
+# The scheduleCancel dead-man's switch — cancel-all if the process dies (HYPERLIQUID §10).
+[dead_man]
+lead_ms      = 15000   # schedule the cancel this far out
+refresh_secs = 6       # re-arm this often (must clear the venue's 5s spacing floor)

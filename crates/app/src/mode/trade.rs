@@ -9,40 +9,29 @@
 //! dead-man's switch (HYPERLIQUID §10) — both signed through the **one** `Execution` (a single agent
 //! nonce cursor), so a dead process leaves no unmanaged orders. The pinned/isolated busy-spin thread
 //! is the Sleep/park fallback here (RUNTIME).
+//!
+//! All parameters — universe, quote ladder, budget, risk limits, OMS band, dead-man timing — come
+//! from `config/trade.toml` ([`TradeConfig`], override with `--config <path>`); signal/substrate
+//! params from `config/calibration.toml` (else the SIGNALS §10 priors).
 
+use std::path::Path;
 use std::time::Duration;
 
 use anyhow::{Context, Result};
-use base::{AssetId, Pxx, Qty, StrategyId, WallClock};
+use base::{AssetId, StrategyId, WallClock};
 use engine::{Pipeline, Spinner, egress, ingress};
 use hyperliquid::{ActionSender, AgentWallet, DeadMansSwitch, Execution, Network};
-use oms::Oms;
-use risk::Limits;
-use strategy::{Budget, MicropriceMaker, MmParams};
+use signal::SubstrateConfig;
+use strategy::MicropriceMaker;
 use venue::ExecutionSink;
 
+use crate::calibration::Calibration;
 use crate::clock::{MonoClock, SystemWall};
 use crate::session::network_universe;
+use crate::trade_config::TradeConfig;
 
-/// Schedule all-orders-cancel this far out, refreshed comfortably inside it (and above the venue's
-/// ≥5s scheduleCancel spacing floor) so the dead-man's switch always sits in the future while we're
-/// alive, and fires within ~`LEAD` of an unclean death (HYPERLIQUID §10).
-const DEAD_MAN_LEAD_MS: u64 = 15_000;
-const DEAD_MAN_REFRESH: Duration = Duration::from_secs(6);
-
-fn px(v: f64) -> Pxx {
-    Pxx::from_mantissa((v * 1e8) as i64)
-}
-
-fn qty(v: f64) -> Qty {
-    Qty::from_mantissa((v * 1e8) as i64)
-}
-
-fn usd(v: f64) -> base::Notional {
-    base::Notional::of(px(v), qty(1.0))
-}
-
-/// `navier trade [testnet|mainnet]` — run the live MM loop. Agent key + account address from env.
+/// `navier trade [testnet|mainnet] [--config <path>]` — run the live MM loop. Agent key + account
+/// address from env; all tunables from the trade config.
 pub(crate) async fn run(args: Vec<String>) -> Result<()> {
     let network = match args
         .iter()
@@ -59,8 +48,27 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
     let account = std::env::var("NAVIER_ACCOUNT_ADDRESS")
         .context("set NAVIER_ACCOUNT_ADDRESS to the account whose orders/fills to watch")?;
 
-    let universe = network_universe(network).await?;
+    let config_path = args
+        .iter()
+        .position(|a| a == "--config")
+        .and_then(|i| args.get(i + 1))
+        .map_or("config/trade.toml", String::as_str);
+    let config = TradeConfig::load(config_path)?;
+
+    let universe = network_universe(network, config.coins()).await?;
     let assets: Vec<AssetId> = universe.instruments().iter().map(|i| i.asset()).collect();
+
+    // Signal/substrate params from the calibration artifact if present, else the §10 priors.
+    let calibration_path = "config/calibration.toml";
+    let substrate = if Path::new(calibration_path).exists() {
+        Calibration::load(calibration_path)?.to_substrate_config(&universe)
+    } else {
+        tracing::info!(
+            calibration_path,
+            "no calibration file; using SIGNALS §10 default priors"
+        );
+        SubstrateConfig::default()
+    };
 
     // The three seams: ingress ring (reader → engine), egress ring (engine → control plane), and
     // the Execution → ActionSender channel (signed requests → wire).
@@ -72,17 +80,17 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
     let mut execution = Execution::new(wallet, SystemWall, action_tx);
     let mut sender = ActionSender::new(action_rx, network);
 
-    let params = MmParams::new(px(0.5), px(0.5), 3, qty(0.01));
-    let maker = MicropriceMaker::new(StrategyId::new(1), assets, params);
-    let pipeline = Pipeline::new(
+    let maker = MicropriceMaker::new(StrategyId::new(1), assets, config.mm_params());
+    let pipeline = Pipeline::with_config(
         vec![maker],
-        Budget::new(8, usd(1_000_000.0)),
-        Limits::new(500, qty(100.0), usd(1_000_000.0), qty(100.0)),
-        Oms::new(px(0.01), qty(0.001)),
+        config.budget(),
+        config.limits(),
+        config.oms(),
+        substrate,
     );
     let mut spinner = Spinner::new(pipeline, MonoClock::new());
 
-    tracing::warn!(?network, %account, "trade: LIVE — connecting and placing orders");
+    tracing::warn!(?network, %account, config = config_path, "trade: LIVE — connecting and placing orders");
 
     // Read path: WS reader (market data + our own order/fill loopback) → ingress ring.
     let reader_universe = universe.clone();
@@ -110,10 +118,11 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
     // Control plane: ONE task owns Execution — the single signer/nonce. It both drains the egress
     // ring (orders) and refreshes the scheduleCancel dead-man's switch on a timer (HYPERLIQUID §10);
     // both sign through the same nonce cursor. If this process dies, the venue cancels every resting
-    // order ~DEAD_MAN_LEAD_MS later, exposure bounded regardless of process health.
-    let mut dead_man = DeadMansSwitch::new(DEAD_MAN_LEAD_MS);
+    // order ~lead later, exposure bounded regardless of process health.
+    let mut dead_man = DeadMansSwitch::new(config.dead_man_lead_ms());
+    let refresh_period = config.dead_man_refresh();
     tokio::spawn(async move {
-        let mut refresh = tokio::time::interval(DEAD_MAN_REFRESH);
+        let mut refresh = tokio::time::interval(refresh_period);
         let mut poll = tokio::time::interval(Duration::from_millis(1));
         loop {
             tokio::select! {

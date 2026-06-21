@@ -104,14 +104,13 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
     // send is the ActionSender's async job).
     tokio::spawn(async move {
         loop {
-            match egress_rx.pop() {
-                Some(plan) => {
-                    if let Err(error) = execution.submit(&plan) {
-                        tracing::warn!(%error, "execution submit");
-                    }
-                }
-                None => tokio::time::sleep(Duration::from_millis(1)).await,
-            }
+            // Drain the whole available batch, then yield — one ring poll per idle wait.
+            egress_rx.by_ref().for_each(|plan| {
+                let _ = execution
+                    .submit(&plan)
+                    .inspect_err(|error| tracing::warn!(%error, "execution submit"));
+            });
+            tokio::time::sleep(Duration::from_millis(1)).await;
         }
     });
 

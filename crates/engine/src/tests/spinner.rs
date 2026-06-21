@@ -98,8 +98,8 @@ fn a_tick_drains_ingress_folds_the_pipeline_and_pushes_a_plan_to_egress() {
     .unwrap();
     let pushed = spinner.tick(&mut irx, &mut etx);
     assert_eq!(pushed, 1, "one instrument's plan");
-    assert!(erx.pop().is_some(), "a plan landed on the egress ring");
-    assert!(irx.pop().is_none(), "ingress fully drained");
+    assert!(erx.next().is_some(), "a plan landed on the egress ring");
+    assert!(irx.next().is_none(), "ingress fully drained");
 }
 
 #[test]
@@ -108,5 +108,5 @@ fn an_empty_tick_pushes_nothing() {
     let (_itx, mut irx) = ingress(4);
     let (mut etx, mut erx) = egress(4);
     assert_eq!(spinner.tick(&mut irx, &mut etx), 0);
-    assert!(erx.pop().is_none());
+    assert!(erx.next().is_none());
 }

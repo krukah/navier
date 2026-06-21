@@ -13,13 +13,17 @@ impl EgressRx {
         Self(consumer)
     }
 
-    /// Pop the next plan, or `None` if the ring is empty. Non-blocking.
-    pub fn pop(&mut self) -> Option<OrderPlan> {
-        self.0.pop().ok()
-    }
-
     /// Plans currently queued (ring occupancy) — a lagging action sender shows up here.
     pub fn occupancy(&self) -> usize {
         self.0.slots()
+    }
+}
+
+impl Iterator for EgressRx {
+    type Item = OrderPlan;
+
+    /// Pop the next plan, or `None` if the ring is empty. Non-blocking.
+    fn next(&mut self) -> Option<Self::Item> {
+        self.0.pop().ok()
     }
 }

@@ -29,18 +29,12 @@ impl<S: Strategy, K: Clock> Spinner<S, K> {
     /// a plan dropped because egress is full is **not** counted (backpressure; a lagging action
     /// sender). Allocates a per-tick batch for now (steady-state buffer reuse is later runtime work).
     pub fn tick(&mut self, ingress: &mut IngressRx, egress: &mut EgressTx) -> usize {
-        let mut events: Vec<MarketEvent> = Vec::new();
-        while let Some(event) = ingress.pop() {
-            events.push(event);
-        }
+        let events: Vec<MarketEvent> = ingress.by_ref().collect();
         let plans = self.pipeline.on_events(&events, self.clock.now());
-        let mut pushed = 0;
-        for (_asset, plan) in plans {
-            if egress.push(plan).is_ok() {
-                pushed += 1;
-            }
-        }
-        pushed
+        plans
+            .into_values()
+            .filter_map(|plan| egress.push(plan).ok())
+            .count()
     }
 
     /// The believed inventory position for `asset` (zero if unseen) — for inspection.

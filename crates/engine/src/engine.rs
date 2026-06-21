@@ -62,11 +62,9 @@ impl Engine {
     /// Drain every event currently queued on the ring, applying each. Returns how many
     /// were processed this pass (the batched drain of one spin iteration).
     pub fn drain(&mut self, rx: &mut IngressRx) -> usize {
-        let mut count = 0;
-        while let Some(event) = rx.pop() {
+        rx.by_ref().fold(0, |count, event| {
             self.apply(event);
-            count += 1;
-        }
-        count
+            count + 1
+        })
     }
 }

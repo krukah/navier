@@ -19,12 +19,12 @@ fn events_round_trip_in_order() {
     tx.push(snapshot(0)).unwrap();
     tx.push(snapshot(1)).unwrap();
     assert!(
-        matches!(rx.pop(), Some(MarketEvent::L2Snapshot { asset, .. }) if asset == AssetId::new(0))
+        matches!(rx.next(), Some(MarketEvent::L2Snapshot { asset, .. }) if asset == AssetId::new(0))
     );
     assert!(
-        matches!(rx.pop(), Some(MarketEvent::L2Snapshot { asset, .. }) if asset == AssetId::new(1))
+        matches!(rx.next(), Some(MarketEvent::L2Snapshot { asset, .. }) if asset == AssetId::new(1))
     );
-    assert!(rx.pop().is_none());
+    assert!(rx.next().is_none());
 }
 
 #[test]
@@ -46,6 +46,6 @@ fn egress_plans_round_trip_and_hand_back_when_full() {
     tx.push(plan.clone()).unwrap();
     assert!(tx.is_full());
     assert!(matches!(tx.push(plan), Err(p) if p.actions.len() == 1)); // full → handed back
-    assert_eq!(rx.pop().map(|p| p.actions.len()), Some(1));
-    assert!(rx.pop().is_none());
+    assert_eq!(rx.next().map(|p| p.actions.len()), Some(1));
+    assert!(rx.next().is_none());
 }

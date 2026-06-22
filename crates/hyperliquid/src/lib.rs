@@ -27,6 +27,7 @@
 //! The **only** crate `app` may depend on for a concrete venue. See
 //! `docs/venue/HYPERLIQUID.md`.
 
+mod account;
 mod action;
 mod archive;
 mod errors;
@@ -43,6 +44,7 @@ mod ws;
 #[cfg(test)]
 mod tests;
 
+pub use account::*;
 pub use action::*;
 pub use archive::*;
 pub use errors::*;

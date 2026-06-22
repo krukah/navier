@@ -27,7 +27,7 @@ use venue::{ExecutionSink, MarketEvent};
 
 use crate::calibration::Calibration;
 use crate::clock::{MonoClock, SystemWall};
-use crate::session::network_universe;
+use crate::session::{metrics_addr, network_universe};
 use crate::trade_config::TradeConfig;
 
 /// `navier trade [testnet|mainnet] [--config <path>]` — run the live MM loop. Agent key + account
@@ -91,6 +91,29 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
     let mut spinner = Spinner::new(pipeline, MonoClock::new());
 
     tracing::warn!(?network, %account, config = config_path, "trade: LIVE — connecting and placing orders");
+
+    // Observability: serve the Prometheus `/metrics` endpoint and poll the account's authoritative
+    // position / uPnL / value into gauges every few seconds (control plane — never the hot path).
+    // Feeds the "navier — Trading" Grafana dashboard (docs/OBSERVABILITY.md).
+    vitals::serve(metrics_addr());
+    {
+        let user = account.clone();
+        let info_url = format!("{}/info", network.rest_url());
+        tokio::spawn(async move {
+            let mut tick = tokio::time::interval(Duration::from_secs(3));
+            loop {
+                tick.tick().await;
+                if let Ok(state) = hyperliquid::account_state(&info_url, &user).await {
+                    vitals::metrics::account_value(state.account_value());
+                    vitals::metrics::withdrawable(state.withdrawable());
+                    for p in state.positions() {
+                        vitals::metrics::position(p.coin(), p.szi());
+                        vitals::metrics::unrealized_pnl(p.coin(), p.unrealized_pnl());
+                    }
+                }
+            }
+        });
+    }
 
     // Read path: WS reader (market data + our own order/fill loopback) → ingress ring.
     let reader_universe = universe.clone();
@@ -166,13 +189,11 @@ fn log_event(event: &MarketEvent) {
             price,
             qty,
             ..
-        } => tracing::info!(
-            asset = asset.index(),
-            ?side,
-            px = price.as_f64(),
-            qty = qty.as_f64(),
-            "fill"
-        ),
+        } => {
+            let (px, q) = (price.as_f64(), qty.as_f64());
+            vitals::metrics::fill(if side.is_buy() { "bid" } else { "ask" }, px * q);
+            tracing::info!(asset = asset.index(), ?side, px, qty = q, "fill")
+        }
         MarketEvent::OwnOrderUpdate {
             asset, cloid, oid, ..
         } => tracing::debug!(asset = asset.index(), ?cloid, ?oid, "own order update"),

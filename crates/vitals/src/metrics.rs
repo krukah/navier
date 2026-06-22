@@ -112,3 +112,43 @@ pub fn risk_scale() {
 pub fn kill_switch_state(state: u64) {
     gauge!("navier_kill_switch_state").set(state as f64);
 }
+
+// ───────────────────────── trading activity (control plane, live `trade` loop) ─────────────
+
+/// Count one of our fills on `side` (`"bid"`/`"ask"`) and add its `notional` (USDC) to the
+/// cumulative traded-volume counter — which also tracks progress toward HL's $1M `scheduleCancel`
+/// unlock (HYPERLIQUID §10).
+pub fn fill(side: &'static str, notional: f64) {
+    counter!("navier_fills_total", "side" => side).increment(1);
+    counter!("navier_fill_notional_usdc_total").increment(notional as u64);
+}
+
+/// Count one order the venue accepted to rest.
+pub fn order_resting() {
+    counter!("navier_orders_resting_total").increment(1);
+}
+
+/// Count one order the venue rejected.
+pub fn order_rejected() {
+    counter!("navier_orders_rejected_total").increment(1);
+}
+
+/// Set account value (USDC) from the live trader's periodic clearinghouse poll.
+pub fn account_value(usdc: f64) {
+    gauge!("navier_account_value_usdc").set(usdc);
+}
+
+/// Set withdrawable margin (USDC).
+pub fn withdrawable(usdc: f64) {
+    gauge!("navier_withdrawable_usdc").set(usdc);
+}
+
+/// Set the signed position size (`szi`) for `coin`.
+pub fn position(coin: &str, szi: f64) {
+    gauge!("navier_position_szi", "coin" => coin.to_string()).set(szi);
+}
+
+/// Set unrealized PnL (USDC) for `coin`.
+pub fn unrealized_pnl(coin: &str, usdc: f64) {
+    gauge!("navier_unrealized_pnl_usdc", "coin" => coin.to_string()).set(usdc);
+}

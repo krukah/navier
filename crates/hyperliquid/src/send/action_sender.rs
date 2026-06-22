@@ -192,9 +192,15 @@ fn log_post_response(text: &str) {
     }
     for outcome in outcomes {
         match outcome {
-            Outcome::Resting(oid) => tracing::debug!(?id, oid, "order resting"),
+            Outcome::Resting(oid) => {
+                vitals::metrics::order_resting();
+                tracing::debug!(?id, oid, "order resting")
+            }
             Outcome::Filled => tracing::info!(?id, "order filled (post ack)"),
-            Outcome::Rejected(reason) => tracing::warn!(?id, %reason, "venue rejected order"),
+            Outcome::Rejected(reason) => {
+                vitals::metrics::order_rejected();
+                tracing::warn!(?id, %reason, "venue rejected order")
+            }
         }
     }
 }

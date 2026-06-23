@@ -6,6 +6,7 @@ use venue::MarketEvent;
 
 use crate::pipeline::Pipeline;
 use crate::ring::EgressTx;
+use crate::ring::FeedbackRx;
 use crate::ring::IngressRx;
 
 /// Drives the [`Pipeline`] over the two rings (RUNTIME §1, §3): one [`tick`](Self::tick) drains the
@@ -28,7 +29,16 @@ impl<S: Strategy, K: Clock> Spinner<S, K> {
     /// engine time, and push the emitted plans onto `egress`. Returns how many plans were pushed —
     /// a plan dropped because egress is full is **not** counted (backpressure; a lagging action
     /// sender). Allocates a per-tick batch for now (steady-state buffer reuse is later runtime work).
-    pub fn tick(&mut self, ingress: &mut IngressRx, egress: &mut EgressTx) -> usize {
+    pub fn tick(
+        &mut self,
+        ingress: &mut IngressRx,
+        feedback: &mut FeedbackRx,
+        egress: &mut EgressTx,
+    ) -> usize {
+        // Drain venue rejections first so a dropped order is re-placed in this same fold (OMS §6).
+        for cloid in feedback.by_ref() {
+            self.pipeline.on_reject(cloid);
+        }
         let events: Vec<MarketEvent> = ingress.by_ref().collect();
         let plans = self.pipeline.on_events(&events, self.clock.now());
         plans

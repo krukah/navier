@@ -1,6 +1,7 @@
 //! The signed `/exchange` request body (HYPERLIQUID §5).
 
 use alloy_primitives::Address;
+use base::Cloid;
 use serde::Serialize;
 
 use crate::AgentWallet;
@@ -21,18 +22,24 @@ pub struct ExchangeRequest {
     vault_address: Option<String>,
     #[serde(rename = "expiresAfter", skip_serializing_if = "Option::is_none")]
     expires_after: Option<u64>,
+    /// The cloids this action places/modifies, in wire order — carried (not serialized) so a
+    /// per-order venue rejection can be correlated back to the cloid it refused (OMS reconcile).
+    #[serde(skip)]
+    cloids: Vec<Cloid>,
 }
 
 impl ExchangeRequest {
     /// Sign `action` with `wallet` at `nonce` and bundle the wire request. `vault` mirrors the
     /// action-hash vault byte (and is sent lowercase-hex); `expires_after` arms `expiresAfter` —
     /// omit it unless deliberate, since a stale fire costs 5× the rate limit (HYPERLIQUID §5).
+    /// `cloids` are the action's order cloids in wire order (empty for cancels/scheduleCancel).
     pub fn sign(
         wallet: &AgentWallet,
         action: L1Action,
         nonce: u64,
         vault: Option<Address>,
         expires_after: Option<u64>,
+        cloids: Vec<Cloid>,
     ) -> Result<Self, SignError> {
         let signature = wallet.sign_l1(&action, nonce, vault, expires_after)?;
         Ok(Self {
@@ -41,11 +48,18 @@ impl ExchangeRequest {
             signature,
             vault_address: vault.map(|a| format!("{a:#x}")),
             expires_after,
+            cloids,
         })
     }
 
     /// The signing nonce (also the wire `nonce`).
     pub fn nonce(&self) -> u64 {
         self.nonce
+    }
+
+    /// The cloids of the orders this request places/modifies, in wire order — for mapping a per-order
+    /// rejection in the post response back to the order it refused (the OMS reconcile path).
+    pub fn cloids(&self) -> &[Cloid] {
+        &self.cloids
     }
 }

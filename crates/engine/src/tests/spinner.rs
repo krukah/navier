@@ -5,7 +5,7 @@ use signal::Snapshot;
 use strategy::{Budget, IntentBuf, InventoryView, QuoteIntent, Strategy};
 use venue::MarketEvent;
 
-use crate::{Pipeline, Spinner, egress, ingress};
+use crate::{Pipeline, Spinner, egress, feedback, ingress};
 
 const BTC: AssetId = AssetId::new(0);
 
@@ -80,6 +80,7 @@ fn a_tick_drains_ingress_folds_the_pipeline_and_pushes_a_plan_to_egress() {
     let mut spinner = spinner();
     let (mut itx, mut irx) = ingress(8);
     let (mut etx, mut erx) = egress(8);
+    let (_ftx, mut frx) = feedback(8);
     itx.push(MarketEvent::L2Snapshot {
         asset: BTC,
         bids: vec![lvl(100.0, 3.0)],
@@ -96,7 +97,7 @@ fn a_tick_drains_ingress_folds_the_pipeline_and_pushes_a_plan_to_egress() {
         t_mono: MonoInstant::new(2),
     })
     .unwrap();
-    let pushed = spinner.tick(&mut irx, &mut etx);
+    let pushed = spinner.tick(&mut irx, &mut frx, &mut etx);
     assert_eq!(pushed, 1, "one instrument's plan");
     assert!(erx.next().is_some(), "a plan landed on the egress ring");
     assert!(irx.next().is_none(), "ingress fully drained");
@@ -107,6 +108,7 @@ fn an_empty_tick_pushes_nothing() {
     let mut spinner = spinner();
     let (_itx, mut irx) = ingress(4);
     let (mut etx, mut erx) = egress(4);
-    assert_eq!(spinner.tick(&mut irx, &mut etx), 0);
+    let (_ftx, mut frx) = feedback(4);
+    assert_eq!(spinner.tick(&mut irx, &mut frx, &mut etx), 0);
     assert!(erx.next().is_none());
 }

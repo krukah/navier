@@ -11,6 +11,8 @@ use rtrb::RingBuffer;
 
 use crate::ring::EgressRx;
 use crate::ring::EgressTx;
+use crate::ring::FeedbackRx;
+use crate::ring::FeedbackTx;
 use crate::ring::IngressRx;
 use crate::ring::IngressTx;
 
@@ -26,4 +28,11 @@ pub fn ingress(capacity: usize) -> (IngressTx, IngressRx) {
 pub fn egress(capacity: usize) -> (EgressTx, EgressRx) {
     let (producer, consumer) = RingBuffer::new(capacity);
     (EgressTx::new(producer), EgressRx::new(consumer))
+}
+
+/// Create a feedback ring with room for `capacity` rejected cloids, returning the producer
+/// (control-plane action sender) and consumer (engine spin loop). Allocated once at startup.
+pub fn feedback(capacity: usize) -> (FeedbackTx, FeedbackRx) {
+    let (producer, consumer) = RingBuffer::new(capacity);
+    (FeedbackTx::new(producer), FeedbackRx::new(consumer))
 }

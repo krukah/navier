@@ -131,6 +131,13 @@ where
         self.plans(targets, &features)
     }
 
+    /// Reconcile a venue rejection into the OMS (looped back from the post-response via the feedback
+    /// ring): drop the optimistically-believed order so the next fold re-places its target rung
+    /// (OMS §6). The spinner drains these before folding the event batch.
+    pub fn on_reject(&mut self, cloid: Cloid) {
+        self.oms.on_reject(cloid);
+    }
+
     /// Stages 1–4: route one event into the substrate's accumulators or the inventory view.
     fn apply(&mut self, event: &MarketEvent) {
         match event {

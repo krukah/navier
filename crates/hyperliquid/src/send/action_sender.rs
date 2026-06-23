@@ -1,7 +1,9 @@
 //! The action sender — drains the egress channel and sends to the venue (HYPERLIQUID §3.3).
 
+use std::collections::HashMap;
 use std::time::Duration;
 
+use base::Cloid;
 use futures_util::{SinkExt, StreamExt};
 use tokio::sync::mpsc::Receiver;
 use tokio::time::interval;
@@ -25,25 +27,37 @@ const MAX_INFLIGHT: u32 = 100;
 /// so the decision path never blocks on the wire. REST `/exchange` ([`submit_rest`](Self::submit_rest))
 /// is the documented fallback when the `post` channel is unhealthy — wiring it as the automatic
 /// degrade is a follow-up. Live glue, exercised against testnet; only the pure framing/correlation
-/// (`post_frame`/`post_response_id`) is unit-tested, mirroring the read-path [`Reader`](crate::Reader).
+/// (`post_frame`/`post_outcomes`) is unit-tested, mirroring the read-path [`Reader`](crate::Reader).
 pub struct ActionSender {
     egress: Receiver<ExchangeRequest>,
     network: Network,
     rest: reqwest::Client,
     next_id: u64,
     inflight: u32,
+    /// Loops a rejected order's cloid back to the engine OMS (via the feedback ring) so it re-places
+    /// the rung — supplied by the composition root, since the DAG forbids `hyperliquid` naming `engine`.
+    on_reject: Box<dyn FnMut(Cloid) + Send>,
+    /// Cloids sent under each inflight post `id`, to map a per-order rejection back to its order.
+    inflight_cloids: HashMap<u64, Vec<Cloid>>,
 }
 
 impl ActionSender {
-    /// Wire the sender to the `egress` channel [`Execution`](crate::Execution) feeds and the target
-    /// `network`.
-    pub fn new(egress: Receiver<ExchangeRequest>, network: Network) -> Self {
+    /// Wire the sender to the `egress` channel [`Execution`](crate::Execution) feeds, the target
+    /// `network`, and the `on_reject` callback (the composition root points it at the engine feedback
+    /// ring, so a venue rejection reconciles the OMS — OMS §6).
+    pub fn new(
+        egress: Receiver<ExchangeRequest>,
+        network: Network,
+        on_reject: impl FnMut(Cloid) + Send + 'static,
+    ) -> Self {
         Self {
             egress,
             network,
             rest: reqwest::Client::new(),
             next_id: 1,
             inflight: 0,
+            on_reject: Box::new(on_reject),
+            inflight_cloids: HashMap::new(),
         }
     }
 
@@ -71,6 +85,9 @@ impl ActionSender {
             .await
             .map_err(|e| VenueError::Transport(e.to_string()))?;
         vitals::metrics::ws_connect();
+        // A fresh socket has no inflight posts — old id↔cloid correlations are lost with it.
+        self.inflight = 0;
+        self.inflight_cloids.clear();
         let mut ping = interval(PING_PERIOD);
         loop {
             tokio::select! {
@@ -80,6 +97,7 @@ impl ActionSender {
                         ws.send(Message::Text(post_frame(id, &request)))
                             .await
                             .map_err(|e| VenueError::Transport(e.to_string()))?;
+                        self.inflight_cloids.insert(id, request.cloids().to_vec());
                         self.next_id += 1;
                         self.inflight += 1;
                         tracing::debug!(id, "post sent");
@@ -89,7 +107,7 @@ impl ActionSender {
                 message = ws.next() => match message {
                     Some(Ok(Message::Text(text))) => {
                         self.inflight = self.inflight.saturating_sub(1);
-                        log_post_response(&text);
+                        self.handle_response(&text);
                     }
                     Some(Ok(_)) => {}
                     Some(Err(e)) => return Err(VenueError::Transport(e.to_string())),
@@ -118,6 +136,40 @@ impl ActionSender {
             .text()
             .await
             .map_err(|e| VenueError::Transport(e.to_string()))
+    }
+
+    /// Handle one `post` response: log each order outcome (rejections at `warn`, rests at `debug`,
+    /// fills at `info`) and, for a rejection, loop the refused order's `cloid` back to the OMS via the
+    /// reject callback so the rung is re-placed (OMS §6). The response `id` maps to the cloids
+    /// recorded when the action was sent; statuses align with the orders in wire order.
+    fn handle_response(&mut self, text: &str) {
+        let (id, outcomes) = post_outcomes(text);
+        let cloids = id
+            .and_then(|i| self.inflight_cloids.remove(&i))
+            .unwrap_or_default();
+        if outcomes.is_empty() {
+            tracing::debug!(?id, frame = %text, "post response (unclassified)");
+            return;
+        }
+        for (i, outcome) in outcomes.into_iter().enumerate() {
+            match outcome {
+                Outcome::Resting(oid) => {
+                    vitals::metrics::order_resting();
+                    tracing::debug!(?id, oid, "order resting");
+                }
+                Outcome::Filled => tracing::info!(?id, "order filled (post ack)"),
+                Outcome::Rejected(reason) => {
+                    vitals::metrics::order_rejected();
+                    match cloids.get(i).copied() {
+                        Some(cloid) => {
+                            tracing::warn!(?id, %reason, ?cloid, "venue rejected order");
+                            (self.on_reject)(cloid);
+                        }
+                        None => tracing::warn!(?id, %reason, "venue rejected order"),
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -181,31 +233,7 @@ fn collect(value: &serde_json::Value, out: &mut Vec<Outcome>) {
     }
 }
 
-/// Log a `post` response so order outcomes are traceable: **rejections at `warn`** (the venue's
-/// reason, visible at the default level), rests at `debug`, fills at `info`; an unrecognized frame
-/// logs raw at `debug`.
-fn log_post_response(text: &str) {
-    let (id, outcomes) = post_outcomes(text);
-    if outcomes.is_empty() {
-        tracing::debug!(?id, frame = %text, "post response (unclassified)");
-        return;
-    }
-    for outcome in outcomes {
-        match outcome {
-            Outcome::Resting(oid) => {
-                vitals::metrics::order_resting();
-                tracing::debug!(?id, oid, "order resting")
-            }
-            Outcome::Filled => tracing::info!(?id, "order filled (post ack)"),
-            Outcome::Rejected(reason) => {
-                vitals::metrics::order_rejected();
-                tracing::warn!(?id, %reason, "venue rejected order")
-            }
-        }
-    }
-}
-
-// Leaf-private helpers (`post_frame`/`post_response_id`) are tested inline — the `src/tests/` tree
+// Leaf-private helpers (`post_frame`/`post_outcomes`) are tested inline — the `src/tests/` tree
 // reaches only the public/`pub(crate)` surface (CONVENTIONS), so these stay here.
 #[cfg(test)]
 mod tests {
@@ -217,7 +245,7 @@ mod tests {
     fn request() -> ExchangeRequest {
         let wallet = AgentWallet::from_hex(KEY, Network::Testnet).unwrap();
         let action = L1Action::ScheduleCancel(ScheduleCancelAction::new(None));
-        ExchangeRequest::sign(&wallet, action, 0, None, None).unwrap()
+        ExchangeRequest::sign(&wallet, action, 0, None, None, Vec::new()).unwrap()
     }
 
     #[test]

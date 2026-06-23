@@ -19,7 +19,7 @@ use std::time::Duration;
 
 use anyhow::{Context, Result};
 use base::{AssetId, StrategyId, WallClock};
-use engine::{Pipeline, Spinner, egress, ingress};
+use engine::{Pipeline, Spinner, egress, feedback, ingress};
 use hyperliquid::{ActionSender, AgentWallet, DeadMansSwitch, Execution, Network};
 use signal::SubstrateConfig;
 use strategy::MicropriceMaker;
@@ -70,15 +70,21 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
         SubstrateConfig::default()
     };
 
-    // The three seams: ingress ring (reader → engine), egress ring (engine → control plane), and
-    // the Execution → ActionSender channel (signed requests → wire).
+    // The seams: ingress ring (reader → engine), egress ring (engine → control plane), the feedback
+    // ring (control plane → engine: venue rejections → OMS reconcile, OMS §6), and the
+    // Execution → ActionSender channel (signed requests → wire).
     let (mut ingress_tx, mut ingress_rx) = ingress(8192);
     let (mut egress_tx, mut egress_rx) = egress(1024);
+    let (mut feedback_tx, mut feedback_rx) = feedback(1024);
     let (action_tx, action_rx) = tokio::sync::mpsc::channel(256);
 
     let wallet = AgentWallet::from_hex(&agent_key, network)?;
     let mut execution = Execution::new(wallet, SystemWall, action_tx);
-    let mut sender = ActionSender::new(action_rx, network);
+    // On a venue rejection the sender loops the refused cloid onto the feedback ring; the engine
+    // drains it into the OMS so the rung re-places instead of staying believed-resting forever.
+    let mut sender = ActionSender::new(action_rx, network, move |cloid| {
+        let _ = feedback_tx.push(cloid);
+    });
 
     let maker = MicropriceMaker::new(StrategyId::new(1), assets, config.mm_params());
     let pipeline = Pipeline::with_config(
@@ -133,7 +139,7 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
     // fallback wait strategy on a non-isolated core — the pinned/isolated path lands in deployment).
     std::thread::spawn(move || {
         loop {
-            if spinner.tick(&mut ingress_rx, &mut egress_tx) == 0 {
+            if spinner.tick(&mut ingress_rx, &mut feedback_rx, &mut egress_tx) == 0 {
                 std::thread::sleep(Duration::from_micros(200));
             }
         }

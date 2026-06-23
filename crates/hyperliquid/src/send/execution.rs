@@ -94,11 +94,17 @@ impl<C: WallClock> Execution<C> {
     /// The single signing path: take the agent's next nonce, sign one L1 action, and enqueue it.
     /// Every action — orders **and** the dead-man's switch — goes through here, so they share one
     /// strictly-increasing nonce cursor per agent (HYPERLIQUID §4.4); two signers would race it.
-    fn enqueue(&mut self, action: L1Action) -> Result<(), VenueError> {
+    fn enqueue(&mut self, action: L1Action, cloids: Vec<Cloid>) -> Result<(), VenueError> {
         let nonce = self.nonce.next(self.clock.now_unix_ms());
-        let request =
-            ExchangeRequest::sign(&self.wallet, action, nonce, self.vault, self.expires_after)
-                .map_err(|e| VenueError::Rejected(e.to_string()))?;
+        let request = ExchangeRequest::sign(
+            &self.wallet,
+            action,
+            nonce,
+            self.vault,
+            self.expires_after,
+            cloids,
+        )
+        .map_err(|e| VenueError::Rejected(e.to_string()))?;
         self.egress
             .try_send(request)
             .map_err(|e| VenueError::Transport(e.to_string()))
@@ -108,7 +114,19 @@ impl<C: WallClock> Execution<C> {
     /// (HYPERLIQUID §10). The liveness task refreshes this on a timer; if the process dies the
     /// venue cancels every resting order at the armed time — exposure bounded regardless of health.
     pub fn arm(&mut self, action: ScheduleCancelAction) -> Result<(), VenueError> {
-        self.enqueue(L1Action::ScheduleCancel(action))
+        self.enqueue(L1Action::ScheduleCancel(action), Vec::new())
+    }
+}
+
+/// The cloids an action places/modifies, in wire order — for correlating a per-order rejection in
+/// the post response back to the order the venue refused (the OMS reconcile path). Cancels carry none.
+fn action_cloids(action: &OrderAction) -> Vec<Cloid> {
+    match action {
+        OrderAction::Place(orders) | OrderAction::BatchModify(orders) => {
+            orders.iter().map(|o| o.cloid).collect()
+        }
+        OrderAction::CancelByCloid(cloids) => cloids.clone(),
+        OrderAction::Cancel(_) => Vec::new(),
     }
 }
 
@@ -121,8 +139,11 @@ impl<C: WallClock> ExecutionSink for Execution<C> {
             VenueError::Rejected("OrderPlan carries no resolvable AssetId".into())
         })?;
         self.index(plan);
+        // `translate` maps each venue action 1:1 in order, so zip the L1 actions with their source
+        // actions' cloids to carry them onto the signed request (HYPERLIQUID §5).
         translate(asset, plan)
             .into_iter()
-            .try_for_each(|action| self.enqueue(action))
+            .zip(plan.actions.iter().map(action_cloids))
+            .try_for_each(|(action, cloids)| self.enqueue(action, cloids))
     }
 }

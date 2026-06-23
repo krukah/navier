@@ -58,6 +58,16 @@ impl Oms {
         }
     }
 
+    /// Reconcile a venue **rejection** against believed state (OMS §6): drop the order the diff
+    /// optimistically believed it had placed/modified but the venue refused (bad cloid, tick, a
+    /// post-only cross, …). Without this a rejected order stays believed-resting forever and the
+    /// diff never re-places it; dropping it means the next diff sees the target rung as unfilled and
+    /// places it afresh. Looped back from the post-response via the feedback ring; an unknown `cloid`
+    /// is ignored, never a panic (CONVENTIONS §2).
+    pub fn on_reject(&mut self, cloid: Cloid) {
+        self.believed.remove(&cloid);
+    }
+
     /// Diff one instrument's approved target book against believed state, returning the
     /// minimal plan and updating believed state optimistically. An empty plan is the
     /// no-churn steady state (OMS §4.1).
@@ -248,6 +258,31 @@ mod tests {
     fn a_fill_for_an_unknown_cloid_is_ignored() {
         let mut oms = oms();
         oms.on_fill(Cloid::new(999), qty(1.0));
+        assert_eq!(oms.resting_count(), 0);
+    }
+
+    #[test]
+    fn a_rejected_order_is_dropped_then_re_placed_on_the_next_diff() {
+        let mut oms = oms();
+        oms.diff(BTC, &book(vec![level(100.0, 1.0)], vec![]));
+        let cloid = *oms.believed.keys().next().unwrap();
+        // Re-diffing the same target is the no-churn steady state: nothing to do.
+        let steady = oms.diff(BTC, &book(vec![level(100.0, 1.0)], vec![]));
+        assert_eq!(steady.actions.len(), 0);
+        // The venue rejected it → drop the believed order.
+        oms.on_reject(cloid);
+        assert_eq!(oms.resting_count(), 0);
+        // Now the same target rung looks unfilled, so the next diff re-places it (fresh cloid).
+        let plan = oms.diff(BTC, &book(vec![level(100.0, 1.0)], vec![]));
+        assert_eq!(count(&plan, places), 1);
+        assert_eq!(oms.resting_count(), 1);
+        assert!(!oms.believed.contains_key(&cloid)); // a fresh cloid, not the rejected one
+    }
+
+    #[test]
+    fn a_reject_for_an_unknown_cloid_is_ignored() {
+        let mut oms = oms();
+        oms.on_reject(Cloid::new(999));
         assert_eq!(oms.resting_count(), 0);
     }
 }

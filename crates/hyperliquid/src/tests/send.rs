@@ -71,7 +71,7 @@ mod exchange {
     #[test]
     fn body_matches_the_sdk_order_vector_with_no_vault_or_expiry() {
         let wallet = AgentWallet::from_hex(KEY, Network::Mainnet).unwrap();
-        let request = ExchangeRequest::sign(&wallet, order(), 0, None, None).unwrap();
+        let request = ExchangeRequest::sign(&wallet, order(), 0, None, None, Vec::new()).unwrap();
         let value = serde_json::to_value(&request).unwrap();
         // Reproduces SDK test_l1_action_signing_order_matches (mainnet r/s/v), no extra keys.
         assert_eq!(
@@ -94,7 +94,8 @@ mod exchange {
         let vault: Address = "0x1719884eb866cb12b2287399b15f7db5e7d775ea"
             .parse()
             .unwrap();
-        let request = ExchangeRequest::sign(&wallet, order(), 7, Some(vault), None).unwrap();
+        let request =
+            ExchangeRequest::sign(&wallet, order(), 7, Some(vault), None, Vec::new()).unwrap();
         let value = serde_json::to_value(&request).unwrap();
         assert_eq!(
             value["vaultAddress"],
@@ -281,7 +282,7 @@ mod post_request {
         let key = "0x0123456789012345678901234567890123456789012345678901234567890123";
         let wallet = AgentWallet::from_hex(key, Network::Mainnet).unwrap();
         let action = L1Action::ScheduleCancel(ScheduleCancelAction::new(None));
-        let request = ExchangeRequest::sign(&wallet, action, 0, None, None).unwrap();
+        let request = ExchangeRequest::sign(&wallet, action, 0, None, None, Vec::new()).unwrap();
         let value = serde_json::to_value(PostRequest::new(42, request)).unwrap();
         assert_eq!(value["method"], "post");
         assert_eq!(value["id"], 42);

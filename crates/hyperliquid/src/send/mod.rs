@@ -5,6 +5,7 @@
 
 mod action_sender;
 mod approve_agent_request;
+mod cancel;
 mod dead_mans_switch;
 mod exchange;
 mod execution;
@@ -14,6 +15,7 @@ mod post_request;
 
 pub use action_sender::*;
 pub use approve_agent_request::*;
+pub use cancel::*;
 pub use dead_mans_switch::*;
 pub use exchange::*;
 pub use execution::*;

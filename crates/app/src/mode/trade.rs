@@ -58,6 +58,15 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
     let universe = network_universe(network, config.coins()).await?;
     let assets: Vec<AssetId> = universe.instruments().iter().map(|i| i.asset()).collect();
 
+    // Clean slate: cancel anything resting from a prior crashed/killed run so we never stack a new
+    // ladder on top of orphans (the OMS starts with an empty believed book).
+    match cancel_all_resting(network, &account, &agent_key, &universe).await {
+        Ok(0) => {}
+        Ok(n) => tracing::warn!(n, "startup: cancelled pre-existing resting orders"),
+        Err(error) => tracing::warn!(%error, "startup cancel failed (continuing)"),
+    }
+    let shutdown_account = account.clone();
+
     // Signal/substrate params from the calibration artifact if present, else the §10 priors.
     let calibration_path = "config/calibration.toml";
     let substrate = if Path::new(calibration_path).exists() {
@@ -182,9 +191,44 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
         }
     });
 
-    // Transport: drain the signed-request channel and send over WS post / REST. Runs until the
-    // channel closes; keeps the process alive.
-    sender.run().await.map_err(anyhow::Error::from)
+    // Transport: drain the signed-request channel and send over WS post / REST. Runs until Ctrl-C;
+    // on shutdown, cancel every resting order so a killed process leaves no orphans (the dead-man's
+    // switch is volume-gated and off on a fresh account). After the sender stops no new orders ship.
+    tokio::select! {
+        result = sender.run() => result.map_err(anyhow::Error::from),
+        _ = tokio::signal::ctrl_c() => {
+            tracing::warn!("shutdown: cancelling resting orders");
+            match cancel_all_resting(network, &shutdown_account, &agent_key, &universe).await {
+                Ok(n) => tracing::warn!(n, "shutdown: cancelled resting orders; exiting"),
+                Err(error) => tracing::error!(%error, "shutdown cancel failed"),
+            }
+            Ok(())
+        }
+    }
+}
+
+/// Cancel every order the account has resting (`openOrders` → cancel by `(asset, oid)`). Clears the
+/// book on startup (orphans from a prior crash/kill) and on graceful shutdown, so the bot never
+/// stacks a ladder on stale orders. Resolves coins through `universe`; returns the count cancelled.
+async fn cancel_all_resting(
+    network: Network,
+    account: &str,
+    agent_key: &str,
+    universe: &base::Universe,
+) -> Result<usize> {
+    let info_url = format!("{}/info", network.rest_url());
+    let orders = hyperliquid::open_orders(&info_url, account).await?;
+    if orders.is_empty() {
+        return Ok(0);
+    }
+    let cancels: Vec<(u32, u64)> = orders
+        .iter()
+        .filter_map(|o| universe.resolve(o.coin()).map(|a| (a.index(), o.oid())))
+        .collect();
+    let wallet = AgentWallet::from_hex(agent_key, network)?;
+    let nonce = SystemWall.now_unix_ms().millis();
+    hyperliquid::cancel_orders(&wallet, network, &cancels, nonce).await?;
+    Ok(cancels.len())
 }
 
 /// Log inbound events at the control-plane edge (the reader task — **never** the spin loop): our

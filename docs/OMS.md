@@ -197,6 +197,10 @@ Believed state is a cache; the **venue is authoritative**. The diff is fast but 
 
 **Missed / dropped / duplicated messages.** `userFills`/`orderUpdates` are correctness-bearing and therefore **non-coalescible** on the ingress ring — a true overflow is a hard fault that trips the connectivity/kill state, never a silent drop ([./RUNTIME.md](./RUNTIME.md) §7). Duplicates are made idempotent by keying on `(cloid, oid, fill-id)`: applying the same fill twice is a no-op. The periodic snapshot is the backstop that catches anything the stream missed.
 
+> **Implemented (live `trade`, 2026-06).** Continuous reconcile is **partially** live: `on_fill` (from `userFills`, ingress ring) shrinks/drops the believed order; `on_reject` (venue post-response → a dedicated **feedback ring**) drops an order the venue refused so the diff re-places its rung. The book is cleared authoritatively at lifecycle edges — `openOrders` → cancel on **startup** and **graceful shutdown** ([./RUNTIME.md](./RUNTIME.md) §8). Cloids are seeded per session from the wall clock so they cannot collide with a prior run's orders.
+>
+> **Still deferred — the periodic / on-reconnect snapshot reconcile** (re-seed the `InventoryView` from `clearinghouseState`, adopt/cancel from `openOrders`). The gap bites on **reconnect**: `userFills` re-sends a since-disconnect snapshot, but navier currently **skips every `isSnapshot` batch** (otherwise the *initial* connect would double-count all pre-session history), so fills landing mid-disconnect are missed until this reconcile lands — observed live as believed-vs-venue inventory drift + `Cannot modify canceled or filled order` churn (self-healed by `on_reject`, but wasteful). This is the top robustness follow-up.
+
 ### 6.1 Cold-start / restart recovery
 
 On process start (cold) or restart (warm), the OMS has empty or stale believed state but the venue may have resting orders we placed in a previous session (named by stable `cloid`s, §3). Recovery, before any quoting resumes ([./venue/HYPERLIQUID.md](./venue/HYPERLIQUID.md) §9 step 4 — "until resync completes, do not quote"):

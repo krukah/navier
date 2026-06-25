@@ -3,7 +3,13 @@
 //! folds samples into HDR p50/p99/p999 off-loop (RUNTIME §10).
 
 mod drain;
-mod sample;
+mod iter_sample;
+mod ring;
+mod sample_rx;
+mod sample_tx;
 
 pub use drain::*;
-pub use sample::*;
+pub use iter_sample::*;
+pub use ring::*;
+pub use sample_rx::*;
+pub use sample_tx::*;

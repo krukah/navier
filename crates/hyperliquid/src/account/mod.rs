@@ -1,9 +1,11 @@
-//! The `clearinghouseState` info query: account margin summary + open positions, for the live
-//! trader's observability poll (control plane, never the hot path). Venue strings are parsed to
-//! plain `f64` at the edge — these feed Grafana gauges, not the order path.
+//! Account info queries — `clearinghouseState` (margin + open positions, for the observability
+//! poll) and `openOrders` (resting orders, for the startup/shutdown book clear). Control plane,
+//! never the hot path; venue strings parsed to plain types at the edge.
 
+mod open_order;
 mod position;
 mod state;
 
+pub use open_order::*;
 pub use position::*;
 pub use state::*;

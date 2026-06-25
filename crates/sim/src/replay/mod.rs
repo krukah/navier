@@ -5,9 +5,11 @@
 mod clock;
 mod harness;
 mod row;
+mod snapshot_fold;
 mod source;
 
 pub use clock::*;
 pub use harness::*;
 pub use row::*;
+pub use snapshot_fold::*;
 pub use source::*;

@@ -1,6 +1,7 @@
 //! A rectangular plotting area: a pixel box plus its x/y [`Scale`]s. Maps data to pixels and
 //! draws its own frame + gridlines. Figures stack panels (price over CVD, lean over imbalance).
 
+use super::anchor::*;
 use super::canvas::*;
 use super::scale::*;
 use super::theme::*;

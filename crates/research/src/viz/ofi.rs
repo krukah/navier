@@ -2,6 +2,7 @@
 //! flow. Per-interval `Δmid` is mostly zero, so the binned means carry the linear `β·OFI`
 //! signal through the quantization; the OLS fit is reused from [`crate::Fit`].
 
+use super::anchor::*;
 use super::canvas::*;
 use super::figure::*;
 use super::panel::*;

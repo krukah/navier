@@ -4,6 +4,7 @@
 
 use std::fmt::Write;
 
+use super::anchor::*;
 use super::theme::*;
 
 /// Figure pixel dimensions (even, GIF/MP4-friendly). The rasterizer reads the size back from the
@@ -11,27 +12,6 @@ use super::theme::*;
 pub const W: u32 = 960;
 /// Figure pixel height.
 pub const H: u32 = 540;
-
-/// Horizontal text anchoring — a type, not a stray `"start"`/`"end"` string.
-#[derive(Clone, Copy)]
-pub enum Anchor {
-    /// Anchor at the left of the text.
-    Start,
-    /// Centre the text on the point.
-    Middle,
-    /// Anchor at the right of the text.
-    End,
-}
-
-impl Anchor {
-    fn svg(self) -> &'static str {
-        match self {
-            Anchor::Start => "start",
-            Anchor::Middle => "middle",
-            Anchor::End => "end",
-        }
-    }
-}
 
 /// A fixed-size SVG canvas accumulating elements into a body buffer.
 pub struct Canvas {

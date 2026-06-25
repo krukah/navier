@@ -1,30 +1,11 @@
-//! The backtest P&L summary (RESEARCH §3) — a plain report DTO with a human-readable `Display`.
-
 use std::fmt;
 
-use base::{AssetId, MonoInstant};
+use base::MonoInstant;
+
+use crate::AssetReport;
 
 const SECS_PER_YEAR: f64 = 365.0 * 24.0 * 3600.0;
 const NS_PER_SEC: u64 = 1_000_000_000;
-
-/// Per-instrument attribution within a [`Report`].
-#[derive(Clone, Debug)]
-pub struct AssetReport {
-    /// Instrument.
-    pub asset: AssetId,
-    /// Final signed position (units).
-    pub position: f64,
-    /// Largest absolute position held (units).
-    pub max_abs_position: f64,
-    /// Realized PnL.
-    pub realized: f64,
-    /// Fees paid (signed; negative = net rebate).
-    pub fees: f64,
-    /// Funding accrued (signed; positive = received).
-    pub funding: f64,
-    /// Own fills.
-    pub fills: u64,
-}
 
 /// A backtest run's P&L summary. Total PnL decomposes into realized + funding − fees +
 /// unrealized. Drawdown and total/realized PnL are the trustworthy headline; Sharpe is

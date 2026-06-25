@@ -1,34 +1,7 @@
-//! The `clearinghouseState` info query: account margin summary + open positions, for the live
-//! trader's observability poll (control plane, never the hot path). Venue strings are parsed to
-//! plain `f64` at the edge — these feed Grafana gauges, not the order path.
-
 use serde::Deserialize;
 
+use crate::account::AccountPosition;
 use crate::errors::MetaError;
-
-/// One open perp position from `clearinghouseState`.
-pub struct AccountPosition {
-    coin: String,
-    szi: f64,
-    unrealized_pnl: f64,
-}
-
-impl AccountPosition {
-    /// The instrument symbol (e.g. `"ETH"`).
-    pub fn coin(&self) -> &str {
-        &self.coin
-    }
-
-    /// Signed position size (`szi`): positive long, negative short.
-    pub fn szi(&self) -> f64 {
-        self.szi
-    }
-
-    /// Unrealized PnL in USDC.
-    pub fn unrealized_pnl(&self) -> f64 {
-        self.unrealized_pnl
-    }
-}
 
 /// Account margin summary plus open positions.
 pub struct AccountState {
@@ -91,10 +64,12 @@ pub fn parse_account_state(body: &str) -> Result<AccountState, MetaError> {
         positions: raw
             .asset_positions
             .into_iter()
-            .map(|a| AccountPosition {
-                coin: a.position.coin,
-                szi: a.position.szi.parse().unwrap_or(0.0),
-                unrealized_pnl: a.position.unrealized_pnl.parse().unwrap_or(0.0),
+            .map(|a| {
+                AccountPosition::new(
+                    a.position.coin,
+                    a.position.szi.parse().unwrap_or(0.0),
+                    a.position.unrealized_pnl.parse().unwrap_or(0.0),
+                )
             })
             .collect(),
     })

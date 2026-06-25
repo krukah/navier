@@ -33,6 +33,10 @@ jobs:
         run: cargo test --workspace --exclude research
       - name: Docs (broken intra-doc links denied)
         run: RUSTDOCFLAGS="-D warnings" cargo doc --workspace --exclude research --no-deps
+      # Advisory only (CONVENTIONS §10): surfaces files with >1 externally-visible type.
+      # Always exits 0 — visibility at review, never a gate.
+      - name: One-type-per-file (advisory)
+        run: python3 scripts/one_type_per_file.py
 
   research:
     name: research crate (offline calibration · polars + duckdb)

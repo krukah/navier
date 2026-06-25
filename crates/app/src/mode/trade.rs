@@ -87,11 +87,15 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
     });
 
     let maker = MicropriceMaker::new(StrategyId::new(1), assets, config.mm_params());
+    // Seed the OMS cloid cursor from the wall clock (×1e6 headroom) so this session's cloids never
+    // collide with a prior session's still-resting orders or recent fills (HL cloids must be unique).
+    let mut oms = config.oms();
+    oms.seed_cloids(SystemWall.now_unix_ms().millis() as u128 * 1_000_000);
     let pipeline = Pipeline::with_config(
         vec![maker],
         config.budget(),
         config.limits(),
-        config.oms(),
+        oms,
         substrate,
     );
     let mut spinner = Spinner::new(pipeline, MonoClock::new());

@@ -44,6 +44,14 @@ impl Oms {
         self.believed.len()
     }
 
+    /// Seed the cloid cursor so a process's cloids never collide with a prior session's still-resting
+    /// or recently-filled orders (HL cloids are unique per account; a collision would let a stale
+    /// fill/order corrupt belief). The live app seeds from the wall clock at startup; `sim`/tests
+    /// leave it at 0 for deterministic replay.
+    pub fn seed_cloids(&mut self, seed: u128) {
+        self.next_cloid = seed;
+    }
+
     /// Reconcile a fill against believed state (OMS §6): shrink the filled order's remaining
     /// resting size, dropping it once fully filled. The venue is authoritative — this corrects the
     /// optimistic belief that an order rests in full until cancelled/modified. Looped back from

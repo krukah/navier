@@ -143,6 +143,13 @@ pub fn normalize_user_fills<R>(
 where
     R: Fn(&str) -> Option<AssetId>,
 {
+    // The first `userFills` message is an `isSnapshot` backfill of *historical* fills (HYPERLIQUID
+    // §3.2). Folding it would double-count inventory on every (re)connect and collide its old cloids
+    // with this session's — so skip it; only post-subscribe batches are live deltas. Initial-position
+    // seeding (if ever needed) comes from `clearinghouseState`, not replaying this history.
+    if data.is_snapshot {
+        return Ok(Vec::new());
+    }
     let mut events = Vec::new();
     for fill in &data.fills {
         let (Some(asset), Some(raw)) = (resolve(&fill.coin), fill.cloid.as_deref()) else {

@@ -127,6 +127,21 @@ fn user_fills_normalize_to_own_fills_skipping_unknown_coins() {
 }
 
 #[test]
+fn the_snapshot_backfill_is_skipped_not_replayed_as_live_fills() {
+    let text = r#"{"channel":"userFills","data":{"user":"0xabc","isSnapshot":true,"fills":[
+        {"coin":"BTC","px":"50000","sz":"0.001","side":"B","oid":77,"cloid":"0x00000000000000000000000000000001","time":1}]}}"#;
+    let Inbound::UserFills(data) = parse_message(text).unwrap() else {
+        panic!("userFills")
+    };
+    let resolve = |coin: &str| (coin == "BTC").then(|| AssetId::new(0));
+    let events = normalize_user_fills(&data, &resolve, MonoInstant::new(5)).unwrap();
+    assert!(
+        events.is_empty(),
+        "the snapshot backfill must not become live OwnFills"
+    );
+}
+
+#[test]
 fn order_updates_normalize_to_oid_discovery_events() {
     let text = r#"{"channel":"orderUpdates","data":[{"order":{"coin":"BTC","oid":77,"cloid":"0x00000000000000000000000000000001"},"status":"open"}]}"#;
     let Inbound::OrderUpdates(orders) = parse_message(text).unwrap() else {

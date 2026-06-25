@@ -3,6 +3,7 @@
 //! (bid-heavy) ⇒ g > 0, the anchor leans toward the likely next move. The window is the segment
 //! with the richest imbalance swing; the y-axis is clipped to the bulk so spikes don't flatten it.
 
+use super::anchor::*;
 use super::canvas::*;
 use super::figure::*;
 use super::panel::*;

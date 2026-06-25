@@ -8,7 +8,9 @@ use anyhow::{Context, Result};
 
 use super::encoder::*;
 use super::figure::*;
+use super::gif::*;
 use super::rasterizer::*;
+use super::resvg::*;
 use super::signals::*;
 
 /// Renders figures into a directory. Generic over the rasterizer/encoder seams; the defaults are

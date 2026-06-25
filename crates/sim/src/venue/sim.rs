@@ -1,38 +1,11 @@
-//! The in-memory matching venue for backtests (RESEARCH §2–3): tracks our own resting orders
-//! and fills them against the replayed public trade tape, with no-look-ahead action latency.
-
 use std::collections::BTreeMap;
 
 use base::{AssetId, Cloid, Level, MonoInstant, Pxx, Qty, Side};
 use venue::{MarketEvent, OrderAction, OrderPlan, PlaceOrder, Trade};
 
+use crate::FillKind;
 use crate::model::FillModel;
-use crate::model::ImmediateFill;
 use crate::model::LatencyModel;
-use crate::model::MakerFill;
-
-/// Which fill model the venue builds for each placed order: the conservative FIFO-back
-/// [`MakerFill`](crate::MakerFill) lower bound, or the optimistic [`ImmediateFill`](crate::ImmediateFill)
-/// upper bound — the bracket on fill probability (RESEARCH §3.1).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub enum FillKind {
-    /// FIFO-back maker queue — the conservative lower bound (default).
-    #[default]
-    Maker,
-    /// Fills the whole order on the first reaching trade — the optimistic upper bound.
-    Immediate,
-}
-
-impl FillKind {
-    /// Build a fresh per-order fill model. `queue_ahead` is the resting size ahead of us at
-    /// submit (ignored by [`ImmediateFill`](crate::ImmediateFill)).
-    fn build(self, side: Side, price: Pxx, queue_ahead: Qty, size: Qty) -> Box<dyn FillModel> {
-        match self {
-            FillKind::Maker => Box::new(MakerFill::new(side, price, queue_ahead, size)),
-            FillKind::Immediate => Box::new(ImmediateFill::new(side, price, size)),
-        }
-    }
-}
 
 /// One of our resting orders in the sim, keyed by [`Cloid`].
 struct RestingSim {

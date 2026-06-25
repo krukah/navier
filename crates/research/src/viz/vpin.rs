@@ -2,6 +2,7 @@
 //! filling; spikes past the threshold are the defensive widen/pull trigger. Mid is overlaid
 //! faintly on its own scale for context.
 
+use super::anchor::*;
 use super::canvas::*;
 use super::figure::*;
 use super::panel::*;

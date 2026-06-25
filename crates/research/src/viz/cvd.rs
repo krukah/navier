@@ -1,6 +1,7 @@
 //! CVD vs price — cumulative signed trade-flow under mid. Price holding while CVD bleeds is
 //! flow not supporting price (the order-flow divergence PREDICTION reads).
 
+use super::anchor::*;
 use super::canvas::*;
 use super::figure::*;
 use super::panel::*;

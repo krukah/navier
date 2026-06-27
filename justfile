@@ -64,13 +64,15 @@ faucet network="testnet":
 trade network="testnet":
     navier trade {{network}}
 
-# position, uPnL, account value, and open orders for $NAVIER_ACCOUNT_ADDRESS (testnet).
-# live view:  watch -n 2 just position
-position:
-    @curl -s -X POST https://api.hyperliquid-testnet.xyz/info -H 'content-type: application/json' \
-        -d '{"type":"clearinghouseState","user":"'"$NAVIER_ACCOUNT_ADDRESS"'"}' | python3 -c 'import sys,json; d=json.load(sys.stdin); m=d["marginSummary"]; print("account "+m["accountValue"]+" USDC   withdrawable "+d["withdrawable"]); [print("  ",p["position"]["coin"],"sz="+p["position"]["szi"],"entry="+str(p["position"].get("entryPx")),"uPnL="+p["position"]["unrealizedPnl"]) for p in d["assetPositions"]] or print("  flat (no open position)")'
-    @echo "open orders:"
-    @curl -s -X POST https://api.hyperliquid-testnet.xyz/info -H 'content-type: application/json' \
+# position, uPnL, account value, and open orders for $NAVIER_ACCOUNT_ADDRESS. Defaults to
+# testnet; `just position mainnet` hits the live account. live view: watch -n 2 just position
+position network="testnet":
+    @api=$([ "{{network}}" = "mainnet" ] && echo "https://api.hyperliquid.xyz" || echo "https://api.hyperliquid-testnet.xyz"); \
+        echo "{{network}}: $NAVIER_ACCOUNT_ADDRESS"; \
+        curl -s -X POST $api/info -H 'content-type: application/json' \
+        -d '{"type":"clearinghouseState","user":"'"$NAVIER_ACCOUNT_ADDRESS"'"}' | python3 -c 'import sys,json; d=json.load(sys.stdin); m=d["marginSummary"]; print("account "+m["accountValue"]+" USDC   withdrawable "+d["withdrawable"]); [print("  ",p["position"]["coin"],"sz="+p["position"]["szi"],"entry="+str(p["position"].get("entryPx")),"uPnL="+p["position"]["unrealizedPnl"]) for p in d["assetPositions"]] or print("  flat (no open position)")'; \
+        echo "open orders:"; \
+        curl -s -X POST $api/info -H 'content-type: application/json' \
         -d '{"type":"openOrders","user":"'"$NAVIER_ACCOUNT_ADDRESS"'"}' | python3 -c 'import sys,json; o=json.load(sys.stdin); print("  "+str(len(o))+" resting"); [print("  ",x["side"],x["coin"],"px="+x["limitPx"],"sz="+x["sz"]) for x in sorted(o,key=lambda r: -float(r["limitPx"]))]'
 
 # advisory audit of CONVENTIONS §10 "one file, one type" (warn-only, never fails)

@@ -28,21 +28,13 @@ use venue::{EngineFeedback, ExecutionSink, MarketEvent};
 
 use crate::calibration::Calibration;
 use crate::clock::{MonoClock, SystemWall};
-use crate::session::{metrics_addr, network_universe};
+use crate::session::{metrics_addr, network_universe, take_network};
 use crate::trade_config::TradeConfig;
 
-/// `navier trade [testnet|mainnet] [--config <path>]` — run the live MM loop. Agent key + account
-/// address from env; all tunables from the trade config.
+/// `navier trade [testnet|mainnet] [--config <path>]` — run the live MM loop (defaults to
+/// testnet; mainnet is opt-in). Agent key + account address from env; tunables from the config.
 pub(crate) async fn run(args: Vec<String>) -> Result<()> {
-    let network = match args
-        .iter()
-        .find(|a| !a.starts_with("--"))
-        .map(String::as_str)
-    {
-        Some("mainnet") => Network::Mainnet,
-        Some("testnet") | None => Network::Testnet,
-        Some(other) => anyhow::bail!("unknown network {other:?} — expected testnet|mainnet"),
-    };
+    let (network, args) = take_network(args);
     let agent_key = std::env::var("NAVIER_AGENT_KEY").context(
         "set NAVIER_AGENT_KEY to the approved agent private key (`navier agent --submit`)",
     )?;

@@ -6,7 +6,7 @@
 
 use std::io::{BufReader, BufWriter, Write};
 
-use anyhow::{Result, bail};
+use anyhow::{Context, Result, bail};
 use base::{AssetId, Exec, MonoInstant, Notional, Pxx, Qty, StrategyId};
 use engine::Pipeline;
 use oms::Oms;
@@ -16,17 +16,21 @@ use strategy::{Budget, MicroPricer, MmParams};
 use venue::{MarketDataSource, MarketEvent};
 
 use crate::calibration::Calibration;
-use crate::session::configured_universe;
+use crate::session::{configured_universe, take_network};
 
 /// Replay a recorded journal through the full pipeline and report P&L.
 ///
 /// The per-event sequence keeps causality: fills from the previous step feed the pipeline first,
 /// then this event's reaction is placed (live at `now + action_latency`, strictly after `now`),
 /// then this event is matched — so an order can never fill the trade it reacted to.
-pub(crate) async fn run(path: String, flags: Vec<String>) -> Result<()> {
+pub(crate) async fn run(args: Vec<String>) -> Result<()> {
+    let (network, rest) = take_network(args);
+    let mut rest = rest.into_iter();
+    let path = rest.next().context(
+        "usage: navier backtest [testnet|mainnet] <journal> [--fills maker|immediate] [--out csv]",
+    )?;
     let mut fill = FillKind::Maker;
     let mut out: Option<String> = None;
-    let mut rest = flags.into_iter();
     while let Some(flag) = rest.next() {
         match flag.as_str() {
             "--fills" => {
@@ -41,7 +45,7 @@ pub(crate) async fn run(path: String, flags: Vec<String>) -> Result<()> {
         }
     }
 
-    let universe = configured_universe().await?;
+    let universe = configured_universe(network).await?;
     let config = Calibration::load("config/calibration.toml")?.to_substrate_config(&universe);
     let assets: Vec<AssetId> = universe.instruments().iter().map(|i| i.asset()).collect();
 

@@ -1,7 +1,7 @@
 //! The `backtest` subcommand: replay a recorded journal through the **full** engine `Pipeline`
 //! against the `sim` venue and report P&L (RESEARCH §2–3). The Pipeline is the same one live
 //! runs, so a strategy proven here behaves identically live (parity). v1 uses the reference
-//! `MicropriceMaker` (a placeholder) to prove the loop; the calibrated MM replaces it. Needs a
+//! `MicroPricer` (a placeholder) to prove the loop; the calibrated MM replaces it. Needs a
 //! recorded **WS journal** — the l2Book archive has no trade tape, so it cannot drive fills.
 
 use std::io::{BufReader, BufWriter, Write};
@@ -12,7 +12,7 @@ use engine::Pipeline;
 use oms::Oms;
 use risk::Limits;
 use sim::{FeeModel, Fees, FillKind, JournalSource, Latency, Ledger, SimVenue};
-use strategy::{Budget, MicropriceMaker, MmParams};
+use strategy::{Budget, MicroPricer, MmParams};
 use venue::{MarketDataSource, MarketEvent};
 
 use crate::calibration::Calibration;
@@ -50,7 +50,7 @@ pub(crate) async fn run(path: String, flags: Vec<String>) -> Result<()> {
     let qty = |v: f64| Qty::from_mantissa((v * 1e8) as i64);
     let usd = |v: f64| Notional::of(px(v), qty(1.0));
     let params = MmParams::new(px(0.5), px(0.5), 3, qty(0.01), px(0.0));
-    let maker = MicropriceMaker::new(StrategyId::new(1), assets, params);
+    let maker = MicroPricer::new(StrategyId::new(1), assets, params);
     let budget = Budget::new(8, usd(1_000_000.0));
     let limits = Limits::new(500, qty(100.0), usd(1_000_000.0), qty(100.0));
     let oms = Oms::new(px(0.01), qty(0.001));
@@ -99,7 +99,7 @@ fn event_mono(event: &MarketEvent) -> MonoInstant {
 /// pipeline first, then this event's reaction is placed (live strictly after `now`), then this
 /// event is matched — so an order can never fill the trade it reacted to.
 fn run_backtest<S>(
-    pipeline: &mut Pipeline<MicropriceMaker>,
+    pipeline: &mut Pipeline<MicroPricer>,
     venue: &mut SimVenue<Latency>,
     ledger: &mut Ledger,
     fees: &Fees,
@@ -203,7 +203,7 @@ mod tests {
         let buf = journal();
         let mut source = JournalSource::open(buf.as_slice()).unwrap();
         let usd = Notional::of(p(1_000_000.0), q(1.0));
-        let maker = MicropriceMaker::new(
+        let maker = MicroPricer::new(
             StrategyId::new(1),
             vec![BTC],
             MmParams::new(p(0.1), p(0.1), 1, q(1.0), p(0.0)),

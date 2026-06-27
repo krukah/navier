@@ -2,7 +2,7 @@
 //!
 //! Composes the hybrid runtime end-to-end —
 //! `Reader → ingress ring → Spinner (engine) → egress ring → Execution → ActionSender → venue` —
-//! and runs the reference `MicropriceMaker` over it. **It places real orders**, so it is gated:
+//! and runs the reference `MicroPricer` over it. **It places real orders**, so it is gated:
 //! it does nothing without `$NAVIER_AGENT_KEY` (the approved agent key) and `$NAVIER_ACCOUNT_ADDRESS`
 //! (the account whose fills/orders we watch), defaults to testnet, and the agent key never appears
 //! on the CLI. The control-plane task that drains the egress ring also refreshes the `scheduleCancel`
@@ -23,7 +23,7 @@ use base::{AssetId, SignedQty, StrategyId, WallClock};
 use engine::{Pipeline, Spinner, egress, feedback, ingress};
 use hyperliquid::{ActionSender, AgentWallet, DeadMansSwitch, Execution, Network};
 use signal::SubstrateConfig;
-use strategy::MicropriceMaker;
+use strategy::MicroPricer;
 use venue::{EngineFeedback, ExecutionSink, MarketEvent};
 
 use crate::calibration::Calibration;
@@ -102,7 +102,7 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
         }
     });
 
-    let maker = MicropriceMaker::new(StrategyId::new(1), assets, config.mm_params());
+    let maker = MicroPricer::new(StrategyId::new(1), assets, config.mm_params());
     // Seed the OMS cloid cursor from the wall clock (×1e6 headroom) so this session's cloids never
     // collide with a prior session's still-resting orders or recent fills (HL cloids must be unique).
     let mut oms = config.oms();

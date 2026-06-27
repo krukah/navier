@@ -7,27 +7,21 @@ use base::*;
 /// read-only to strategies via [`InventoryView`](crate::InventoryView) — a strategy expresses
 /// *desired* exposure through `target_inventory`, never moves actual inventory itself
 /// (FRAMEWORK §4.3). PnL and accrued-funding fields extend this as the OMS lands.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
 pub struct Inventory {
     position: SignedQty,
-    avg_entry: Option<Pxx>,
+    basis: Option<Pxx>,
 }
 
 impl Inventory {
-    /// An inventory entry for `position` with optional `avg_entry` (`None` when flat).
-    pub fn new(position: SignedQty, avg_entry: Option<Pxx>) -> Self {
-        Self {
-            position,
-            avg_entry,
-        }
+    /// An inventory entry for `position` with optional `basis` (`None` when flat).
+    pub fn new(position: SignedQty, basis: Option<Pxx>) -> Self {
+        Self { position, basis }
     }
 
     /// A flat entry — zero position, no entry price.
     pub fn flat() -> Self {
-        Self {
-            position: SignedQty::zero(),
-            avg_entry: None,
-        }
+        Self::default()
     }
 
     /// The actual signed position (long positive, short negative).
@@ -36,13 +30,7 @@ impl Inventory {
     }
 
     /// The average entry price, or `None` when flat.
-    pub fn avg_entry(&self) -> Option<Pxx> {
-        self.avg_entry
-    }
-}
-
-impl Default for Inventory {
-    fn default() -> Self {
-        Self::flat()
+    pub fn basis(&self) -> Option<Pxx> {
+        self.basis
     }
 }

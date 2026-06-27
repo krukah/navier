@@ -17,20 +17,20 @@ use crate::mm::MmParams;
 /// not the GLFT `q·σ·c2` form, and there is no adverse-selection widening. Full GLFT replaces the
 /// linear skew/fixed spread; the gate/Allocator/OMS see no difference, which is the point of the
 /// [`Strategy`] contract.
-pub struct MicropriceMaker {
+pub struct MicroPricer {
     id: StrategyId,
     assets: Vec<AssetId>,
     params: MmParams,
 }
 
-impl MicropriceMaker {
+impl MicroPricer {
     /// A maker for `assets`, tagged `id`, with ladder `params`.
     pub fn new(id: StrategyId, assets: Vec<AssetId>, params: MmParams) -> Self {
         Self { id, assets, params }
     }
 }
 
-impl Strategy for MicropriceMaker {
+impl Strategy for MicroPricer {
     type Params = MmParams;
 
     fn id(&self) -> StrategyId {

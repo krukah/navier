@@ -2,7 +2,7 @@
 
 use base::*;
 
-/// Ladder parameters for [`MicropriceMaker`](crate::MicropriceMaker) — a **placeholder**, not
+/// Ladder parameters for [`MicroPricer`](crate::MicroPricer) — a **placeholder**, not
 /// the calibrated AS/GLFT set. `half_spread`/`step` are price offsets (in price units, not the
 /// reservation-price/`sigma`-derived `c1`/`c2` of MARKET_MAKING §1.3); `levels` is `N` per
 /// side and `size` is a flat per-rung `base_size`. Injected config; the real MM replaces this

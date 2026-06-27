@@ -6,7 +6,7 @@ use crate::side::Side;
 /// A signed quantity: a [`Qty`] magnitude paired with a [`Side`], used for inventory
 /// `q` and `target_inventory`. [`Side::Bid`] is positive (long), [`Side::Ask`] negative
 /// (short); zero is represented with magnitude zero and an arbitrary side.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SignedQty(i64);
 
 impl SignedQty {

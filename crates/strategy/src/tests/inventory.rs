@@ -6,7 +6,7 @@ use crate::Inventory;
 fn flat_is_zero_with_no_entry() {
     let i = Inventory::flat();
     assert_eq!(i.position(), SignedQty::zero());
-    assert_eq!(i.avg_entry(), None);
+    assert_eq!(i.basis(), None);
 }
 
 #[test]
@@ -16,5 +16,5 @@ fn carries_a_signed_position_and_entry() {
         Some(Pxx::from_mantissa(100)),
     );
     assert_eq!(i.position().side(), Some(Side::Ask));
-    assert_eq!(i.avg_entry(), Some(Pxx::from_mantissa(100)));
+    assert_eq!(i.basis(), Some(Pxx::from_mantissa(100)));
 }

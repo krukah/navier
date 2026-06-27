@@ -3,7 +3,7 @@ mod microprice_maker {
     use book::Book;
     use signal::{Fair, Snapshot};
 
-    use crate::{IntentBuf, Inventory, InventoryView, MicropriceMaker, MmParams, Strategy};
+    use crate::{IntentBuf, Inventory, InventoryView, MicroPricer, MmParams, Strategy};
 
     const BTC: AssetId = AssetId::new(0);
 
@@ -19,20 +19,20 @@ mod microprice_maker {
         Level::new(px(price), qty(size))
     }
 
-    fn maker() -> MicropriceMaker {
+    fn maker() -> MicroPricer {
         maker_with(px(0.0))
     }
 
-    fn maker_with(skew: Pxx) -> MicropriceMaker {
+    fn maker_with(skew: Pxx) -> MicroPricer {
         // 2 rungs/side, $1 to the touch, $1 step, 0.5 size, configurable inventory skew.
-        MicropriceMaker::new(
+        MicroPricer::new(
             StrategyId::new(1),
             vec![BTC],
             MmParams::new(px(1.0), px(1.0), 2, qty(0.5), skew),
         )
     }
 
-    fn ladder(maker: &mut MicropriceMaker, inv: &InventoryView<'_>) -> (Vec<Pxx>, Vec<Pxx>) {
+    fn ladder(maker: &mut MicroPricer, inv: &InventoryView<'_>) -> (Vec<Pxx>, Vec<Pxx>) {
         let mut book = Book::new();
         book.apply_snapshot(&[lvl(100.0, 1.0)], &[lvl(100.0, 1.0)]); // balanced ⇒ microprice 100.0
         let fair = [Fair::from_book(&book)];

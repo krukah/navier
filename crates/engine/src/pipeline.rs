@@ -141,11 +141,11 @@ where
     /// Overwrite the believed inventory for `asset` with the authoritative `position` from the
     /// control plane's `clearinghouseState` poll (looped in via the feedback ring). This is the
     /// source of truth — it seeds inventory at startup and corrects any drift the low-latency
-    /// fill-fold accrued across a reconnect (MM_SKEW_HANDOFF Feature A). `avg_entry` is preserved
+    /// fill-fold accrued across a reconnect (MM_SKEW_HANDOFF Feature A). `basis` is preserved
     /// (not needed for linear skew); the per-fill fold keeps running between polls.
     pub fn set_inventory(&mut self, asset: AssetId, position: SignedQty) {
         let entry = self.inventories.entry(asset).or_default();
-        *entry = Inventory::new(position, entry.avg_entry());
+        *entry = Inventory::new(position, entry.basis());
     }
 
     /// Stages 1–4: route one event into the substrate's accumulators or the inventory view.
@@ -205,7 +205,7 @@ where
             -qty.mantissa()
         };
         let position = SignedQty::from_mantissa(inventory.position().mantissa() + signed);
-        *inventory = Inventory::new(position, inventory.avg_entry());
+        *inventory = Inventory::new(position, inventory.basis());
     }
 
     /// The per-instrument inventory buffer the view borrows, indexed by `AssetId` to at least

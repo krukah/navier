@@ -1,7 +1,7 @@
 //! Full spin loop exercised through sim (RUNTIME §3, ARCHITECTURE).
 //!
 //! Wires the in-memory replay venue (`sim::JournalSource` over the committed reference
-//! journal) into the engine `Pipeline` driving the **reference** `MicropriceMaker`, and
+//! journal) into the engine `Pipeline` driving the **reference** `MicroPricer`, and
 //! asserts the whole chain — book reconstruction → signal substrate → strategy → Allocator →
 //! risk gate → OMS diff — turns recorded market data into an `OrderPlan`. `app` is the
 //! composition root, the only crate that may name both `sim` and `engine`, so the end-to-end
@@ -15,7 +15,7 @@ use base::*;
 use engine::Pipeline;
 use oms::Oms;
 use risk::Limits;
-use strategy::{Budget, MicropriceMaker, MmParams};
+use strategy::{Budget, MicroPricer, MmParams};
 use venue::{MarketDataSource, OrderAction};
 
 const BTC: AssetId = AssetId::new(0);
@@ -57,7 +57,7 @@ fn replayed_session_drives_the_reference_maker_to_an_order_plan() {
     let clock = source.clock();
 
     // One maker rung per side, $1 off the microprice; generous risk/budget so nothing clamps.
-    let maker = MicropriceMaker::new(
+    let maker = MicroPricer::new(
         StrategyId::new(1),
         vec![BTC],
         MmParams::new(px(1.0), px(1.0), 1, qty(1.0), px(0.0)),

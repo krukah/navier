@@ -31,7 +31,7 @@ impl<'a> InventoryView<'a> {
     }
 
     /// The average entry price for `asset`, or `None` when flat / out of range.
-    pub fn avg_entry(&self, asset: AssetId) -> Option<Pxx> {
-        self.get(asset).and_then(Inventory::avg_entry)
+    pub fn basis(&self, asset: AssetId) -> Option<Pxx> {
+        self.get(asset).and_then(Inventory::basis)
     }
 }

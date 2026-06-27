@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use base::{AssetId, Cloid, Level, MonoInstant, Pxx, Qty, Side};
+use base::{AssetId, Cloid, Level, MonoInstant, Notional, Pxx, Qty, Side};
 use venue::{MarketEvent, OrderAction, OrderPlan, PlaceOrder, Trade};
 
 use crate::FillKind;
@@ -199,6 +199,9 @@ where
                     side: order.side,
                     price: order.price,
                     qty,
+                    // The sim models fees separately in the ledger (backtest applies `Fees`); the
+                    // event itself carries no venue-reported fee.
+                    fee: Notional::from_mantissa(0),
                     t_mono: now,
                 });
             }

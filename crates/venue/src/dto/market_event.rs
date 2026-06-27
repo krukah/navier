@@ -1,6 +1,6 @@
 //! The normalized inbound event crossing the ingress ring. SKETCH (ADR-0004).
 
-use base::{AssetId, Cloid, Level, MonoInstant, Oid, Pxx, Qty, Side, WallMs};
+use base::{AssetId, Cloid, Level, MonoInstant, Notional, Oid, Pxx, Qty, Side, WallMs};
 
 use crate::dto::Trade;
 
@@ -81,6 +81,9 @@ pub enum MarketEvent {
         price: Pxx,
         /// Fill size.
         qty: Qty,
+        /// Fee charged for this fill (USDC, signed — a maker rebate is negative). Sign convention
+        /// is TODO-VERIFY (HYPERLIQUID §7). Zero for venues/sims that don't report a per-fill fee.
+        fee: Notional,
         /// Engine monotonic receive time.
         t_mono: MonoInstant,
     },

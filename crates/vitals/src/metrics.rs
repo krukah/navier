@@ -145,6 +145,13 @@ pub fn fill(side: &'static str, notional: f64) {
     counter!("navier_fill_notional_usdc_total").increment(notional as u64);
 }
 
+/// Add one fill's `fee` (USDC, signed: positive = fee paid, negative = maker rebate) to the
+/// cumulative fees gauge. A gauge (not a counter) so rebates net it down; accumulates from zero at
+/// process start, like a running total. Sign follows the venue verbatim (TODO-VERIFY HL §7).
+pub fn fee_paid(usdc: f64) {
+    gauge!("navier_fees_paid_usdc").increment(usdc);
+}
+
 /// Count one order the venue accepted to rest.
 pub fn order_resting() {
     counter!("navier_orders_resting_total").increment(1);

@@ -18,7 +18,7 @@ infra/
 
 ```bash
 mkdir -p logs                                                 # navier's log sink
-docker compose -f infra/compose/docker-compose.yml up -d
+docker compose -f infra/local/docker-compose.yml up -d
 
 # Run navier with the metrics endpoint up, JSON logs into the tailed sink:
 NAVIER_METRICS_ADDR=127.0.0.1:9100 NAVIER_LOG_FORMAT=json \
@@ -31,7 +31,7 @@ NAVIER_METRICS_ADDR=127.0.0.1:9100 NAVIER_LOG_FORMAT=json \
 - **Raw metrics** → `curl -s localhost:9100/metrics | grep navier_`.
 - **Logs** → Grafana → Explore → Loki, query `{service="navier"}`.
 
-Tear down: `docker compose -f infra/compose/docker-compose.yml down` (add `-v` to drop volumes).
+Tear down: `docker compose -f infra/local/docker-compose.yml down` (add `-v` to drop volumes).
 
 ## Platform notes
 

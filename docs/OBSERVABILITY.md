@@ -111,7 +111,7 @@ navier runs on the host (consumer metal); the observability stack runs in Docker
 it. Everything is infrastructure-as-code under [`infra/`](../infra).
 
 ```bash
-docker compose -f infra/compose/docker-compose.yml up -d   # Prometheus + Grafana + Loki + promtail
+docker compose -f infra/local/docker-compose.yml up -d   # Prometheus + Grafana + Loki + promtail
 NAVIER_METRICS_ADDR=127.0.0.1:9100 cargo run -p app --bin navier -- tape   # emit metrics + logs
 # Grafana → http://localhost:3000  (dashboards auto-provisioned)
 # raw metrics → curl -s localhost:9100/metrics | grep navier_

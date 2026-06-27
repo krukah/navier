@@ -5,7 +5,7 @@
 # rbp/docker-compose.yml but is local-first (no cloud managed services).
 #
 #   mkdir -p logs                                              # navier's log sink (tailed below)
-#   docker compose -f infra/compose/docker-compose.yml up -d
+#   docker compose -f infra/local/docker-compose.yml up -d
 #   NAVIER_METRICS_ADDR=127.0.0.1:9100 \
 #     cargo run -p app --bin navier -- tape 2>> logs/navier.log
 #   Grafana → http://localhost:3000   (anonymous admin; dashboards auto-provisioned)
@@ -19,7 +19,7 @@ services:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.retention.time=15d
     volumes:
-      - ../prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus-data:/prometheus
     ports:
       - "9090:9090"
@@ -32,7 +32,7 @@ services:
     container_name: navier-loki
     command: -config.file=/etc/loki/loki-config.yml
     volumes:
-      - ../loki/loki-config.yml:/etc/loki/loki-config.yml:ro
+      - ./loki/loki-config.yml:/etc/loki/loki-config.yml:ro
       - loki-data:/loki
     ports:
       - "3100:3100"
@@ -42,7 +42,7 @@ services:
     container_name: navier-promtail
     command: -config.file=/etc/promtail/promtail-config.yml
     volumes:
-      - ../promtail/promtail-config.yml:/etc/promtail/promtail-config.yml:ro
+      - ./promtail/promtail-config.yml:/etc/promtail/promtail-config.yml:ro
       # navier's JSON logs: redirect stderr into ./logs/ on the host (see header).
       - ../../logs:/var/log/navier:ro
     depends_on:

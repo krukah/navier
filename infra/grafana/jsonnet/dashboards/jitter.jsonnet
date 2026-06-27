@@ -1,9 +1,9 @@
-// navier — Hot-loop jitter. Spin-loop latency quantiles + ring backpressure.
+// Hot-loop jitter. Spin-loop latency quantiles + ring backpressure.
 local n = import '../lib/navier.libsonnet';
 
 local line = { drawStyle: 'line', lineWidth: 1 };
 
-n.dashboard('navier-hot-loop', 'navier — Hot-loop jitter', 'now-15m')
+n.dashboard('navier-hot-loop', 'Hot-loop jitter', 'now-15m')
 + {
   panels: [
     n.timeseries(

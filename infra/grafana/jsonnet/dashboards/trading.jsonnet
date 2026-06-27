@@ -1,11 +1,11 @@
-// navier — Trading. P&L, inventory, fills, order outcomes, volume.
+// Trading. P&L, inventory, fills, order outcomes, volume.
 local n = import '../lib/navier.libsonnet';
 
 local area2 = { drawStyle: 'line', lineWidth: 2, fillOpacity: 10 };
 local area2span = area2 { spanNulls: true };
 local line = { drawStyle: 'line', lineWidth: 1 };
 
-n.dashboard('navier-trading', 'navier — Trading', 'now-30m')
+n.dashboard('navier-trading', 'Trading', 'now-30m')
 + {
   panels: [
     n.timeseries(

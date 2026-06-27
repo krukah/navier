@@ -1,7 +1,7 @@
-// navier — Feed Connectivity. WS/feed/recorder throughput + connection churn.
+// Feed Connectivity. WS/feed/recorder throughput + connection churn.
 local n = import '../lib/navier.libsonnet';
 
-n.dashboard('navier-connectivity', 'navier — Feed Connectivity', 'now-1h')
+n.dashboard('navier-connectivity', 'Feed Connectivity', 'now-1h')
 + {
   panels: [
     n.timeseries(

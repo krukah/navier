@@ -281,6 +281,47 @@ One source of truth per concern, end to end: one signal definition (ADR-0003), o
 
 ---
 
+<a id="adr-0008"></a>
+
+## ADR-0008 — Runtime & deployment parity: arm64 everywhere, behavioral parity maximized, jitter parity not
+
+### Context
+
+navier's edge is determinism and trustworthy backtests, both of which rest on the live binary and the dev/research binary being the *same* program making the *same* decisions (ADR-0003). Where we run it conditions that. AWS Graviton (arm64) is the price/perf-sensible Fargate/EC2 target near the HL validators (`ap-northeast-1`, ADR-0007); the dev metal is Apple-Silicon Macs (also arm64). The standing risk is a deployment-shaped drift surface: a different ISA between dev and prod (x86 cloud vs arm64 Mac), a telemetry path that forks between laptop and cloud, or a config contract that differs by environment.
+
+### Decision
+
+- **Architecture: arm64 everywhere.** The deploy target is AWS Graviton (Fargate ARM64 / Graviton EC2). The dev metal is Apple Silicon. Same ISA ⇒ local builds and codegen are representative of prod. **One image**, built `--platform=linux/arm64` (Dockerfile), runs both places; the ECS task pins `runtimePlatform.cpuArchitecture = ARM64` (`infra/aws/pulumi/platform/ecs.ts`).
+- **Two parities, treated oppositely.**
+  - *Behavioral* parity (same code → same decisions) is **maximized** and is verifiable via record→replay (ADR-0003). Shared ISA removes one more divergence surface.
+  - *Jitter* parity is **not pursued** on the Mac. The dev box is a different machine — Docker Desktop VM, no core pinning, no `isolcpus`/`nohz_full`. The jitter budget ([CONVENTIONS](./CONVENTIONS.md) §5.7) is measured **only** on a target-class Linux box / the AWS instance family, never on the laptop.
+- **Telemetry path parity.** One emit, no code fork, in both environments:
+  - *Metrics* stay on the Prometheus scrape endpoint. Local: Prometheus scrapes `/metrics`. AWS: the ADOT collector's prometheus-receiver scrapes the same endpoint → AMP. Identical emission.
+  - *Traces* go via the `vitals` `otlp` feature (tracing spans → OTLP → ADOT collector). Local: ADOT → Tempo. AWS: ADOT → X-Ray / AMP.
+  - The **ADOT collector is the unifying component**, present in both. Local compose mirrors the ECS task (navier + ADOT sidecar).
+- **One config/secrets contract.** Same image, same env/TOML contract; only the *source* differs — `.env` locally vs SSM / Secrets Manager in AWS (`infra/aws/pulumi/platform/ssm.ts`).
+
+### Rationale
+
+Maximizing local↔prod parity is the whole point: an arm64 Mac is strictly closer to a Graviton target than an x86 box would be, so dev codegen, behavior, and trace/metric shapes all match what ships. Graviton's price/perf makes arm64 the right cloud target independently. Splitting the two parities is honest about what a laptop can and cannot reproduce: behavior is deterministic and portable; tail latency is a property of the *box* (pinning, kernel tuning, NIC) and is meaningless to measure on a Docker Desktop VM. Routing both metrics and traces through one ADOT collector in both environments keeps a single instrumentation surface (ADR-0007's `otlp` seam) rather than a cloud-native fork.
+
+### Consequences
+
+- CI/build and local dev produce arm64 images; `docker buildx --platform linux/arm64` is the canonical build. x86 buildability is retained but is not the target.
+- The jitter budget is a regression gate **on the target box only** ([CONVENTIONS](./CONVENTIONS.md) §5.7, [RUNTIME](./RUNTIME.md) §9). Laptop numbers are diagnostic, never a gate.
+- Local compose carries an ADOT collector + Tempo so the trace pipeline mirrors AWS; metrics remain scraped in both ([OBSERVABILITY](./OBSERVABILITY.md) §1, §6).
+- The `vitals` `otlp` feature is now implemented (traces); the cloud lift is a config/exporter swap, not a re-instrumentation (ADR-0007).
+- Any native dependency must build for arm64 (no x86-only crates on the live path).
+
+### Alternatives considered
+
+- **x86 cloud + arm64 Mac (cross-arch).** Rejected: adds an ISA divergence surface between dev and prod for no benefit; forfeits Graviton price/perf.
+- **x86 everywhere (x86 Mac / Rosetta builds).** Rejected: emulated builds are slow and unrepresentative; arm64-native dev is closer to a Graviton target.
+- **Chase jitter parity on the laptop.** Rejected: the Docker Desktop VM and an unpinned, untuned consumer box cannot reproduce target tail latency; pretending otherwise produces a misleading gate.
+- **Cloud-native telemetry (CloudWatch SDK) distinct from local.** Rejected (as in ADR-0007): a second instrumentation surface to drift; the ADOT collector unifies both.
+
+---
+
 ## Open questions
 
 Deliberately deferred. Items marked **TODO-VERIFY** are unverified external facts to confirm against the live Hyperliquid Python SDK / docs before the relevant code is written (per ADR-0004).

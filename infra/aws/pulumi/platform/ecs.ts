@@ -75,6 +75,12 @@ export function ecs(args: EcsArgs): EcsService {
     memory: "2048",
     networkMode: "awsvpc",
     requiresCompatibilities: ["FARGATE"],
+    // arm64 / Graviton everywhere (ADR-0008): same ISA as the Apple-Silicon dev box, one image
+    // built `--platform linux/arm64` (Dockerfile). The ADOT sidecar image is multi-arch.
+    runtimePlatform: {
+      cpuArchitecture: "ARM64",
+      operatingSystemFamily: "LINUX",
+    },
     executionRoleArn: args.roles.execution.arn,
     taskRoleArn: args.roles.task.arn,
     containerDefinitions: containers,

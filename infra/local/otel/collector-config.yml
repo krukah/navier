@@ -1,0 +1,41 @@
+# ADOT-shaped OTLP collector (mirrors the AWS ECS sidecar role).
+# Receives traces from host-run navier (OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317),
+# scrapes navier /metrics (the AMP role in AWS), fans out to Tempo + Prometheus.
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+  prometheus:
+    config:
+      scrape_configs:
+        - job_name: navier
+          scrape_interval: 5s
+          static_configs:
+            - targets: ["host.docker.internal:9100"]
+
+processors:
+  batch: {}
+
+exporters:
+  otlp/tempo:
+    endpoint: tempo:4317
+    tls:
+      insecure: true
+  prometheusremotewrite:
+    endpoint: http://prometheus:9090/api/v1/write
+    tls:
+      insecure: true
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlp/tempo]
+    metrics:
+      receivers: [prometheus]
+      processors: [batch]
+      exporters: [prometheusremotewrite]

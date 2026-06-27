@@ -67,17 +67,16 @@ impl Config {
 
 /// Install the telemetry stack and return a [`Guard`] that flushes on drop.
 ///
-/// Installs the `tracing` subscriber (always) and, when `config.metrics_addr` is set, the
-/// Prometheus recorder + scrape endpoint. Must be called inside a tokio runtime when a
-/// metrics address is given (the scrape listener spawns a task). Hold the returned guard for
-/// the process lifetime — mirrors rbp's `TelemetryGuard`.
+/// Installs the `tracing` subscriber (always, with the OTLP span layer composed in when the
+/// `otlp` feature is on) and, when `config.metrics_addr` is set, the Prometheus recorder +
+/// scrape endpoint. Must be called inside a tokio runtime when a metrics address is given (the
+/// scrape listener spawns a task) or the `otlp` feature is on (the batch span processor spawns
+/// a task). Hold the returned guard for the process lifetime — mirrors rbp's `TelemetryGuard`.
 pub fn init(config: Config) -> Guard {
     logs(config.format);
     if let Some(addr) = config.metrics_addr {
         serve(addr);
     }
-    #[cfg(feature = "otlp")]
-    export::attach();
     Guard { _private: () }
 }
 

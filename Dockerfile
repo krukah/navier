@@ -2,6 +2,12 @@
 # cargo-chef caches the dependency layer so a source-only change doesn't rebuild the world.
 # `research` (heavy duckdb/polars, offline-only) is a workspace member but NOT an `app` dependency,
 # so `-p app` never compiles it — the live image stays lean.
+#
+# Target architecture: linux/arm64 (ADR-0008). AWS Graviton in prod, Apple Silicon locally — same
+# ISA, so a local build is representative of prod codegen. The base images below (rust:1,
+# debian:bookworm-slim) are multi-arch; the commitment is realized at build time:
+#   docker buildx build --platform linux/arm64 -t navier .
+# x86 still builds (omit --platform); arm64 is the declared deploy target, not an exclusive one.
 
 FROM rust:1 AS chef
 RUN cargo install cargo-chef --locked

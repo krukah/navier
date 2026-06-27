@@ -1,5 +1,6 @@
-//! The metric export backends: the Prometheus scrape endpoint ([`serve`]) and the OTLP seam
-//! (`attach`/`flush`) reserved for AWS (AMP/Tempo), behind the `otlp` feature.
+//! The export backends: the Prometheus scrape endpoint ([`serve`], metrics) and the OTLP
+//! traces seam (`layer`/`flush`) for AWS (Tempo/collector), behind the `otlp` feature. The
+//! OTLP seam is spans/traces only; metrics stay on the Prometheus endpoint.
 
 mod serve;
 

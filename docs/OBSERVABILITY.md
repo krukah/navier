@@ -42,6 +42,11 @@ push of a fixed-size [`IterSample`](../crates/vitals/src/sample.rs) onto an SPSC
 low-priority [`Drain`](../crates/vitals/src/drain.rs) off the control plane folds those into HDR
 histograms (true p99/p999, not averages) and publishes them through the same facade.
 
+**Traces.** Control-plane `tracing` spans also export over the `vitals` `otlp` feature (now
+implemented) to a local ADOT collector → Tempo — a trace pipeline that mirrors AWS verbatim (there
+the same collector ships to X-Ray / AMP). Metrics stay scraped in both environments; traces ride
+OTLP in both. One emit, swappable substrate (ADR-0008).
+
 ---
 
 ## 2. Logging (tracing)
@@ -153,19 +158,30 @@ Never edit JSON by hand or click-op in the UI — UI edits are discarded on the 
 ## 6. Deferred: AWS
 
 Deployment is consumer metal now, AWS `ap-northeast-1` later ([CLAUDE.md](../CLAUDE.md) §2); live
-observability infra is a Phase-4 deliverable ([ROADMAP](./ROADMAP.md), ADR-0007). The substrate
-swaps behind a seam; the instrumentation and dashboards do not change:
+observability infra is a Phase-4 deliverable ([ROADMAP](./ROADMAP.md), ADR-0007).
 
-- The `vitals` **`otlp` feature** ([otlp.rs](../crates/vitals/src/otlp.rs)) attaches an
-  OpenTelemetry layer that ships over OTLP to a collector — the same `tracing`/`metrics` call sites
-  stay put; only the exporter changes. Today it is a documented stub.
+**arm64 everywhere (ADR-0008).** The deploy target is AWS Graviton (Fargate ARM64); the dev metal
+is Apple Silicon — same ISA, one image built `--platform=linux/arm64`. **Behavioral** parity is
+maximized (same code → same decisions, record→replay-verified, ADR-0003). **Jitter** parity is not:
+the budget ([CONVENTIONS](./CONVENTIONS.md) §5.7) is measured only on a target-class Linux box / the
+AWS instance family — never the laptop's Docker Desktop VM.
+
+The substrate swaps behind a seam; the instrumentation and dashboards do not change:
+
+- The `vitals` **`otlp` feature** ([otlp.rs](../crates/vitals/src/export/otlp.rs)) attaches an
+  OpenTelemetry layer that ships **traces** over OTLP to a collector — the same `tracing` call sites
+  stay put; only the exporter changes. Now implemented; locally it targets ADOT → Tempo.
+- **Metrics stay scraped in both environments** — local Prometheus and the cloud ADOT collector's
+  prometheus-receiver both scrape `/metrics`; no code fork. The ADOT collector is the unifying
+  component, present locally and in AWS (ADR-0008).
 - The cloud topology mirrors the sibling `rbp` repo: an ADOT sidecar → AMP (managed Prometheus)
-  remote-write + CloudWatch Logs, dashboards in AMG (managed Grafana) reusing **the same compiled
-  JSON** as the local stack (ADR-0007).
+  + CloudWatch Logs + X-Ray (traces), dashboards in AMG (managed Grafana) reusing **the same
+  compiled JSON** as the local stack (ADR-0007).
 - The Pulumi + TypeScript scaffold now **exists** under
   [`infra/aws/pulumi/`](../infra/aws/pulumi) — typed and compiling, state intended in S3 + KMS,
-  region `ap-northeast-1`. It is **un-deployed**: no `pulumi up` until Phase 4 (ADR-0004 SKETCH
-  discipline, no live trader yet). Module map: [`infra/aws/README.md`](../infra/aws/README.md).
+  region `ap-northeast-1`, the ECS task pinned to ARM64 (ADR-0008). It is **un-deployed**: no
+  `pulumi up` until Phase 4 (ADR-0004 SKETCH discipline). Module map:
+  [`infra/aws/README.md`](../infra/aws/README.md).
 
 ---
 

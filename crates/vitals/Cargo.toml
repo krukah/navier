@@ -18,11 +18,25 @@ metrics-exporter-prometheus = { workspace = true }
 hdrhistogram = { workspace = true }
 rtrb = { workspace = true }
 
+# OTLP traces seam (feature `otlp`), optional so the heavy opentelemetry/tonic tree stays out
+# of the default build. The batch span processor runs on the tokio runtime.
+tokio = { workspace = true, optional = true }
+opentelemetry = { workspace = true, optional = true }
+opentelemetry_sdk = { workspace = true, optional = true }
+opentelemetry-otlp = { workspace = true, optional = true }
+tracing-opentelemetry = { workspace = true, optional = true }
+
 [features]
-# Reserved OTLP span/metric seam for AWS (AMP/Tempo) — see docs/OBSERVABILITY.md "Deferred:
-# AWS". Off by default; currently a documented stub that mirrors rbp/crates/telemetry. The
-# heavy opentelemetry deps land with the seam, not before (ADR-0004 SKETCH discipline).
-otlp = []
+# OTLP traces seam for AWS (Tempo/collector) — see docs/OBSERVABILITY.md "Deferred: AWS". Off
+# by default; when on, vitals composes an OpenTelemetry layer into the tracing subscriber and
+# exports spans over OTLP/gRPC to OTEL_EXPORTER_OTLP_ENDPOINT. Metrics stay on Prometheus.
+otlp = [
+    "dep:tokio",
+    "dep:opentelemetry",
+    "dep:opentelemetry_sdk",
+    "dep:opentelemetry-otlp",
+    "dep:tracing-opentelemetry",
+]
 
 [lints]
 workspace = true

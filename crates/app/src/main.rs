@@ -30,14 +30,8 @@ async fn main() -> Result<()> {
     let telemetry = vitals::init(vitals::Config::logs_only());
     let mut args = std::env::args().skip(1);
     match args.next().as_deref() {
-        Some("tape") => match args.next().and_then(|s| s.parse().ok()) {
-            Some(secs) => mode::tape::run(Some(secs)).await,
-            None => mode::tape::run(None).await,
-        },
-        Some("record") => match args.next() {
-            Some(path) => mode::record::run(path, args.next().and_then(|s| s.parse().ok())).await,
-            None => usage(),
-        },
+        Some("tape") => mode::tape::run(args.collect()).await,
+        Some("record") => mode::record::run(args.collect()).await,
         Some("replay") => match args.next() {
             Some(path) => mode::replay::run(path),
             None => usage(),
@@ -50,18 +44,9 @@ async fn main() -> Result<()> {
             (Some(dir), Some(out)) => mode::signals::archive(dir, out),
             _ => usage(),
         },
-        Some("probe") => match (args.next(), args.next()) {
-            (Some(channel), Some(coin)) => mode::probe::run(channel, coin).await,
-            _ => usage(),
-        },
-        Some("config") => match args.next() {
-            Some(path) => mode::config::run(path).await,
-            None => usage(),
-        },
-        Some("backtest") => match args.next() {
-            Some(path) => mode::backtest::run(path, args.collect()).await,
-            None => usage(),
-        },
+        Some("probe") => mode::probe::run(args.collect()).await,
+        Some("config") => mode::config::run(args.collect()).await,
+        Some("backtest") => mode::backtest::run(args.collect()).await,
         Some("agent") => mode::agent::run(args.collect()).await,
         Some("faucet") => mode::faucet::run(args.collect()).await,
         Some("trade") => mode::trade::run(args.collect()).await,
@@ -75,4 +60,4 @@ fn usage() -> Result<()> {
     Ok(())
 }
 
-const USAGE: &str = "navier — usage:\n  navier tape [secs]            live tape via read→ring→engine\n  navier record <file> [secs]  record the live feed to a journal\n  navier replay <file>         read a journal back and verify every frame\n  navier signals <file> <csv>  replay a journal → signal-output CSV (calibration input)\n  navier archive <dir> <csv>  replay the l2Book archive → signal-output CSV\n  navier config <toml>         load a calibration TOML → resolved SubstrateConfig (against live meta)\n  navier backtest <journal> [--fills maker|immediate] [--out csv]  replay a journal through the full pipeline → P&L\n  navier agent [testnet|mainnet] [--name N] [--agent-address 0x..] [--submit]  authorize an agent wallet ($NAVIER_MASTER_KEY; mints one unless --agent-address; dry-run unless --submit)\n  navier faucet [testnet] [--address 0x..]  claim the testnet drip → 1,000 mock USDC ($NAVIER_ACCOUNT_ADDRESS unless --address)\n  navier trade [testnet|mainnet] [--config config/trade.toml]  LIVE loop: read→engine→sign→send ($NAVIER_AGENT_KEY + $NAVIER_ACCOUNT_ADDRESS; places real orders)";
+const USAGE: &str = "navier — usage (network defaults to testnet; pass mainnet to opt in):\n  navier tape [testnet|mainnet] [secs]            live tape via read→ring→engine\n  navier record [testnet|mainnet] <file> [secs]  record the live feed to a journal\n  navier replay <file>         read a journal back and verify every frame\n  navier signals <file> <csv>  replay a journal → signal-output CSV (calibration input)\n  navier archive <dir> <csv>  replay the l2Book archive → signal-output CSV\n  navier config [testnet|mainnet] <toml>         load a calibration TOML → resolved SubstrateConfig (against live meta)\n  navier backtest [testnet|mainnet] <journal> [--fills maker|immediate] [--out csv]  replay a journal through the full pipeline → P&L\n  navier agent [testnet|mainnet] [--name N] [--agent-address 0x..] [--submit]  authorize an agent wallet ($NAVIER_MASTER_KEY; mints one unless --agent-address; dry-run unless --submit)\n  navier faucet [testnet] [--address 0x..]  claim the testnet drip → 1,000 mock USDC ($NAVIER_ACCOUNT_ADDRESS unless --address)\n  navier trade [testnet|mainnet] [--config config/trade.toml]  LIVE loop: read→engine→sign→send ($NAVIER_AGENT_KEY + $NAVIER_ACCOUNT_ADDRESS; places real orders)";

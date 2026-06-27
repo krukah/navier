@@ -1,5 +1,6 @@
-//! Live-session wiring shared by the binaries: the venue endpoints, the validated universe,
-//! the spawned WS reader, and the Prometheus scrape address.
+//! Live-session wiring shared by the binaries: network selection, the validated universe, the
+//! spawned WS reader, and the Prometheus scrape address. Endpoints are **always** derived from
+//! [`Network`] (never hardcoded), so every subcommand reaches testnet and mainnet the same way.
 
 use anyhow::{Result, anyhow};
 use base::Universe;
@@ -9,9 +10,26 @@ use venue::MarketEvent;
 use crate::clock::MonoClock;
 use crate::clock::SystemWall;
 
-pub(crate) const HL_WS: &str = "wss://api.hyperliquid.xyz/ws";
-const HL_INFO: &str = "https://api.hyperliquid.xyz/info";
 pub(crate) const COINS: [&str; 3] = ["BTC", "ETH", "SOL"];
+
+/// Pull an optional `testnet`/`mainnet` keyword out of the positional args, returning the
+/// resolved network and the remaining args (the keyword removed, flags and other positionals
+/// untouched). Default is **testnet** — mainnet is always opt-in, the same rule `trade` uses, so
+/// no subcommand can silently hit mainnet. Endpoints come from the [`Network`], giving
+/// testnet/mainnet parity for free.
+pub(crate) fn take_network(mut args: Vec<String>) -> (Network, Vec<String>) {
+    match args.iter().position(|a| a == "mainnet" || a == "testnet") {
+        Some(i) => {
+            let network = if args.remove(i) == "mainnet" {
+                Network::Mainnet
+            } else {
+                Network::Testnet
+            };
+            (network, args)
+        }
+        None => (Network::Testnet, args),
+    }
+}
 
 /// The Prometheus scrape address the live subcommands serve `/metrics` on:
 /// `NAVIER_METRICS_ADDR` (host:port) or the default `127.0.0.1:9100`.
@@ -22,22 +40,23 @@ pub(crate) fn metrics_addr() -> std::net::SocketAddr {
         .unwrap_or_else(|| std::net::SocketAddr::from(([127, 0, 0, 1], 9100)))
 }
 
-/// Build the session universe: fetch the HL `meta` perp list and validate the configured
-/// coins against it (ADR-0005). Fails fast if a configured coin is not listed.
-pub(crate) async fn configured_universe() -> Result<Universe> {
-    universe_from(HL_INFO, &COINS).await
+/// Build the session universe for `network`: fetch its `meta` perp list and validate the default
+/// [`COINS`] against it (ADR-0005). Asset indices are network-specific, so the universe must be
+/// built against the network being used.
+pub(crate) async fn configured_universe(network: Network) -> Result<Universe> {
+    universe_from(network, &COINS).await
 }
 
-/// As [`configured_universe`], but against `network`'s `info` endpoint and an explicit `coins` set
-/// (from `config/trade.toml`) — asset indices are network-specific, so the live `trade` loop must
-/// validate against the network it trades on.
+/// As [`configured_universe`], but with an explicit `coins` set (from `config/trade.toml`) — the
+/// live `trade` loop validates the configured universe against the network it trades on.
 pub(crate) async fn network_universe(network: Network, coins: &[String]) -> Result<Universe> {
     let coins: Vec<&str> = coins.iter().map(String::as_str).collect();
-    universe_from(&format!("{}/info", network.rest_url()), &coins).await
+    universe_from(network, &coins).await
 }
 
-async fn universe_from(info: &str, coins: &[&str]) -> Result<Universe> {
-    let meta = hyperliquid::fetch_universe(info).await?;
+async fn universe_from(network: Network, coins: &[&str]) -> Result<Universe> {
+    let info = format!("{}/info", network.rest_url());
+    let meta = hyperliquid::fetch_universe(&info).await?;
     let selected = coins
         .iter()
         .map(|coin| {
@@ -50,9 +69,9 @@ async fn universe_from(info: &str, coins: &[&str]) -> Result<Universe> {
     Ok(Universe::new(selected))
 }
 
-/// Spawn the WS reader on the control plane, resolving and subscribing `universe`'s coins
+/// Spawn the WS reader on `network`'s ws endpoint, resolving and subscribing `universe`'s coins
 /// and pushing normalized events to `sink`.
-pub(crate) fn spawn_reader<S>(universe: Universe, sink: S)
+pub(crate) fn spawn_reader<S>(network: Network, universe: Universe, sink: S)
 where
     S: FnMut(MarketEvent) + Send + 'static,
 {
@@ -60,7 +79,7 @@ where
         let coins = universe.coins();
         let resolve = move |coin: &str| universe.resolve(coin);
         hyperliquid::Reader::new(resolve, MonoClock::new(), SystemWall, sink)
-            .run(HL_WS, &coins)
+            .run(network.ws_url(), &coins)
             .await;
     });
 }

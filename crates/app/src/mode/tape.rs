@@ -9,17 +9,20 @@ use base::{AssetId, Clock};
 use engine::{Engine, ingress};
 
 use crate::clock::MonoClock;
-use crate::session::{HL_WS, configured_universe, metrics_addr, spawn_reader};
+use crate::session::{configured_universe, metrics_addr, spawn_reader, take_network};
 
-/// Tape the live feed through the engine for `secs` (or until Ctrl-C), printing touch-price moves.
-pub(crate) async fn run(secs: Option<u64>) -> Result<()> {
+/// `navier tape [testnet|mainnet] [secs]` — tape the live feed through the engine for `secs` (or
+/// until Ctrl-C), printing touch-price moves.
+pub(crate) async fn run(args: Vec<String>) -> Result<()> {
+    let (network, rest) = take_network(args);
+    let secs = rest.iter().find_map(|a| a.parse::<u64>().ok());
     vitals::serve(metrics_addr());
-    let universe = configured_universe().await?;
+    let universe = configured_universe(network).await?;
     let (mut tx, mut rx) = ingress(8192);
-    spawn_reader(universe.clone(), move |event| {
+    spawn_reader(network, universe.clone(), move |event| {
         let _ = tx.push(event);
     });
-    tracing::info!(endpoint = HL_WS, coins = ?universe.coins(), "tape connecting; Ctrl-C to stop");
+    tracing::info!(endpoint = network.ws_url(), coins = ?universe.coins(), "tape connecting; Ctrl-C to stop");
 
     // Hot-path telemetry (RUNTIME §10): the loop measures each batched drain and pushes a
     // fixed-size IterSample onto an SPSC ring; a low-priority drain task folds them into HDR

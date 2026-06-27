@@ -3,14 +3,20 @@
 //! the calibration-wiring check (there is no live `Pipeline` binary yet; this exercises the
 //! loader end-to-end). RESEARCH §1.5.
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 
 use crate::calibration::Calibration;
-use crate::session::configured_universe;
+use crate::session::{configured_universe, take_network};
 
-/// Load `path`, resolve it against the live universe, and print the resolved `SubstrateConfig`.
-pub(crate) async fn run(path: String) -> Result<()> {
-    let universe = configured_universe().await?;
+/// `navier config [testnet|mainnet] <path>` — load `path`, resolve it against the live universe,
+/// and print the resolved `SubstrateConfig`.
+pub(crate) async fn run(args: Vec<String>) -> Result<()> {
+    let (network, rest) = take_network(args);
+    let path = rest
+        .into_iter()
+        .next()
+        .context("usage: navier config [testnet|mainnet] <path>")?;
+    let universe = configured_universe(network).await?;
     let calibration = Calibration::load(&path)?;
     let config = calibration.to_substrate_config(&universe);
     println!("{path} → SubstrateConfig (universe {:?})", universe.coins());

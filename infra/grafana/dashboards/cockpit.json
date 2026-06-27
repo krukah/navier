@@ -1,0 +1,735 @@
+{
+   "links": [
+      {
+         "asDropdown": true,
+         "icon": "external link",
+         "includeVars": true,
+         "keepTime": true,
+         "tags": [
+            "navier"
+         ],
+         "title": "navier",
+         "type": "dashboards"
+      }
+   ],
+   "panels": [
+      {
+         "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+         },
+         "description": "Total account value (margin + uPnL), USDC — the headline number.",
+         "fieldConfig": {
+            "defaults": {
+               "color": {
+                  "mode": "thresholds"
+               },
+               "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                     {
+                        "color": "#FFB000",
+                        "value": null
+                     }
+                  ]
+               },
+               "unit": "currencyUSD"
+            }
+         },
+         "gridPos": {
+            "h": 5,
+            "w": 4,
+            "x": 0,
+            "y": 0
+         },
+         "options": {
+            "colorMode": "value",
+            "graphMode": "area",
+            "justifyMode": "auto",
+            "reduceOptions": {
+               "calcs": [
+                  "lastNotNull"
+               ]
+            },
+            "textMode": "value_and_name"
+         },
+         "pluginVersion": "v11.4.0",
+         "targets": [
+            {
+               "datasource": {
+                  "type": "prometheus",
+                  "uid": "prometheus"
+               },
+               "expr": "navier_account_value_usdc{service=\"navier\"}",
+               "legendFormat": "acct",
+               "refId": "A"
+            }
+         ],
+         "title": "Account value",
+         "type": "stat"
+      },
+      {
+         "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+         },
+         "description": "Net open-position uPnL, USDC. Green profit / red loss — the tile background tells you at a glance.",
+         "fieldConfig": {
+            "defaults": {
+               "color": {
+                  "mode": "thresholds"
+               },
+               "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                     {
+                        "color": "#FF1744",
+                        "value": null
+                     },
+                     {
+                        "color": "#00E676",
+                        "value": 0
+                     }
+                  ]
+               },
+               "unit": "currencyUSD"
+            }
+         },
+         "gridPos": {
+            "h": 5,
+            "w": 4,
+            "x": 4,
+            "y": 0
+         },
+         "options": {
+            "colorMode": "background",
+            "graphMode": "area",
+            "justifyMode": "auto",
+            "reduceOptions": {
+               "calcs": [
+                  "lastNotNull"
+               ]
+            },
+            "textMode": "value_and_name"
+         },
+         "pluginVersion": "v11.4.0",
+         "targets": [
+            {
+               "datasource": {
+                  "type": "prometheus",
+                  "uid": "prometheus"
+               },
+               "expr": "sum(navier_unrealized_pnl_usdc{service=\"navier\"})",
+               "legendFormat": "uPnL",
+               "refId": "A"
+            }
+         ],
+         "title": "Unrealized PnL",
+         "type": "stat"
+      },
+      {
+         "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+         },
+         "description": "Signed inventory summed across coins (szi). The MM should hover near flat.",
+         "fieldConfig": {
+            "defaults": {
+               "color": {
+                  "mode": "thresholds"
+               },
+               "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                     {
+                        "color": "#FF1744",
+                        "value": null
+                     },
+                     {
+                        "color": "#FFB000",
+                        "value": -0.050000000000000003
+                     },
+                     {
+                        "color": "#00E676",
+                        "value": -0.001
+                     },
+                     {
+                        "color": "#FFB000",
+                        "value": 0.050000000000000003
+                     }
+                  ]
+               },
+               "unit": "short"
+            }
+         },
+         "gridPos": {
+            "h": 5,
+            "w": 4,
+            "x": 8,
+            "y": 0
+         },
+         "options": {
+            "colorMode": "value",
+            "graphMode": "area",
+            "justifyMode": "auto",
+            "reduceOptions": {
+               "calcs": [
+                  "lastNotNull"
+               ]
+            },
+            "textMode": "value_and_name"
+         },
+         "pluginVersion": "v11.4.0",
+         "targets": [
+            {
+               "datasource": {
+                  "type": "prometheus",
+                  "uid": "prometheus"
+               },
+               "expr": "sum(navier_position_szi{service=\"navier\"})",
+               "legendFormat": "net szi",
+               "refId": "A"
+            }
+         ],
+         "title": "Net position",
+         "type": "stat"
+      },
+      {
+         "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+         },
+         "description": "Mean top-of-book spread across coins, bps. Widens on volatility / thin book.",
+         "fieldConfig": {
+            "defaults": {
+               "color": {
+                  "mode": "thresholds"
+               },
+               "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                     {
+                        "color": "#00E676",
+                        "value": null
+                     },
+                     {
+                        "color": "#FFB000",
+                        "value": 3
+                     },
+                     {
+                        "color": "#FF1744",
+                        "value": 8
+                     }
+                  ]
+               },
+               "unit": "none"
+            }
+         },
+         "gridPos": {
+            "h": 5,
+            "w": 4,
+            "x": 12,
+            "y": 0
+         },
+         "options": {
+            "colorMode": "value",
+            "graphMode": "area",
+            "justifyMode": "auto",
+            "reduceOptions": {
+               "calcs": [
+                  "lastNotNull"
+               ]
+            },
+            "textMode": "value_and_name"
+         },
+         "pluginVersion": "v11.4.0",
+         "targets": [
+            {
+               "datasource": {
+                  "type": "prometheus",
+                  "uid": "prometheus"
+               },
+               "expr": "avg(navier_bbo_spread_bps{service=\"navier\"})",
+               "legendFormat": "bps",
+               "refId": "A"
+            }
+         ],
+         "title": "Spread",
+         "type": "stat"
+      },
+      {
+         "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+         },
+         "description": "Our fills per second (both sides).",
+         "fieldConfig": {
+            "defaults": {
+               "color": {
+                  "mode": "thresholds"
+               },
+               "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                     {
+                        "color": "#FFB000",
+                        "value": null
+                     }
+                  ]
+               },
+               "unit": "ops"
+            }
+         },
+         "gridPos": {
+            "h": 5,
+            "w": 4,
+            "x": 16,
+            "y": 0
+         },
+         "options": {
+            "colorMode": "value",
+            "graphMode": "area",
+            "justifyMode": "auto",
+            "reduceOptions": {
+               "calcs": [
+                  "lastNotNull"
+               ]
+            },
+            "textMode": "value_and_name"
+         },
+         "pluginVersion": "v11.4.0",
+         "targets": [
+            {
+               "datasource": {
+                  "type": "prometheus",
+                  "uid": "prometheus"
+               },
+               "expr": "sum(rate(navier_fills_total{service=\"navier\"}[1m]))",
+               "legendFormat": "fills/s",
+               "refId": "A"
+            }
+         ],
+         "title": "Fill rate",
+         "type": "stat"
+      },
+      {
+         "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+         },
+         "description": "Cumulative fill notional, USDC — also tracks the $1M scheduleCancel unlock.",
+         "fieldConfig": {
+            "defaults": {
+               "color": {
+                  "mode": "thresholds"
+               },
+               "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                     {
+                        "color": "#FFB000",
+                        "value": null
+                     }
+                  ]
+               },
+               "unit": "currencyUSD"
+            }
+         },
+         "gridPos": {
+            "h": 5,
+            "w": 4,
+            "x": 20,
+            "y": 0
+         },
+         "options": {
+            "colorMode": "value",
+            "graphMode": "area",
+            "justifyMode": "auto",
+            "reduceOptions": {
+               "calcs": [
+                  "lastNotNull"
+               ]
+            },
+            "textMode": "value_and_name"
+         },
+         "pluginVersion": "v11.4.0",
+         "targets": [
+            {
+               "datasource": {
+                  "type": "prometheus",
+                  "uid": "prometheus"
+               },
+               "expr": "navier_fill_notional_usdc_total{service=\"navier\"}",
+               "legendFormat": "traded",
+               "refId": "A"
+            }
+         ],
+         "title": "Traded volume",
+         "type": "stat"
+      },
+      {
+         "datasource": {
+            "type": "loki",
+            "uid": "loki"
+         },
+         "description": "Live navier event stream (fills, quotes, reconnects) — newest on top.",
+         "gridPos": {
+            "h": 19,
+            "w": 8,
+            "x": 0,
+            "y": 5
+         },
+         "options": {
+            "dedupStrategy": "none",
+            "enableLogDetails": true,
+            "prettifyLogMessage": false,
+            "showTime": true,
+            "sortOrder": "Descending",
+            "wrapLogMessage": false
+         },
+         "pluginVersion": "v11.4.0",
+         "targets": [
+            {
+               "datasource": {
+                  "type": "loki",
+                  "uid": "loki"
+               },
+               "expr": "{service=\"navier\"}",
+               "queryType": "range",
+               "refId": "A"
+            }
+         ],
+         "title": "Tape",
+         "type": "logs"
+      },
+      {
+         "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+         },
+         "description": "BBO mid per instrument.",
+         "fieldConfig": {
+            "defaults": {
+               "custom": {
+                  "drawStyle": "line",
+                  "fillOpacity": 8,
+                  "gradientMode": "opacity",
+                  "lineWidth": 2,
+                  "showPoints": "never",
+                  "spanNulls": true
+               },
+               "unit": "currencyUSD"
+            }
+         },
+         "gridPos": {
+            "h": 9,
+            "w": 8,
+            "x": 8,
+            "y": 5
+         },
+         "pluginVersion": "v11.4.0",
+         "targets": [
+            {
+               "datasource": {
+                  "type": "prometheus",
+                  "uid": "prometheus"
+               },
+               "expr": "navier_bbo_mid_px{service=\"navier\"}",
+               "legendFormat": "{{coin}}",
+               "refId": "A"
+            }
+         ],
+         "title": "Mid price (by coin)",
+         "type": "timeseries"
+      },
+      {
+         "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+         },
+         "description": "Relative top-of-book spread per coin. Red glow = wide.",
+         "fieldConfig": {
+            "defaults": {
+               "custom": {
+                  "drawStyle": "line",
+                  "fillOpacity": 14,
+                  "gradientMode": "opacity",
+                  "lineWidth": 2,
+                  "showPoints": "never",
+                  "spanNulls": false
+               },
+               "unit": "none"
+            },
+            "overrides": [
+               {
+                  "matcher": {
+                     "id": "byName",
+                     "options": "BTC"
+                  },
+                  "properties": [
+                     {
+                        "id": "color",
+                        "value": {
+                           "fixedColor": "#FFB000",
+                           "mode": "fixed"
+                        }
+                     }
+                  ]
+               },
+               {
+                  "matcher": {
+                     "id": "byName",
+                     "options": "ETH"
+                  },
+                  "properties": [
+                     {
+                        "id": "color",
+                        "value": {
+                           "fixedColor": "#00B0FF",
+                           "mode": "fixed"
+                        }
+                     }
+                  ]
+               },
+               {
+                  "matcher": {
+                     "id": "byName",
+                     "options": "SOL"
+                  },
+                  "properties": [
+                     {
+                        "id": "color",
+                        "value": {
+                           "fixedColor": "#E040FB",
+                           "mode": "fixed"
+                        }
+                     }
+                  ]
+               }
+            ]
+         },
+         "gridPos": {
+            "h": 9,
+            "w": 8,
+            "x": 16,
+            "y": 5
+         },
+         "pluginVersion": "v11.4.0",
+         "targets": [
+            {
+               "datasource": {
+                  "type": "prometheus",
+                  "uid": "prometheus"
+               },
+               "expr": "navier_bbo_spread_bps{service=\"navier\"}",
+               "legendFormat": "{{coin}}",
+               "refId": "A"
+            }
+         ],
+         "title": "Spread (bps, by coin)",
+         "type": "timeseries"
+      },
+      {
+         "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+         },
+         "description": "Signed position per coin — long right (green), short left (red), centred on flat.",
+         "fieldConfig": {
+            "defaults": {
+               "color": {
+                  "mode": "thresholds"
+               },
+               "max": 0.10000000000000001,
+               "min": -0.10000000000000001,
+               "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                     {
+                        "color": "#FF1744",
+                        "value": null
+                     },
+                     {
+                        "color": "#FFB000",
+                        "value": -0.02
+                     },
+                     {
+                        "color": "#00E676",
+                        "value": -0.001
+                     },
+                     {
+                        "color": "#FFB000",
+                        "value": 0.02
+                     }
+                  ]
+               },
+               "unit": "short"
+            }
+         },
+         "gridPos": {
+            "h": 5,
+            "w": 8,
+            "x": 8,
+            "y": 14
+         },
+         "options": {
+            "displayMode": "gradient",
+            "orientation": "horizontal",
+            "reduceOptions": {
+               "calcs": [
+                  "lastNotNull"
+               ]
+            },
+            "showUnfilled": true,
+            "valueMode": "color"
+         },
+         "pluginVersion": "v11.4.0",
+         "targets": [
+            {
+               "datasource": {
+                  "type": "prometheus",
+                  "uid": "prometheus"
+               },
+               "expr": "navier_position_szi{service=\"navier\"}",
+               "legendFormat": "{{coin}}",
+               "refId": "A"
+            }
+         ],
+         "title": "Inventory (szi, by coin)",
+         "type": "bargauge"
+      },
+      {
+         "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+         },
+         "description": "Fills/sec, bid vs ask. Persistent skew ⇒ inventory drifting one way.",
+         "fieldConfig": {
+            "defaults": {
+               "custom": {
+                  "drawStyle": "line",
+                  "fillOpacity": 14,
+                  "gradientMode": "opacity",
+                  "lineWidth": 2,
+                  "showPoints": "never",
+                  "spanNulls": false
+               },
+               "unit": "ops"
+            },
+            "overrides": [
+               {
+                  "matcher": {
+                     "id": "byName",
+                     "options": "bid"
+                  },
+                  "properties": [
+                     {
+                        "id": "color",
+                        "value": {
+                           "fixedColor": "#00E676",
+                           "mode": "fixed"
+                        }
+                     }
+                  ]
+               },
+               {
+                  "matcher": {
+                     "id": "byName",
+                     "options": "ask"
+                  },
+                  "properties": [
+                     {
+                        "id": "color",
+                        "value": {
+                           "fixedColor": "#FF1744",
+                           "mode": "fixed"
+                        }
+                     }
+                  ]
+               }
+            ]
+         },
+         "gridPos": {
+            "h": 5,
+            "w": 8,
+            "x": 16,
+            "y": 14
+         },
+         "pluginVersion": "v11.4.0",
+         "targets": [
+            {
+               "datasource": {
+                  "type": "prometheus",
+                  "uid": "prometheus"
+               },
+               "expr": "rate(navier_fills_total{service=\"navier\",side=\"bid\"}[1m])",
+               "legendFormat": "bid",
+               "refId": "A"
+            },
+            {
+               "datasource": {
+                  "type": "prometheus",
+                  "uid": "prometheus"
+               },
+               "expr": "rate(navier_fills_total{service=\"navier\",side=\"ask\"}[1m])",
+               "legendFormat": "ask",
+               "refId": "B"
+            }
+         ],
+         "title": "Fill rate (by side)",
+         "type": "timeseries"
+      },
+      {
+         "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+         },
+         "description": "Spread density over time — bright bands = which instrument is blowing out.",
+         "fieldConfig": {
+            "defaults": {
+               "unit": "none"
+            }
+         },
+         "gridPos": {
+            "h": 5,
+            "w": 16,
+            "x": 8,
+            "y": 19
+         },
+         "options": {
+            "cellGap": 1,
+            "color": {
+               "mode": "scheme",
+               "scheme": "Turbo",
+               "steps": 64
+            }
+         },
+         "pluginVersion": "v11.4.0",
+         "targets": [
+            {
+               "datasource": {
+                  "type": "prometheus",
+                  "uid": "prometheus"
+               },
+               "expr": "navier_bbo_spread_bps{service=\"navier\"}",
+               "legendFormat": "{{coin}}",
+               "refId": "A"
+            }
+         ],
+         "title": "Spread heatmap (bps × time)",
+         "type": "heatmap"
+      }
+   ],
+   "refresh": "5s",
+   "schemaVersion": 39,
+   "tags": [
+      "navier"
+   ],
+   "time": {
+      "from": "now-5m",
+      "to": "now"
+   },
+   "timezone": "",
+   "title": "Cockpit",
+   "uid": "navier-cockpit"
+}

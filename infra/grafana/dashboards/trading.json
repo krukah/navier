@@ -1,4 +1,17 @@
 {
+   "links": [
+      {
+         "asDropdown": true,
+         "icon": "external link",
+         "includeVars": true,
+         "keepTime": true,
+         "tags": [
+            "navier"
+         ],
+         "title": "navier",
+         "type": "dashboards"
+      }
+   ],
    "panels": [
       {
          "datasource": {

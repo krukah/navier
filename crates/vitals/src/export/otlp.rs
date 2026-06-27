@@ -1,10 +1,13 @@
-//! The OTLP traces seam (feature `otlp`) — see `docs/OBSERVABILITY.md` "Deferred: AWS".
+//! The OTLP traces seam — see `docs/OBSERVABILITY.md` and ADR-0008.
 //!
 //! navier exports metrics over a Prometheus scrape endpoint (CONVENTIONS §5); that stays put.
-//! This seam is **traces only**: when the feature is on, [`layer`] builds an OpenTelemetry
-//! `tracing` layer that ships spans over OTLP/gRPC (tonic) to a collector at
-//! `OTEL_EXPORTER_OTLP_ENDPOINT` (default `http://localhost:4317`), with a batch span
-//! processor on the tokio runtime and `service.name = navier`.
+//! This seam is **traces only**, toggled at runtime: when `OTEL_EXPORTER_OTLP_ENDPOINT` is
+//! set, [`layer`] builds an OpenTelemetry `tracing` layer that ships spans over OTLP/gRPC
+//! (tonic) to that collector, with a batch span processor on the tokio runtime and
+//! `service.name = navier`; when it is unset (or no tokio runtime is running), [`layer`]
+//! returns `None` and tracing is unaffected — the same off-by-default shape as
+//! `NAVIER_METRICS_ADDR`. One binary local and prod; only the substrate behind the endpoint
+//! swaps (local Tempo, AWS X-Ray/AMP).
 //!
 //! The single-subscriber constraint means the layer must be composed **into** the subscriber
 //! at build time ([`crate::logs`]), not bolted on after. So [`layer`] returns the layer to
@@ -24,21 +27,23 @@ use tracing::Subscriber;
 use tracing_opentelemetry::OpenTelemetryLayer;
 use tracing_subscriber::registry::LookupSpan;
 
-/// Default collector endpoint when `OTEL_EXPORTER_OTLP_ENDPOINT` is unset.
-const DEFAULT_ENDPOINT: &str = "http://localhost:4317";
-
 /// The installed provider, held so [`flush`] can shut it down (flushing buffered spans).
 static PROVIDER: OnceLock<Mutex<Option<SdkTracerProvider>>> = OnceLock::new();
 
 /// Build the OpenTelemetry `tracing` layer to compose into the subscriber, exporting spans
-/// over OTLP/gRPC to `OTEL_EXPORTER_OTLP_ENDPOINT`. Must be called inside a tokio runtime
-/// (the batch span processor spawns a task). Stashes the provider for [`flush`].
+/// over OTLP/gRPC to `OTEL_EXPORTER_OTLP_ENDPOINT`. Returns `None` — leaving tracing
+/// untouched — when that variable is unset (traces off) or no tokio runtime is running (the
+/// batch span processor needs one; offline subcommands run logs-only without a runtime).
+/// Stashes the provider for [`flush`].
 pub(crate) fn layer<S>() -> Option<OpenTelemetryLayer<S, opentelemetry_sdk::trace::Tracer>>
 where
     S: Subscriber + for<'a> LookupSpan<'a>,
 {
-    let endpoint = std::env::var("OTEL_EXPORTER_OTLP_ENDPOINT")
-        .unwrap_or_else(|_| DEFAULT_ENDPOINT.to_string());
+    let endpoint = std::env::var("OTEL_EXPORTER_OTLP_ENDPOINT").ok()?;
+    if tokio::runtime::Handle::try_current().is_err() {
+        tracing::warn!(%endpoint, "OTEL endpoint set but no tokio runtime — traces disabled");
+        return None;
+    }
     let exporter = match SpanExporter::builder()
         .with_tonic()
         .with_endpoint(endpoint)

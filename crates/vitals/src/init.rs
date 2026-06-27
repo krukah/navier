@@ -42,24 +42,25 @@ impl Format {
 /// Install the global `tracing` subscriber in `format`. Idempotent — a second call (e.g. a
 /// test that also boots telemetry) is ignored rather than panicking. Honors `RUST_LOG`.
 ///
-/// With the `otlp` feature on, the OpenTelemetry span layer is composed **into** the
-/// subscriber here at build time (the global subscriber installs once, so it cannot be added
-/// after). The default path is behaviorally identical.
+/// The OpenTelemetry span layer is composed **into** the subscriber here at build time (the
+/// global subscriber installs once, so it cannot be added after). [`crate::layer`] is a no-op
+/// (`None`) unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set, so the default path is behaviorally
+/// identical to logs-only.
 pub fn logs(format: Format) {
     let filter =
         EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new(DEFAULT_FILTER));
     let registry = tracing_subscriber::registry().with(filter);
     match format {
         Format::Json => {
-            let registry = registry.with(fmt::layer().json().with_writer(std::io::stderr));
-            #[cfg(feature = "otlp")]
-            let registry = registry.with(crate::layer());
+            let registry = registry
+                .with(fmt::layer().json().with_writer(std::io::stderr))
+                .with(crate::layer());
             let _ = registry.try_init();
         }
         Format::Pretty => {
-            let registry = registry.with(fmt::layer().with_writer(std::io::stderr));
-            #[cfg(feature = "otlp")]
-            let registry = registry.with(crate::layer());
+            let registry = registry
+                .with(fmt::layer().with_writer(std::io::stderr))
+                .with(crate::layer());
             let _ = registry.try_init();
         }
     }

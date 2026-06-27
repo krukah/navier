@@ -42,10 +42,11 @@ push of a fixed-size [`IterSample`](../crates/vitals/src/sample.rs) onto an SPSC
 low-priority [`Drain`](../crates/vitals/src/drain.rs) off the control plane folds those into HDR
 histograms (true p99/p999, not averages) and publishes them through the same facade.
 
-**Traces.** Control-plane `tracing` spans also export over the `vitals` `otlp` feature (now
-implemented) to a local ADOT collector → Tempo — a trace pipeline that mirrors AWS verbatim (there
-the same collector ships to X-Ray / AMP). Metrics stay scraped in both environments; traces ride
-OTLP in both. One emit, swappable substrate (ADR-0008).
+**Traces.** Control-plane `tracing` spans also export over OTLP — toggled at runtime by setting
+`OTEL_EXPORTER_OTLP_ENDPOINT` (no build feature; same binary either way) — to a local ADOT
+collector → Tempo, a trace pipeline that mirrors AWS verbatim (there the same collector ships to
+X-Ray / AMP). Metrics stay scraped in both environments; traces ride OTLP in both. One emit,
+swappable substrate (ADR-0008).
 
 ---
 
@@ -151,7 +152,7 @@ Never edit JSON by hand or click-op in the UI — UI edits are discarded on the 
 | `RUST_LOG`                    | `info`                             | tracing filter (e.g. `debug`, `hyperliquid=debug`)      |
 | `NAVIER_LOG_FORMAT`           | auto (`json` off-TTY, `pretty` on) | log format                                              |
 | `NAVIER_METRICS_ADDR`         | `127.0.0.1:9100`                   | Prometheus scrape endpoint (live subcommands)           |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | —                                  | OTLP collector (only with the `otlp` feature, deferred) |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | —                                  | set ⇒ export traces over OTLP to this collector; unset ⇒ off |
 
 ---
 
@@ -168,9 +169,10 @@ AWS instance family — never the laptop's Docker Desktop VM.
 
 The substrate swaps behind a seam; the instrumentation and dashboards do not change:
 
-- The `vitals` **`otlp` feature** ([otlp.rs](../crates/vitals/src/export/otlp.rs)) attaches an
+- The `vitals` **OTLP seam** ([otlp.rs](../crates/vitals/src/export/otlp.rs)) composes an
   OpenTelemetry layer that ships **traces** over OTLP to a collector — the same `tracing` call sites
-  stay put; only the exporter changes. Now implemented; locally it targets ADOT → Tempo.
+  stay put; only the exporter changes. Runtime-toggled by `OTEL_EXPORTER_OTLP_ENDPOINT` (no build
+  feature — one binary local and prod); locally it targets ADOT → Tempo.
 - **Metrics stay scraped in both environments** — local Prometheus and the cloud ADOT collector's
   prometheus-receiver both scrape `/metrics`; no code fork. The ADOT collector is the unifying
   component, present locally and in AWS (ADR-0008).

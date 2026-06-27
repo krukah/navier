@@ -96,8 +96,6 @@ ci:
     RUSTFLAGS="-D warnings" cargo clippy --workspace --exclude research --all-targets -- -D warnings
     RUSTFLAGS="-D warnings" cargo build --workspace --exclude research --all-targets
     RUSTFLAGS="-D warnings" cargo test --workspace --exclude research
-    # keep the off-by-default OTLP trace seam compiling (vitals, ADR-0008)
-    RUSTFLAGS="-D warnings" cargo clippy -p vitals --features otlp --all-targets -- -D warnings
     RUSTDOCFLAGS="-D warnings" cargo doc --workspace --exclude research --no-deps
     @just lint-layout
 

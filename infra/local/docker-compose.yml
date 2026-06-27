@@ -8,7 +8,7 @@
 #   docker compose -f infra/local/docker-compose.yml up -d
 #   NAVIER_METRICS_ADDR=127.0.0.1:9100 \
 #     OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317 \
-#     cargo run -p app --bin navier --features otlp -- tape 2>> logs/navier.log
+#     cargo run -p app --bin navier -- tape 2>> logs/navier.log
 #   Grafana → http://localhost:3000   (anonymous admin; dashboards auto-provisioned)
 #
 # Trace path mirrors the AWS ECS task topology: navier pushes OTLP → otel-collector (ADOT

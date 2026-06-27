@@ -297,7 +297,7 @@ navier's edge is determinism and trustworthy backtests, both of which rest on th
   - *Jitter* parity is **not pursued** on the Mac. The dev box is a different machine — Docker Desktop VM, no core pinning, no `isolcpus`/`nohz_full`. The jitter budget ([CONVENTIONS](./CONVENTIONS.md) §5.7) is measured **only** on a target-class Linux box / the AWS instance family, never on the laptop.
 - **Telemetry path parity.** One emit, no code fork, in both environments:
   - *Metrics* stay on the Prometheus scrape endpoint. Local: Prometheus scrapes `/metrics`. AWS: the ADOT collector's prometheus-receiver scrapes the same endpoint → AMP. Identical emission.
-  - *Traces* go via the `vitals` `otlp` feature (tracing spans → OTLP → ADOT collector). Local: ADOT → Tempo. AWS: ADOT → X-Ray / AMP.
+  - *Traces* go via the `vitals` OTLP seam (tracing spans → OTLP → ADOT collector), toggled at runtime by `OTEL_EXPORTER_OTLP_ENDPOINT` — no build feature, one binary both places. Local: ADOT → Tempo. AWS: ADOT → X-Ray / AMP.
   - The **ADOT collector is the unifying component**, present in both. Local compose mirrors the ECS task (navier + ADOT sidecar).
 - **One config/secrets contract.** Same image, same env/TOML contract; only the *source* differs — `.env` locally vs SSM / Secrets Manager in AWS (`infra/aws/pulumi/platform/ssm.ts`).
 
@@ -310,7 +310,7 @@ Maximizing local↔prod parity is the whole point: an arm64 Mac is strictly clos
 - CI/build and local dev produce arm64 images; `docker buildx --platform linux/arm64` is the canonical build. x86 buildability is retained but is not the target.
 - The jitter budget is a regression gate **on the target box only** ([CONVENTIONS](./CONVENTIONS.md) §5.7, [RUNTIME](./RUNTIME.md) §9). Laptop numbers are diagnostic, never a gate.
 - Local compose carries an ADOT collector + Tempo so the trace pipeline mirrors AWS; metrics remain scraped in both ([OBSERVABILITY](./OBSERVABILITY.md) §1, §6).
-- The `vitals` `otlp` feature is now implemented (traces); the cloud lift is a config/exporter swap, not a re-instrumentation (ADR-0007).
+- The `vitals` OTLP seam is implemented (traces), runtime-toggled by `OTEL_EXPORTER_OTLP_ENDPOINT` rather than a cargo feature — `opentelemetry`/`tonic` are now unconditional vitals deps (`hyper`/`tower` were already present via `reqwest`); the cloud lift is a config/exporter swap, not a re-instrumentation (ADR-0007).
 - Any native dependency must build for arm64 (no x86-only crates on the live path).
 
 ### Alternatives considered

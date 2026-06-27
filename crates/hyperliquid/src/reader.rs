@@ -50,6 +50,9 @@ where
         Inbound::Bbo(bbo) => {
             if let Some(asset) = resolve(&bbo.coin) {
                 vitals::metrics::feed_event("bbo");
+                let bid = bbo.bbo[0].as_ref().and_then(|l| l.px.parse().ok());
+                let ask = bbo.bbo[1].as_ref().and_then(|l| l.px.parse().ok());
+                vitals::metrics::bbo(&bbo.coin, bid, ask);
                 sink(normalize_bbo(&bbo, asset, t_mono)?);
             }
         }

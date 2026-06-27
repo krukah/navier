@@ -1,85 +1,241 @@
 {
-  "uid": "navier-trading",
-  "title": "navier — Trading",
-  "tags": ["navier"],
-  "timezone": "",
-  "schemaVersion": 39,
-  "version": 1,
-  "refresh": "5s",
-  "time": { "from": "now-30m", "to": "now" },
-  "panels": [
-    {
-      "id": 1,
-      "type": "timeseries",
-      "title": "Account value",
-      "description": "Total account value (margin + uPnL), USDC — the P&L curve. Polled from clearinghouseState.",
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "fieldConfig": { "defaults": { "unit": "currencyUSD", "custom": { "drawStyle": "line", "lineWidth": 2, "fillOpacity": 10 } }, "overrides": [] },
-      "targets": [
-        { "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "navier_account_value_usdc", "legendFormat": "account value" }
-      ]
-    },
-    {
-      "id": 2,
-      "type": "timeseries",
-      "title": "Unrealized PnL (by coin)",
-      "description": "Open-position uPnL in USDC per instrument.",
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "fieldConfig": { "defaults": { "unit": "currencyUSD", "custom": { "drawStyle": "line", "lineWidth": 2, "fillOpacity": 10 } }, "overrides": [] },
-      "targets": [
-        { "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "navier_unrealized_pnl_usdc", "legendFormat": "{{coin}}" }
-      ]
-    },
-    {
-      "id": 3,
-      "type": "timeseries",
-      "title": "Position (szi, by coin)",
-      "description": "Signed inventory per instrument — positive long, negative short. The MM should hover near flat.",
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "fieldConfig": { "defaults": { "unit": "short", "custom": { "drawStyle": "line", "lineWidth": 2, "fillOpacity": 10, "spanNulls": true } }, "overrides": [] },
-      "targets": [
-        { "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "navier_position_szi", "legendFormat": "{{coin}}" }
-      ]
-    },
-    {
-      "id": 4,
-      "type": "timeseries",
-      "title": "Fill rate (by side)",
-      "description": "Our fills per second, bid vs ask. A persistent skew means inventory is drifting one way.",
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "fieldConfig": { "defaults": { "unit": "ops", "custom": { "drawStyle": "line", "lineWidth": 1 } }, "overrides": [] },
-      "targets": [
-        { "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "rate(navier_fills_total[1m])", "legendFormat": "{{side}}" }
-      ]
-    },
-    {
-      "id": 5,
-      "type": "timeseries",
-      "title": "Order outcomes (accept vs reject)",
-      "description": "Resting (accepted) vs rejected orders per second. Rejections should stay flat at zero in steady state.",
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "fieldConfig": { "defaults": { "unit": "ops", "custom": { "drawStyle": "line", "lineWidth": 1 } }, "overrides": [] },
-      "targets": [
-        { "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "rate(navier_orders_resting_total[1m])", "legendFormat": "accepted" },
-        { "refId": "B", "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "rate(navier_orders_rejected_total[1m])", "legendFormat": "rejected" }
-      ]
-    },
-    {
-      "id": 6,
-      "type": "stat",
-      "title": "Traded volume",
-      "description": "Cumulative fill notional (USDC). Also tracks progress toward HL's $1M scheduleCancel unlock (dead-man's switch).",
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "fieldConfig": { "defaults": { "unit": "currencyUSD" }, "overrides": [] },
-      "targets": [
-        { "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "navier_fill_notional_usdc_total", "legendFormat": "traded" }
-      ]
-    }
-  ]
+   "panels": [
+      {
+         "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+         },
+         "description": "Total account value (margin + uPnL), USDC — the P&L curve. Polled from clearinghouseState.",
+         "fieldConfig": {
+            "defaults": {
+               "custom": {
+                  "drawStyle": "line",
+                  "fillOpacity": 10,
+                  "lineWidth": 2
+               },
+               "unit": "currencyUSD"
+            }
+         },
+         "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 0
+         },
+         "pluginVersion": "v11.4.0",
+         "targets": [
+            {
+               "datasource": {
+                  "type": "prometheus",
+                  "uid": "prometheus"
+               },
+               "expr": "navier_account_value_usdc",
+               "legendFormat": "account value",
+               "refId": "A"
+            }
+         ],
+         "title": "Account value",
+         "type": "timeseries"
+      },
+      {
+         "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+         },
+         "description": "Open-position uPnL in USDC per instrument.",
+         "fieldConfig": {
+            "defaults": {
+               "custom": {
+                  "drawStyle": "line",
+                  "fillOpacity": 10,
+                  "lineWidth": 2
+               },
+               "unit": "currencyUSD"
+            }
+         },
+         "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 0
+         },
+         "pluginVersion": "v11.4.0",
+         "targets": [
+            {
+               "datasource": {
+                  "type": "prometheus",
+                  "uid": "prometheus"
+               },
+               "expr": "navier_unrealized_pnl_usdc",
+               "legendFormat": "{{coin}}",
+               "refId": "A"
+            }
+         ],
+         "title": "Unrealized PnL (by coin)",
+         "type": "timeseries"
+      },
+      {
+         "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+         },
+         "description": "Signed inventory per instrument — positive long, negative short. The MM should hover near flat.",
+         "fieldConfig": {
+            "defaults": {
+               "custom": {
+                  "drawStyle": "line",
+                  "fillOpacity": 10,
+                  "lineWidth": 2,
+                  "spanNulls": true
+               },
+               "unit": "short"
+            }
+         },
+         "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 8
+         },
+         "pluginVersion": "v11.4.0",
+         "targets": [
+            {
+               "datasource": {
+                  "type": "prometheus",
+                  "uid": "prometheus"
+               },
+               "expr": "navier_position_szi",
+               "legendFormat": "{{coin}}",
+               "refId": "A"
+            }
+         ],
+         "title": "Position (szi, by coin)",
+         "type": "timeseries"
+      },
+      {
+         "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+         },
+         "description": "Our fills per second, bid vs ask. A persistent skew means inventory is drifting one way.",
+         "fieldConfig": {
+            "defaults": {
+               "custom": {
+                  "drawStyle": "line",
+                  "lineWidth": 1
+               },
+               "unit": "ops"
+            }
+         },
+         "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 8
+         },
+         "pluginVersion": "v11.4.0",
+         "targets": [
+            {
+               "datasource": {
+                  "type": "prometheus",
+                  "uid": "prometheus"
+               },
+               "expr": "rate(navier_fills_total[1m])",
+               "legendFormat": "{{side}}",
+               "refId": "A"
+            }
+         ],
+         "title": "Fill rate (by side)",
+         "type": "timeseries"
+      },
+      {
+         "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+         },
+         "description": "Resting (accepted) vs rejected orders per second. Rejections should stay flat at zero in steady state.",
+         "fieldConfig": {
+            "defaults": {
+               "custom": {
+                  "drawStyle": "line",
+                  "lineWidth": 1
+               },
+               "unit": "ops"
+            }
+         },
+         "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 16
+         },
+         "pluginVersion": "v11.4.0",
+         "targets": [
+            {
+               "datasource": {
+                  "type": "prometheus",
+                  "uid": "prometheus"
+               },
+               "expr": "rate(navier_orders_resting_total[1m])",
+               "legendFormat": "accepted",
+               "refId": "A"
+            },
+            {
+               "datasource": {
+                  "type": "prometheus",
+                  "uid": "prometheus"
+               },
+               "expr": "rate(navier_orders_rejected_total[1m])",
+               "legendFormat": "rejected",
+               "refId": "B"
+            }
+         ],
+         "title": "Order outcomes (accept vs reject)",
+         "type": "timeseries"
+      },
+      {
+         "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+         },
+         "description": "Cumulative fill notional (USDC). Also tracks progress toward HL's $1M scheduleCancel unlock (dead-man's switch).",
+         "fieldConfig": {
+            "defaults": {
+               "unit": "currencyUSD"
+            }
+         },
+         "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 16
+         },
+         "pluginVersion": "v11.4.0",
+         "targets": [
+            {
+               "datasource": {
+                  "type": "prometheus",
+                  "uid": "prometheus"
+               },
+               "expr": "navier_fill_notional_usdc_total",
+               "legendFormat": "traded",
+               "refId": "A"
+            }
+         ],
+         "title": "Traded volume",
+         "type": "stat"
+      }
+   ],
+   "refresh": "5s",
+   "schemaVersion": 39,
+   "tags": [
+      "navier"
+   ],
+   "time": {
+      "from": "now-30m",
+      "to": "now"
+   },
+   "timezone": "",
+   "title": "navier — Trading",
+   "uid": "navier-trading"
 }

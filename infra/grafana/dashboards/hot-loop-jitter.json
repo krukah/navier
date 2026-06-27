@@ -1,62 +1,166 @@
 {
-  "uid": "navier-hot-loop",
-  "title": "navier — Hot-loop jitter",
-  "tags": ["navier"],
-  "timezone": "",
-  "schemaVersion": 39,
-  "version": 1,
-  "refresh": "5s",
-  "time": { "from": "now-15m", "to": "now" },
-  "panels": [
-    {
-      "id": 1,
-      "type": "timeseries",
-      "title": "Iteration latency (HDR quantiles)",
-      "description": "Per spin-loop-iteration latency; the §9 jitter budget targets p99 < ~50µs, p999 < ~200µs.",
-      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 0 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "fieldConfig": { "defaults": { "unit": "ns", "custom": { "drawStyle": "line", "lineWidth": 1 } }, "overrides": [] },
-      "targets": [
-        { "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "navier_hot_loop_latency_ns{quantile=\"0.5\"}", "legendFormat": "p50" },
-        { "refId": "B", "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "navier_hot_loop_latency_ns{quantile=\"0.99\"}", "legendFormat": "p99" },
-        { "refId": "C", "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "navier_hot_loop_latency_ns{quantile=\"0.999\"}", "legendFormat": "p999" }
-      ]
-    },
-    {
-      "id": 2,
-      "type": "timeseries",
-      "title": "Ring occupancy (high-water mark)",
-      "description": "Ingress/egress ring depth — the §7 backpressure early warning.",
-      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 0 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
-      "targets": [
-        { "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "navier_ring_occupancy", "legendFormat": "{{ring}}" }
-      ]
-    },
-    {
-      "id": 3,
-      "type": "stat",
-      "title": "Mean batch size",
-      "description": "Events drained per iteration.",
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 9 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
-      "targets": [
-        { "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "navier_batch_size_mean", "legendFormat": "batch" }
-      ]
-    },
-    {
-      "id": 4,
-      "type": "timeseries",
-      "title": "Ring overflow rate",
-      "description": "Telemetry/ingress/egress drops per second — should stay flat at zero.",
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 9 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "fieldConfig": { "defaults": { "unit": "ops" }, "overrides": [] },
-      "targets": [
-        { "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "rate(navier_ring_overflow_total[1m])", "legendFormat": "{{ring}}" }
-      ]
-    }
-  ]
+   "panels": [
+      {
+         "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+         },
+         "description": "Per spin-loop-iteration latency; the §9 jitter budget targets p99 < ~50µs, p999 < ~200µs.",
+         "fieldConfig": {
+            "defaults": {
+               "custom": {
+                  "drawStyle": "line",
+                  "lineWidth": 1
+               },
+               "unit": "ns"
+            }
+         },
+         "gridPos": {
+            "h": 9,
+            "w": 12,
+            "x": 0,
+            "y": 0
+         },
+         "pluginVersion": "v11.4.0",
+         "targets": [
+            {
+               "datasource": {
+                  "type": "prometheus",
+                  "uid": "prometheus"
+               },
+               "expr": "navier_hot_loop_latency_ns{quantile=\"0.5\"}",
+               "legendFormat": "p50",
+               "refId": "A"
+            },
+            {
+               "datasource": {
+                  "type": "prometheus",
+                  "uid": "prometheus"
+               },
+               "expr": "navier_hot_loop_latency_ns{quantile=\"0.99\"}",
+               "legendFormat": "p99",
+               "refId": "B"
+            },
+            {
+               "datasource": {
+                  "type": "prometheus",
+                  "uid": "prometheus"
+               },
+               "expr": "navier_hot_loop_latency_ns{quantile=\"0.999\"}",
+               "legendFormat": "p999",
+               "refId": "C"
+            }
+         ],
+         "title": "Iteration latency (HDR quantiles)",
+         "type": "timeseries"
+      },
+      {
+         "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+         },
+         "description": "Ingress/egress ring depth — the §7 backpressure early warning.",
+         "fieldConfig": {
+            "defaults": {
+               "unit": "short"
+            }
+         },
+         "gridPos": {
+            "h": 9,
+            "w": 12,
+            "x": 12,
+            "y": 0
+         },
+         "pluginVersion": "v11.4.0",
+         "targets": [
+            {
+               "datasource": {
+                  "type": "prometheus",
+                  "uid": "prometheus"
+               },
+               "expr": "navier_ring_occupancy",
+               "legendFormat": "{{ring}}",
+               "refId": "A"
+            }
+         ],
+         "title": "Ring occupancy (high-water mark)",
+         "type": "timeseries"
+      },
+      {
+         "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+         },
+         "description": "Events drained per iteration.",
+         "fieldConfig": {
+            "defaults": {
+               "unit": "short"
+            }
+         },
+         "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 9
+         },
+         "pluginVersion": "v11.4.0",
+         "targets": [
+            {
+               "datasource": {
+                  "type": "prometheus",
+                  "uid": "prometheus"
+               },
+               "expr": "navier_batch_size_mean",
+               "legendFormat": "batch",
+               "refId": "A"
+            }
+         ],
+         "title": "Mean batch size",
+         "type": "stat"
+      },
+      {
+         "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+         },
+         "description": "Telemetry/ingress/egress drops per second — should stay flat at zero.",
+         "fieldConfig": {
+            "defaults": {
+               "unit": "ops"
+            }
+         },
+         "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 9
+         },
+         "pluginVersion": "v11.4.0",
+         "targets": [
+            {
+               "datasource": {
+                  "type": "prometheus",
+                  "uid": "prometheus"
+               },
+               "expr": "rate(navier_ring_overflow_total[1m])",
+               "legendFormat": "{{ring}}",
+               "refId": "A"
+            }
+         ],
+         "title": "Ring overflow rate",
+         "type": "timeseries"
+      }
+   ],
+   "refresh": "5s",
+   "schemaVersion": 39,
+   "tags": [
+      "navier"
+   ],
+   "time": {
+      "from": "now-15m",
+      "to": "now"
+   },
+   "timezone": "",
+   "title": "navier — Hot-loop jitter",
+   "uid": "navier-hot-loop"
 }

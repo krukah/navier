@@ -7,6 +7,7 @@ use crate::ws::WsCtx;
 
 /// `activeAssetCtx` frame.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
 pub struct WsAssetCtx {
     /// Coin symbol.
     pub coin: String,

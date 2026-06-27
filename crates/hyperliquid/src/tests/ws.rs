@@ -27,8 +27,8 @@ mod envelope {
     #[test]
     fn parses_a_trades_batch() {
         let text = r#"{"channel":"trades","data":[
-            {"coin":"SOL","side":"B","px":"142.1","sz":"3.0","time":1},
-            {"coin":"SOL","side":"A","px":"142.0","sz":"1.0","time":2}]}"#;
+            {"coin":"SOL","side":"B","px":"142.1","sz":"3.0","time":1,"hash":"0x01","tid":11,"users":["0xa","0xb"]},
+            {"coin":"SOL","side":"A","px":"142.0","sz":"1.0","time":2,"hash":"0x02","tid":12,"users":["0xc","0xd"]}]}"#;
         let Inbound::Trades(trades) = parse_message(text).unwrap() else {
             panic!("expected a trades frame");
         };
@@ -39,7 +39,9 @@ mod envelope {
     #[test]
     fn parses_an_asset_ctx_frame() {
         let text = r#"{"channel":"activeAssetCtx","data":{"coin":"BTC",
-            "ctx":{"funding":"0.0000125","oraclePx":"62500.0","markPx":"62501.0","openInterest":"1000.0"}}}"#;
+            "ctx":{"funding":"0.0000125","oraclePx":"62500.0","markPx":"62501.0","midPx":"62500.5",
+            "openInterest":"1000.0","premium":"-0.0069","prevDayPx":"58529.0","dayBaseVlm":"20.5",
+            "dayNtlVlm":"1225541.3","impactPxs":["62490.0","62511.0"]}}}"#;
         let Inbound::AssetCtx(ctx) = parse_message(text).unwrap() else {
             panic!("expected an asset-ctx frame");
         };

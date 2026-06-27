@@ -3,8 +3,10 @@
 use serde::Deserialize;
 
 /// `trades` frame element: one public print. `side` is the aggressor (`"B"` buy / `"A"`
-/// sell).
+/// sell). Field set verified against a live testnet `trades` frame; `deny_unknown_fields`
+/// turns any new venue field into a loud parse error rather than a silent drop.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
 pub struct WsTrade {
     /// Coin symbol.
     pub coin: String,
@@ -16,4 +18,10 @@ pub struct WsTrade {
     pub sz: String,
     /// Venue-supplied time (ms).
     pub time: u64,
+    /// Trade hash (`0x`-hex).
+    pub hash: String,
+    /// Venue trade id.
+    pub tid: u64,
+    /// `[maker, taker]` (or counterpart) addresses involved in the print.
+    pub users: Vec<String>,
 }

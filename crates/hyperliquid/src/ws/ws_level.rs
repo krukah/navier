@@ -6,6 +6,7 @@ use serde::Deserialize;
 /// One aggregated L2 level as sent on the wire (`px`/`sz` are decimal strings; `n` is the
 /// number of orders aggregated at the level).
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
 pub struct WsLevel {
     /// Price, decimal string.
     pub px: String,

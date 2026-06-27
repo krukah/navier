@@ -6,6 +6,7 @@ use crate::ws::WsLevel;
 
 /// `bbo` frame: `bbo` is `[bid | null, ask | null]`.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
 pub struct WsBbo {
     /// Coin symbol.
     pub coin: String,

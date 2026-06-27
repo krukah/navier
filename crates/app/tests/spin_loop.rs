@@ -60,7 +60,7 @@ fn replayed_session_drives_the_reference_maker_to_an_order_plan() {
     let maker = MicropriceMaker::new(
         StrategyId::new(1),
         vec![BTC],
-        MmParams::new(px(1.0), px(1.0), 1, qty(1.0)),
+        MmParams::new(px(1.0), px(1.0), 1, qty(1.0), px(0.0)),
     );
     let mut pipeline = Pipeline::new(
         vec![maker],

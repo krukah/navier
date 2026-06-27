@@ -42,7 +42,7 @@ pub fn batch_size(mean: f64) {
     gauge!("navier_batch_size_mean").set(mean);
 }
 
-// ───────────────────────── connectivity & feed (Phase 1) ─────────────────────────────────
+// ───────────────────────── Feed Connectivity (Phase 1) ─────────────────────────────────
 
 /// Count one successful WS connect.
 pub fn ws_connect() {
@@ -151,4 +151,11 @@ pub fn position(coin: &str, szi: f64) {
 /// Set unrealized PnL (USDC) for `coin`.
 pub fn unrealized_pnl(coin: &str, usdc: f64) {
     gauge!("navier_unrealized_pnl_usdc", "coin" => coin.to_string()).set(usdc);
+}
+
+/// Set the engine's believed signed inventory (`szi`) for `coin` — the value pushed onto the
+/// feedback ring from the `clearinghouseState` poll. Grafana plots it against `navier_position_szi`
+/// (the venue gauge) so engine-vs-venue inventory agreement is visible (MM_SKEW_HANDOFF Feature A).
+pub fn engine_inventory(coin: &str, szi: f64) {
+    gauge!("navier_engine_inventory_szi", "coin" => coin.to_string()).set(szi);
 }

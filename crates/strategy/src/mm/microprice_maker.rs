@@ -1,4 +1,5 @@
-//! A throwaway microprice-centered maker (MARKET_MAKING §5.2) — a placeholder, not the real MM.
+//! A microprice-centered maker with linear inventory skew (MARKET_MAKING §1.2, §5.2) — the
+//! simple always-works MM baseline ahead of full GLFT.
 
 use base::*;
 use signal::Snapshot;
@@ -9,13 +10,13 @@ use crate::framework::Strategy;
 use crate::inventory_view::InventoryView;
 use crate::mm::MmParams;
 
-/// A minimal [`Strategy`] that rests a symmetric maker ladder centered on the shared
-/// microprice anchor: `levels` rungs per side at `microprice ± (half_spread + i·step)`, each
-/// sized `size`, all `Alo` (MARKET_MAKING §5.2). It exists to prove the spin loop emits
-/// `OrderPlan`s end-to-end in sim — **it is not calibrated**: no AS/GLFT reservation price, no
-/// inventory skew, no adverse-selection widening (it targets flat inventory and quotes
-/// symmetrically). The real MM replaces it; the gate/Allocator/OMS see no difference, which is
-/// the point of the [`Strategy`] contract.
+/// A [`Strategy`] that rests a maker ladder centered on the inventory-skewed reservation price
+/// `r = microprice − skew·q`: `levels` rungs per side at `r ± (half_spread + i·step)`, each sized
+/// `size`, all `Alo` (MARKET_MAKING §1.2, §5.2). The skew leans quotes to mean-revert inventory
+/// (`skew = 0` recovers the symmetric ladder). It is **not yet calibrated**: the skew is linear,
+/// not the GLFT `q·σ·c2` form, and there is no adverse-selection widening. Full GLFT replaces the
+/// linear skew/fixed spread; the gate/Allocator/OMS see no difference, which is the point of the
+/// [`Strategy`] contract.
 pub struct MicropriceMaker {
     id: StrategyId,
     assets: Vec<AssetId>,
@@ -40,12 +41,16 @@ impl Strategy for MicropriceMaker {
         self.assets.contains(&asset)
     }
 
-    fn on_features(&mut self, snap: &Snapshot<'_>, _: &InventoryView<'_>, out: &mut IntentBuf) {
+    fn on_features(&mut self, snap: &Snapshot<'_>, inv: &InventoryView<'_>, out: &mut IntentBuf) {
         for &asset in &self.assets {
             let Some(micro) = snap.microprice(asset) else {
                 continue; // degraded book → no anchor → no quote (the strategy falls back to nothing)
             };
-            let anchor = (micro * 1e8) as i64;
+            // Lean the whole ladder against inventory: r = microprice − skew·q. q<0 (short) lifts r
+            // so bids buy back harder; q>0 (long) drops r so asks sell harder (MARKET_MAKING §1.2).
+            let q = inv.position(asset).as_f64();
+            let r = micro - self.params.skew().as_f64() * q;
+            let anchor = (r * 1e8) as i64;
             for i in 0..self.params.levels() as i64 {
                 let offset =
                     self.params.half_spread().mantissa() + i * self.params.step().mantissa();

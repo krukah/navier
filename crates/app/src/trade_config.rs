@@ -45,6 +45,8 @@ struct Strategy {
     step: f64,
     levels: u8,
     size: f64,
+    #[serde(default)]
+    skew: f64,
 }
 
 #[derive(Debug, Deserialize)]
@@ -101,6 +103,7 @@ impl TradeConfig {
             px(self.strategy.step),
             self.strategy.levels,
             qty(self.strategy.size),
+            px(self.strategy.skew),
         )
     }
 

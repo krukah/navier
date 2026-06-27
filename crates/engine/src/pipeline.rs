@@ -138,6 +138,16 @@ where
         self.oms.on_reject(cloid);
     }
 
+    /// Overwrite the believed inventory for `asset` with the authoritative `position` from the
+    /// control plane's `clearinghouseState` poll (looped in via the feedback ring). This is the
+    /// source of truth — it seeds inventory at startup and corrects any drift the low-latency
+    /// fill-fold accrued across a reconnect (MM_SKEW_HANDOFF Feature A). `avg_entry` is preserved
+    /// (not needed for linear skew); the per-fill fold keeps running between polls.
+    pub fn set_inventory(&mut self, asset: AssetId, position: SignedQty) {
+        let entry = self.inventories.entry(asset).or_default();
+        *entry = Inventory::new(position, entry.avg_entry());
+    }
+
     /// Stages 1–4: route one event into the substrate's accumulators or the inventory view.
     fn apply(&mut self, event: &MarketEvent) {
         match event {

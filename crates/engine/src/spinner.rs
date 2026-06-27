@@ -2,7 +2,7 @@
 
 use base::{AssetId, Clock, SignedQty};
 use strategy::Strategy;
-use venue::MarketEvent;
+use venue::{EngineFeedback, MarketEvent};
 
 use crate::pipeline::Pipeline;
 use crate::ring::EgressTx;
@@ -35,9 +35,15 @@ impl<S: Strategy, K: Clock> Spinner<S, K> {
         feedback: &mut FeedbackRx,
         egress: &mut EgressTx,
     ) -> usize {
-        // Drain venue rejections first so a dropped order is re-placed in this same fold (OMS §6).
-        for cloid in feedback.by_ref() {
-            self.pipeline.on_reject(cloid);
+        // Drain control-plane feedback first: re-place a dropped order in this same fold (OMS §6),
+        // and correct believed inventory from the authoritative poll (MM_SKEW_HANDOFF Feature A).
+        for feedback in feedback.by_ref() {
+            match feedback {
+                EngineFeedback::Reject(cloid) => self.pipeline.on_reject(cloid),
+                EngineFeedback::Assign(asset, position) => {
+                    self.pipeline.set_inventory(asset, position)
+                }
+            }
         }
         let events: Vec<MarketEvent> = ingress.by_ref().collect();
         let plans = self.pipeline.on_events(&events, self.clock.now());

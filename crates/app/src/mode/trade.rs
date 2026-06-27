@@ -15,15 +15,16 @@
 //! params from `config/calibration.toml` (else the SIGNALS §10 priors).
 
 use std::path::Path;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use anyhow::{Context, Result};
-use base::{AssetId, StrategyId, WallClock};
+use base::{AssetId, SignedQty, StrategyId, WallClock};
 use engine::{Pipeline, Spinner, egress, feedback, ingress};
 use hyperliquid::{ActionSender, AgentWallet, DeadMansSwitch, Execution, Network};
 use signal::SubstrateConfig;
 use strategy::MicropriceMaker;
-use venue::{ExecutionSink, MarketEvent};
+use venue::{EngineFeedback, ExecutionSink, MarketEvent};
 
 use crate::calibration::Calibration;
 use crate::clock::{MonoClock, SystemWall};
@@ -84,15 +85,21 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
     // Execution → ActionSender channel (signed requests → wire).
     let (mut ingress_tx, mut ingress_rx) = ingress(8192);
     let (mut egress_tx, mut egress_rx) = egress(1024);
-    let (mut feedback_tx, mut feedback_rx) = feedback(1024);
+    let (feedback_tx, mut feedback_rx) = feedback(1024);
+    // Two control-plane producers share the single-producer feedback ring behind a mutex (control
+    // plane, never the hot path): the action sender's reject callback and the inventory poll.
+    let feedback_tx = Arc::new(Mutex::new(feedback_tx));
     let (action_tx, action_rx) = tokio::sync::mpsc::channel(256);
 
     let wallet = AgentWallet::from_hex(&agent_key, network)?;
     let mut execution = Execution::new(wallet, SystemWall, action_tx);
     // On a venue rejection the sender loops the refused cloid onto the feedback ring; the engine
     // drains it into the OMS so the rung re-places instead of staying believed-resting forever.
+    let reject_feedback = Arc::clone(&feedback_tx);
     let mut sender = ActionSender::new(action_rx, network, move |cloid| {
-        let _ = feedback_tx.push(cloid);
+        if let Ok(mut tx) = reject_feedback.lock() {
+            let _ = tx.push(EngineFeedback::Reject(cloid));
+        }
     });
 
     let maker = MicropriceMaker::new(StrategyId::new(1), assets, config.mm_params());
@@ -118,6 +125,12 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
     {
         let user = account.clone();
         let info_url = format!("{}/info", network.rest_url());
+        // The poll is inventory's source of truth: every cycle it pushes each managed instrument's
+        // authoritative `szi` onto the feedback ring (0 for any not currently held, so a flatten is
+        // reflected), seeding the engine at startup and correcting drift across reconnects
+        // (MM_SKEW_HANDOFF Feature A).
+        let poll_universe = universe.clone();
+        let poll_feedback = Arc::clone(&feedback_tx);
         tokio::spawn(async move {
             let mut tick = tokio::time::interval(Duration::from_secs(3));
             loop {
@@ -128,6 +141,18 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
                     for p in state.positions() {
                         vitals::metrics::position(p.coin(), p.szi());
                         vitals::metrics::unrealized_pnl(p.coin(), p.unrealized_pnl());
+                    }
+                    for instrument in poll_universe.instruments() {
+                        let szi = state
+                            .positions()
+                            .iter()
+                            .find(|p| p.coin() == instrument.coin())
+                            .map_or(0.0, |p| p.szi());
+                        vitals::metrics::engine_inventory(instrument.coin(), szi);
+                        let position = SignedQty::from_mantissa((szi * 1e8) as i64);
+                        if let Ok(mut tx) = poll_feedback.lock() {
+                            let _ = tx.push(EngineFeedback::Assign(instrument.asset(), position));
+                        }
                     }
                 }
             }

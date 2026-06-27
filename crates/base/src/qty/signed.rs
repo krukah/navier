@@ -44,4 +44,9 @@ impl SignedQty {
     pub fn magnitude(self) -> Qty {
         Qty::from_mantissa(self.mantissa().abs())
     }
+
+    /// Lossy conversion to `f64`, for signal/strategy math and display only — never the order path.
+    pub fn as_f64(self) -> f64 {
+        self.mantissa() as f64 / crate::fixed::SCALE as f64
+    }
 }

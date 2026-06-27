@@ -15,10 +15,12 @@ coins = ["ETH"]
 
 # The MM quote ladder (MicropriceMaker / MmParams).
 [strategy]
-half_spread = 0.1    # nearest rung this far off the microprice (price units = USDC) — ~touch on ETH
+half_spread = 0.1    # nearest rung this far off the reservation price (price units = USDC) — ~touch on ETH
 step        = 0.1    # each deeper rung this much further out (ETH ticks at 0.1 near $1700)
 levels      = 3      # rungs per side
 size        = 0.01   # per-rung size (ETH) — ≈ $17, above the $10 min-notional
+skew        = 0.0    # inventory lean: ladder centers on microprice − skew·position. 0 = symmetric;
+                     # raise to mean-revert inventory (USDC shift per 1 ETH of signed position)
 
 # Per-instrument composition budget (the Allocator).
 [budget]

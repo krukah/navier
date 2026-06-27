@@ -37,7 +37,7 @@ emitted directly from tokio tasks. Logs render to **stderr** (JSON in prod, pret
 metrics are scraped from a Prometheus endpoint.
 
 **Tier 2 — hot path.** The spin loop never calls a `tracing`/`metrics` macro (it would allocate,
-lock, or syscall — [CONVENTIONS](./CONVENTIONS.md) §3). Its *only* telemetry act is a wait-free
+lock, or syscall — [CONVENTIONS](./CONVENTIONS.md) §3). Its _only_ telemetry act is a wait-free
 push of a fixed-size [`IterSample`](../crates/vitals/src/sample.rs) onto an SPSC ring. A
 low-priority [`Drain`](../crates/vitals/src/drain.rs) off the control plane folds those into HDR
 histograms (true p99/p999, not averages) and publishes them through the same facade.
@@ -69,20 +69,20 @@ recorder is installed (offline subcommands, tests) every helper is a silent no-o
 
 The catalog (all `navier_`-prefixed) — the [CONVENTIONS](./CONVENTIONS.md) §5 mandatory surfaces:
 
-| Metric | Type | Emitter | Phase |
-| --- | --- | --- | --- |
-| `hot_loop_latency_ns{quantile}` | gauge (HDR) | `vitals::Drain` | 1 |
-| `ring_occupancy{ring}` | gauge | engine / Drain | 1 |
-| `ring_overflow_total{ring}` | counter | engine / Drain | 1 |
-| `batch_size_mean` | gauge | `vitals::Drain` | 1 |
-| `ws_connects_total` / `ws_disconnects_total` / `ws_reconnects_total` | counter | hyperliquid reader | 1 |
-| `feed_events_total{kind}` | counter | hyperliquid reader | 1 |
-| `recorded_events_total` | counter | app (record) | 1 |
-| `schedule_cancel_refresh_total` / `schedule_cancel_fire_total` | counter | engine control plane | 3 |
-| `rate_limit_weight_used` | gauge | engine governor | 3 |
-| `oms_reconcile_delta_total{kind}` | counter | oms | 3 |
-| `risk_veto_total` / `risk_clamp_total` / `risk_scale_total` | counter | risk | 3 |
-| `kill_switch_state` | gauge | risk | 3 |
+| Metric                                                               | Type        | Emitter              | Phase |
+| -------------------------------------------------------------------- | ----------- | -------------------- | ----- |
+| `hot_loop_latency_ns{quantile}`                                      | gauge (HDR) | `vitals::Drain`      | 1     |
+| `ring_occupancy{ring}`                                               | gauge       | engine / Drain       | 1     |
+| `ring_overflow_total{ring}`                                          | counter     | engine / Drain       | 1     |
+| `batch_size_mean`                                                    | gauge       | `vitals::Drain`      | 1     |
+| `ws_connects_total` / `ws_disconnects_total` / `ws_reconnects_total` | counter     | hyperliquid reader   | 1     |
+| `feed_events_total{kind}`                                            | counter     | hyperliquid reader   | 1     |
+| `recorded_events_total`                                              | counter     | app (record)         | 1     |
+| `schedule_cancel_refresh_total` / `schedule_cancel_fire_total`       | counter     | engine control plane | 3     |
+| `rate_limit_weight_used`                                             | gauge       | engine governor      | 3     |
+| `oms_reconcile_delta_total{kind}`                                    | counter     | oms                  | 3     |
+| `risk_veto_total` / `risk_clamp_total` / `risk_scale_total`          | counter     | risk                 | 3     |
+| `kill_switch_state`                                                  | gauge       | risk                 | 3     |
 
 Phase-1 surfaces (feed, connectivity, recorder, hot-loop jitter) emit today. The order-path
 surfaces have their helpers defined now and are called when those paths land ([ROADMAP](./ROADMAP.md)
@@ -97,7 +97,7 @@ Phase 3). Live P&L / inventory / funding-accrual are Phase 4 (live).
   `publish()` once per scrape interval — recording into auto-resizing HDR histograms and emitting
   the current window's quantiles + ring high-water marks via the facade.
 - **Why HDR:** the jitter budget ([CONVENTIONS](./CONVENTIONS.md) §5.7, RUNTIME §9) is about the
-  *tail* — p99 < ~50µs, p999 < ~200µs. Averages hide exactly the outliers that correlate with peak
+  _tail_ — p99 < ~50µs, p999 < ~200µs. Averages hide exactly the outliers that correlate with peak
   adverse selection; HDR gives true percentiles.
 
 Until the pinned busy-spin engine thread lands, the `tape` binary demonstrates the full path
@@ -119,7 +119,7 @@ NAVIER_METRICS_ADDR=127.0.0.1:9100 cargo run -p app --bin navier -- tape   # emi
 
 Grafana datasources and dashboards are provisioned as code
 ([`infra/grafana`](../infra/grafana)): **Hot-loop jitter** (p50/p99/p999, ring occupancy, batch
-size), **Connectivity & feed** (ws lifecycle, feed events/sec by channel, recorder throughput), and
+size), **Feed Connectivity** (ws lifecycle, feed events/sec by channel, recorder throughput), and
 **navier — Trading** (account value, uPnL and position by coin, fill rate by side, accept-vs-reject
 orders, cumulative traded volume). The live `trade` loop serves `/metrics` and polls the account's
 authoritative position/PnL/value into gauges (clearinghouseState, every 3s) — so to watch trading,
@@ -127,12 +127,12 @@ run `navier trade testnet` (it serves on `NAVIER_METRICS_ADDR`, default `127.0.0
 
 ### Environment
 
-| Var | Default | Effect |
-| --- | --- | --- |
-| `RUST_LOG` | `info` | tracing filter (e.g. `debug`, `hyperliquid=debug`) |
-| `NAVIER_LOG_FORMAT` | auto (`json` off-TTY, `pretty` on) | log format |
-| `NAVIER_METRICS_ADDR` | `127.0.0.1:9100` | Prometheus scrape endpoint (live subcommands) |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | — | OTLP collector (only with the `otlp` feature, deferred) |
+| Var                           | Default                            | Effect                                                  |
+| ----------------------------- | ---------------------------------- | ------------------------------------------------------- |
+| `RUST_LOG`                    | `info`                             | tracing filter (e.g. `debug`, `hyperliquid=debug`)      |
+| `NAVIER_LOG_FORMAT`           | auto (`json` off-TTY, `pretty` on) | log format                                              |
+| `NAVIER_METRICS_ADDR`         | `127.0.0.1:9100`                   | Prometheus scrape endpoint (live subcommands)           |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | —                                  | OTLP collector (only with the `otlp` feature, deferred) |
 
 ---
 

@@ -30,8 +30,9 @@ pub fn egress(capacity: usize) -> (EgressTx, EgressRx) {
     (EgressTx::new(producer), EgressRx::new(consumer))
 }
 
-/// Create a feedback ring with room for `capacity` rejected cloids, returning the producer
-/// (control-plane action sender) and consumer (engine spin loop). Allocated once at startup.
+/// Create a feedback ring with room for `capacity` [`EngineFeedback`](venue::EngineFeedback)
+/// messages, returning the producer (control plane) and consumer (engine spin loop). Allocated
+/// once at startup.
 pub fn feedback(capacity: usize) -> (FeedbackTx, FeedbackRx) {
     let (producer, consumer) = RingBuffer::new(capacity);
     (FeedbackTx::new(producer), FeedbackRx::new(consumer))

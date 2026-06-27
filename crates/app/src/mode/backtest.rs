@@ -49,7 +49,7 @@ pub(crate) async fn run(path: String, flags: Vec<String>) -> Result<()> {
     let px = |v: f64| Pxx::from_mantissa((v * 1e8) as i64);
     let qty = |v: f64| Qty::from_mantissa((v * 1e8) as i64);
     let usd = |v: f64| Notional::of(px(v), qty(1.0));
-    let params = MmParams::new(px(0.5), px(0.5), 3, qty(0.01));
+    let params = MmParams::new(px(0.5), px(0.5), 3, qty(0.01), px(0.0));
     let maker = MicropriceMaker::new(StrategyId::new(1), assets, params);
     let budget = Budget::new(8, usd(1_000_000.0));
     let limits = Limits::new(500, qty(100.0), usd(1_000_000.0), qty(100.0));
@@ -206,7 +206,7 @@ mod tests {
         let maker = MicropriceMaker::new(
             StrategyId::new(1),
             vec![BTC],
-            MmParams::new(p(0.1), p(0.1), 1, q(1.0)),
+            MmParams::new(p(0.1), p(0.1), 1, q(1.0), p(0.0)),
         );
         let mut pipeline = Pipeline::with_config(
             vec![maker],

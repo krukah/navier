@@ -73,7 +73,7 @@
             "type": "prometheus",
             "uid": "prometheus"
          },
-         "description": "Net open-position uPnL, USDC. Green profit / red loss — the tile background tells you at a glance.",
+         "description": "Net open-position uPnL, USDC (scoped by $coin). Green profit / red loss — background tells you at a glance.",
          "fieldConfig": {
             "defaults": {
                "color": {
@@ -119,7 +119,7 @@
                   "type": "prometheus",
                   "uid": "prometheus"
                },
-               "expr": "sum(navier_unrealized_pnl_usdc{service=\"navier\"})",
+               "expr": "sum(navier_unrealized_pnl_usdc{service=\"navier\",coin=~\"$coin\"})",
                "legendFormat": "uPnL",
                "refId": "A"
             }
@@ -132,7 +132,66 @@
             "type": "prometheus",
             "uid": "prometheus"
          },
-         "description": "Signed inventory summed across coins (szi). The MM should hover near flat.",
+         "description": "Cumulative fees since process start, USDC. Negative = net maker rebate (green); positive = net cost (amber).",
+         "fieldConfig": {
+            "defaults": {
+               "color": {
+                  "mode": "thresholds"
+               },
+               "thresholds": {
+                  "mode": "absolute",
+                  "steps": [
+                     {
+                        "color": "#00E676",
+                        "value": null
+                     },
+                     {
+                        "color": "#FFB000",
+                        "value": 0
+                     }
+                  ]
+               },
+               "unit": "currencyUSD"
+            }
+         },
+         "gridPos": {
+            "h": 5,
+            "w": 4,
+            "x": 8,
+            "y": 0
+         },
+         "options": {
+            "colorMode": "value",
+            "graphMode": "area",
+            "justifyMode": "auto",
+            "reduceOptions": {
+               "calcs": [
+                  "lastNotNull"
+               ]
+            },
+            "textMode": "value_and_name"
+         },
+         "pluginVersion": "v11.4.0",
+         "targets": [
+            {
+               "datasource": {
+                  "type": "prometheus",
+                  "uid": "prometheus"
+               },
+               "expr": "navier_fees_paid_usdc{service=\"navier\"}",
+               "legendFormat": "fees",
+               "refId": "A"
+            }
+         ],
+         "title": "Fees paid",
+         "type": "stat"
+      },
+      {
+         "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+         },
+         "description": "Signed inventory summed across $coin (szi) — the scalar the per-coin Inventory panel below breaks down. Hover near flat.",
          "fieldConfig": {
             "defaults": {
                "color": {
@@ -165,7 +224,7 @@
          "gridPos": {
             "h": 5,
             "w": 4,
-            "x": 8,
+            "x": 12,
             "y": 0
          },
          "options": {
@@ -186,12 +245,12 @@
                   "type": "prometheus",
                   "uid": "prometheus"
                },
-               "expr": "sum(navier_position_szi{service=\"navier\"})",
+               "expr": "sum(navier_position_szi{service=\"navier\",coin=~\"$coin\"})",
                "legendFormat": "net szi",
                "refId": "A"
             }
          ],
-         "title": "Net position",
+         "title": "Net inventory (Σ)",
          "type": "stat"
       },
       {
@@ -199,7 +258,7 @@
             "type": "prometheus",
             "uid": "prometheus"
          },
-         "description": "Mean top-of-book spread across coins, bps. Widens on volatility / thin book.",
+         "description": "Mean top-of-book spread across $coin, bps. Widens on volatility / thin book.",
          "fieldConfig": {
             "defaults": {
                "color": {
@@ -228,61 +287,6 @@
          "gridPos": {
             "h": 5,
             "w": 4,
-            "x": 12,
-            "y": 0
-         },
-         "options": {
-            "colorMode": "value",
-            "graphMode": "area",
-            "justifyMode": "auto",
-            "reduceOptions": {
-               "calcs": [
-                  "lastNotNull"
-               ]
-            },
-            "textMode": "value_and_name"
-         },
-         "pluginVersion": "v11.4.0",
-         "targets": [
-            {
-               "datasource": {
-                  "type": "prometheus",
-                  "uid": "prometheus"
-               },
-               "expr": "avg(navier_bbo_spread_bps{service=\"navier\"})",
-               "legendFormat": "bps",
-               "refId": "A"
-            }
-         ],
-         "title": "Spread",
-         "type": "stat"
-      },
-      {
-         "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-         },
-         "description": "Our fills per second (both sides).",
-         "fieldConfig": {
-            "defaults": {
-               "color": {
-                  "mode": "thresholds"
-               },
-               "thresholds": {
-                  "mode": "absolute",
-                  "steps": [
-                     {
-                        "color": "#FFB000",
-                        "value": null
-                     }
-                  ]
-               },
-               "unit": "ops"
-            }
-         },
-         "gridPos": {
-            "h": 5,
-            "w": 4,
             "x": 16,
             "y": 0
          },
@@ -304,12 +308,12 @@
                   "type": "prometheus",
                   "uid": "prometheus"
                },
-               "expr": "sum(rate(navier_fills_total{service=\"navier\"}[1m]))",
-               "legendFormat": "fills/s",
+               "expr": "avg(navier_bbo_spread_bps{service=\"navier\",coin=~\"$coin\"})",
+               "legendFormat": "bps",
                "refId": "A"
             }
          ],
-         "title": "Fill rate",
+         "title": "Spread",
          "type": "stat"
       },
       {
@@ -407,7 +411,7 @@
             "type": "prometheus",
             "uid": "prometheus"
          },
-         "description": "BBO mid per instrument.",
+         "description": "BBO mid per instrument, scoped by $coin.",
          "fieldConfig": {
             "defaults": {
                "custom": {
@@ -434,7 +438,7 @@
                   "type": "prometheus",
                   "uid": "prometheus"
                },
-               "expr": "navier_bbo_mid_px{service=\"navier\"}",
+               "expr": "navier_bbo_mid_px{service=\"navier\",coin=~\"$coin\"}",
                "legendFormat": "{{coin}}",
                "refId": "A"
             }
@@ -447,7 +451,7 @@
             "type": "prometheus",
             "uid": "prometheus"
          },
-         "description": "Relative top-of-book spread per coin. Red glow = wide.",
+         "description": "Relative top-of-book spread per coin; red glow = wide.",
          "fieldConfig": {
             "defaults": {
                "custom": {
@@ -521,7 +525,7 @@
                   "type": "prometheus",
                   "uid": "prometheus"
                },
-               "expr": "navier_bbo_spread_bps{service=\"navier\"}",
+               "expr": "navier_bbo_spread_bps{service=\"navier\",coin=~\"$coin\"}",
                "legendFormat": "{{coin}}",
                "refId": "A"
             }
@@ -534,7 +538,7 @@
             "type": "prometheus",
             "uid": "prometheus"
          },
-         "description": "Signed position per coin — long right (green), short left (red), centred on flat.",
+         "description": "Signed position per coin (szi) — the breakdown of Net inventory (Σ) above. Long right (green), short left (red), centred on flat.",
          "fieldConfig": {
             "defaults": {
                "color": {
@@ -590,12 +594,12 @@
                   "type": "prometheus",
                   "uid": "prometheus"
                },
-               "expr": "navier_position_szi{service=\"navier\"}",
+               "expr": "navier_position_szi{service=\"navier\",coin=~\"$coin\"}",
                "legendFormat": "{{coin}}",
                "refId": "A"
             }
          ],
-         "title": "Inventory (szi, by coin)",
+         "title": "Inventory by coin",
          "type": "bargauge"
       },
       {
@@ -603,7 +607,7 @@
             "type": "prometheus",
             "uid": "prometheus"
          },
-         "description": "Fills/sec, bid vs ask. Persistent skew ⇒ inventory drifting one way.",
+         "description": "Our fill rate — bid (green) vs ask (red), with total (amber). Persistent bid/ask skew ⇒ inventory drifting; total is the throughput.",
          "fieldConfig": {
             "defaults": {
                "custom": {
@@ -646,6 +650,21 @@
                         }
                      }
                   ]
+               },
+               {
+                  "matcher": {
+                     "id": "byName",
+                     "options": "total"
+                  },
+                  "properties": [
+                     {
+                        "id": "color",
+                        "value": {
+                           "fixedColor": "#FFB000",
+                           "mode": "fixed"
+                        }
+                     }
+                  ]
                }
             ]
          },
@@ -674,9 +693,18 @@
                "expr": "rate(navier_fills_total{service=\"navier\",side=\"ask\"}[1m])",
                "legendFormat": "ask",
                "refId": "B"
+            },
+            {
+               "datasource": {
+                  "type": "prometheus",
+                  "uid": "prometheus"
+               },
+               "expr": "sum(rate(navier_fills_total{service=\"navier\"}[1m]))",
+               "legendFormat": "total",
+               "refId": "C"
             }
          ],
-         "title": "Fill rate (by side)",
+         "title": "Fills /sec (bid · ask · total)",
          "type": "timeseries"
       },
       {
@@ -697,9 +725,12 @@
             "y": 19
          },
          "options": {
+            "calculate": true,
             "cellGap": 1,
             "color": {
+               "exponent": 0.5,
                "mode": "scheme",
+               "scale": "exponential",
                "scheme": "Turbo",
                "steps": 64
             }
@@ -711,7 +742,7 @@
                   "type": "prometheus",
                   "uid": "prometheus"
                },
-               "expr": "navier_bbo_spread_bps{service=\"navier\"}",
+               "expr": "navier_bbo_spread_bps{service=\"navier\",coin=~\"$coin\"}",
                "legendFormat": "{{coin}}",
                "refId": "A"
             }
@@ -725,6 +756,33 @@
    "tags": [
       "navier"
    ],
+   "templating": {
+      "list": [
+         {
+            "allValue": ".*",
+            "current": {
+               "selected": false,
+               "text": "All",
+               "value": "$__all"
+            },
+            "datasource": {
+               "type": "prometheus",
+               "uid": "prometheus"
+            },
+            "definition": "label_values(navier_bbo_mid_px, coin)",
+            "includeAll": true,
+            "multi": true,
+            "name": "coin",
+            "query": {
+               "query": "label_values(navier_bbo_mid_px, coin)",
+               "refId": "coin"
+            },
+            "refresh": 2,
+            "sort": 1,
+            "type": "query"
+         }
+      ]
+   },
    "time": {
       "from": "now-5m",
       "to": "now"

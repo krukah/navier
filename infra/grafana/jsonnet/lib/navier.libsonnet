@@ -42,6 +42,25 @@ local g = import 'github.com/grafana/grafonnet/gen/grafonnet-latest/main.libsonn
     }])
   ),
 
+  // The `$coin` dropdown: multi-select over the universe, defaulting to All. Per-coin panels filter
+  // with `coin=~"$coin"`; selecting a coin scopes the whole dashboard. A literal (grafonnet's
+  // variable builder is heavier than we need). Attach with `+ n.withCoinVar()`.
+  withCoinVar():: {
+    templating: { list: [{
+      name: 'coin',
+      type: 'query',
+      datasource: { type: 'prometheus', uid: $.prometheus },
+      definition: 'label_values(navier_bbo_mid_px, coin)',
+      query: { query: 'label_values(navier_bbo_mid_px, coin)', refId: 'coin' },
+      refresh: 2,
+      includeAll: true,
+      multi: true,
+      allValue: '.*',
+      current: { text: 'All', value: '$__all', selected: false },
+      sort: 1,
+    }] },
+  },
+
   // One Prometheus target. `legend` may be null to omit legendFormat.
   target(expr, legend=null, refId='A'):: (
     g.query.prometheus.new($.prometheus, expr)
@@ -140,9 +159,14 @@ local g = import 'github.com/grafana/grafonnet/gen/grafonnet-latest/main.libsonn
     + g.panel.heatmap.queryOptions.withDatasource('prometheus', $.prometheus)
     + g.panel.heatmap.queryOptions.withTargets(targets)
     + g.panel.heatmap.standardOptions.withUnit(unit)
+    // `calculate: true` buckets the incoming scalar series into a heatmap; without it Grafana
+    // expects a pre-bucketed frame and throws on a plain timeseries (the `reading 'config'` crash).
+    + g.panel.heatmap.options.withCalculate(true)
     + g.panel.heatmap.options.color.withMode('scheme')
     + g.panel.heatmap.options.color.withScheme(scheme)
     + g.panel.heatmap.options.color.withSteps(64)
+    + g.panel.heatmap.options.color.withScale('exponential')
+    + g.panel.heatmap.options.color.withExponent(0.5)
     + g.panel.heatmap.options.withCellGap(1)
   ),
 

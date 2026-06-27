@@ -76,3 +76,26 @@ position:
 # advisory audit of CONVENTIONS §10 "one file, one type" (warn-only, never fails)
 lint-layout:
     @python3 scripts/one_type_per_file.py
+
+# Mirrors ci.yml (warnings denied); excludes `research` — `just ci-research`/`ci-all` cover it.
+# the CI `check` job locally — fmt · clippy · build · test · doc · layout audit
+ci:
+    cargo fmt --all --check
+    RUSTFLAGS="-D warnings" cargo clippy --workspace --exclude research --all-targets -- -D warnings
+    RUSTFLAGS="-D warnings" cargo build --workspace --exclude research --all-targets
+    RUSTFLAGS="-D warnings" cargo test --workspace --exclude research
+    RUSTDOCFLAGS="-D warnings" cargo doc --workspace --exclude research --no-deps
+    @just lint-layout
+
+# the CI `research` job (offline calibration crate — polars + duckdb, slow first build)
+ci-research:
+    RUSTFLAGS="-D warnings" cargo clippy -p research --all-targets -- -D warnings
+    cargo test -p research
+    RUSTDOCFLAGS="-D warnings" cargo doc -p research --no-deps
+
+# the CI `deny` job (licenses · advisories · bans) — needs `cargo install cargo-deny`
+ci-deny:
+    cargo deny check
+
+# everything CI runs (core + research + deny)
+ci-all: ci ci-research ci-deny

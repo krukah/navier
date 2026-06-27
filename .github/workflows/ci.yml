@@ -13,6 +13,12 @@ env:
   RUSTFLAGS: "-D warnings"
 
 jobs:
+  # check and research drive the `just` recipes (ci / ci-research) so the workflow and the
+  # local command share ONE definition and cannot drift. The recipes (./justfile) hold the
+  # rationale: fmt covers every crate; the compiling/test steps exclude `research` (heavy
+  # offline-only polars + bundled-duckdb deps, never on the live path) which gets its own
+  # cached job; the layout audit is advisory (exits 0). deny/infra stay native below — the
+  # cargo-deny action manages its own binary and infra runs no cargo.
   check:
     name: fmt · clippy · test · doc
     runs-on: ubuntu-latest
@@ -20,23 +26,9 @@ jobs:
       - uses: actions/checkout@v4
       # rust-toolchain.toml pins the channel + components (rustfmt, clippy).
       - uses: Swatinem/rust-cache@v2
-      # `fmt` covers every crate (no compile). The compiling steps exclude `research`: it
-      # carries heavy offline-only deps (polars + bundled duckdb) that would slow this gate;
-      # it has its own cached job below. `research` is never on the live path.
-      - name: Formatting
-        run: cargo fmt --all --check
-      - name: Clippy (warnings denied)
-        run: cargo clippy --workspace --exclude research --all-targets -- -D warnings
-      - name: Build
-        run: cargo build --workspace --exclude research --all-targets
-      - name: Test (incl. the dependency-direction architecture gate)
-        run: cargo test --workspace --exclude research
-      - name: Docs (broken intra-doc links denied)
-        run: RUSTDOCFLAGS="-D warnings" cargo doc --workspace --exclude research --no-deps
-      # Advisory only (CONVENTIONS §10): surfaces files with >1 externally-visible type.
-      # Always exits 0 — visibility at review, never a gate.
-      - name: One-type-per-file (advisory)
-        run: python3 scripts/one_type_per_file.py
+      - uses: extractions/setup-just@v2
+      - name: just ci
+        run: just ci
 
   research:
     name: research crate (offline calibration · polars + duckdb)
@@ -46,12 +38,9 @@ jobs:
       # Separate cached job: the bundled DuckDB C++ build is heavy; isolating it keeps the
       # core `check` gate fast. Caches across runs so only first build pays the cost.
       - uses: Swatinem/rust-cache@v2
-      - name: Clippy (warnings denied)
-        run: cargo clippy -p research --all-targets -- -D warnings
-      - name: Test
-        run: cargo test -p research
-      - name: Docs (broken intra-doc links denied)
-        run: RUSTDOCFLAGS="-D warnings" cargo doc -p research --no-deps
+      - uses: extractions/setup-just@v2
+      - name: just ci-research
+        run: just ci-research
 
   deny:
     name: cargo-deny (licenses · advisories · bans)

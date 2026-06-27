@@ -16,23 +16,23 @@ coins = ["ETH"]
 # The MM quote ladder (Micropricer / MmParams).
 [strategy]
 half_spread = 0.1    # nearest rung this far off the reservation price (price units = USDC) — ~touch on ETH
-step        = 0.1    # each deeper rung this much further out (ETH ticks at 0.1 near $1700)
+step        = 0.1    # each deeper rung this much further out (ETH ticks at 0.1 near $1500)
 levels      = 3      # rungs per side
-size        = 0.01   # per-rung size (ETH) — ≈ $17, above the $10 min-notional
-skew        = 0.0    # inventory lean: ladder centers on microprice − skew·position. 0 = symmetric;
-                     # raise to mean-revert inventory (USDC shift per 1 ETH of signed position)
+size        = 0.008  # per-rung size (ETH) — ≈ $12 at $1500, above the $10 min-notional
+skew        = 1.0    # inventory lean: ladder centers on microprice − skew·position. 0 = symmetric;
+                     # nonzero mean-reverts inventory (USDC shift per 1 ETH of signed position)
 
 # Per-instrument composition budget (the Allocator).
 [budget]
 max_levels   = 6        # most rungs it composes per instrument
-max_notional = 5000.0   # notional cap per instrument (USDC)
+max_notional = 150.0    # notional cap per instrument (USDC) — near account size
 
 # Pre-trade risk limits (the RiskGate).
 [risk]
 price_band_bps     = 500       # reject quotes outside ±this around the mark
-max_level_qty      = 1.0       # per-level size cap (ETH)
-max_level_notional = 2000.0    # per-level notional cap (USDC)
-inventory_cap      = 1.0       # |position| cap per instrument (ETH)
+max_level_qty      = 0.05      # per-level size cap (ETH)
+max_level_notional = 50.0      # per-level notional cap (USDC)
+inventory_cap      = 0.066     # |position| cap per instrument (ETH) ≈ $100 ≈ 1x — the key risk knob
 
 # Believed-vs-target no-churn band (the OMS) — drift under this is left resting (conserves queue).
 [oms]

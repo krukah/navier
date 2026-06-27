@@ -80,6 +80,13 @@ metrics = "0.24"
 metrics-exporter-prometheus = { version = "0.16", default-features = false, features = ["http-listener"] }
 hdrhistogram = "7"
 
+# Reserved OTLP traces seam (vitals `otlp` feature, off by default). Version-sensitive set:
+# tracing-opentelemetry 0.28 tracks opentelemetry 0.27. gRPC/tonic exporter, batch processor.
+opentelemetry = "0.27"
+opentelemetry_sdk = { version = "0.27", features = ["rt-tokio"] }
+opentelemetry-otlp = { version = "0.27", features = ["grpc-tonic", "trace"] }
+tracing-opentelemetry = "0.28"
+
 # Workspace-wide lints, inherited by every crate via `[lints] workspace = true`.
 # Rationale lives in docs/CONVENTIONS.md §2, §3, §7.
 [workspace.lints.rust]

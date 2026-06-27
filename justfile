@@ -48,12 +48,12 @@ deposit whole_usdc:
         {{usdc}} "transfer(address,uint256)" {{bridge}} $(( {{whole_usdc}} * 1000000 ))
 
 # authorize the agent ($NAVIER_AGENT_KEY) under the master ($NAVIER_MASTER_KEY); the agent key never leaves env
-agent-approve network="testnet" name="navier":
+approve network="testnet" name="navier":
     navier agent {{network}} --name {{name}} \
         --agent-address $(cast wallet address --private-key "$NAVIER_AGENT_KEY") --submit
 
 # OR mint+approve in one step (navier generates and prints a fresh agent key)
-agent-mint network="testnet" name="navier":
+mint network="testnet" name="navier":
     navier agent {{network}} --name {{name}} --submit
 
 # claim the testnet faucet (1,000 mock USDC) for $NAVIER_ACCOUNT_ADDRESS
@@ -70,7 +70,7 @@ agents network="testnet":
     @api=$([ "{{network}}" = "mainnet" ] && echo "https://api.hyperliquid.xyz" || echo "https://api.hyperliquid-testnet.xyz"); \
         echo "{{network}}: agents approved for $NAVIER_ACCOUNT_ADDRESS"; \
         curl -s -X POST $api/info -H 'content-type: application/json' \
-        -d '{"type":"extraAgents","user":"'"$NAVIER_ACCOUNT_ADDRESS"'"}' | python3 -c 'import sys,json,datetime as dt; a=json.load(sys.stdin) or []; print("  none — approve one with: just agent-approve {{network}}") if not a else [print("  ",x["address"],"name="+str(x.get("name")),"validUntil="+dt.datetime.fromtimestamp(x["validUntil"]/1000,dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")) for x in a]'
+        -d '{"type":"extraAgents","user":"'"$NAVIER_ACCOUNT_ADDRESS"'"}' | python3 -c 'import sys,json,datetime as dt; a=json.load(sys.stdin) or []; print("  none — approve one with: just approve {{network}}") if not a else [print("  ",x["address"],"name="+str(x.get("name")),"validUntil="+dt.datetime.fromtimestamp(x["validUntil"]/1000,dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")) for x in a]'
 
 # position, uPnL, account value, and open orders for $NAVIER_ACCOUNT_ADDRESS. Defaults to
 # testnet; `just position mainnet` hits the live account. live view: watch -n 2 just position

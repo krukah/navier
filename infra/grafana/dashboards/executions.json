@@ -1,0 +1,198 @@
+{
+   "links": [
+      {
+         "asDropdown": true,
+         "icon": "external link",
+         "includeVars": true,
+         "keepTime": true,
+         "tags": [
+            "navier"
+         ],
+         "title": "navier",
+         "type": "dashboards"
+      }
+   ],
+   "panels": [
+      {
+         "datasource": {
+            "type": "datasource",
+            "uid": "-- Mixed --"
+         },
+         "description": "Market mid (amber line) with our fills as points where they executed: buys green, sells red. Buy markers below mid / sell markers above mid = capturing spread; the inverse = adverse fills.",
+         "fieldConfig": {
+            "defaults": {
+               "custom": {
+                  "drawStyle": "points",
+                  "lineWidth": 0,
+                  "pointSize": 7,
+                  "showPoints": "always",
+                  "spanNulls": false
+               },
+               "unit": "currencyUSD"
+            },
+            "overrides": [
+               {
+                  "matcher": {
+                     "id": "byName",
+                     "options": "mid"
+                  },
+                  "properties": [
+                     {
+                        "id": "color",
+                        "value": {
+                           "fixedColor": "#FFB000",
+                           "mode": "fixed"
+                        }
+                     },
+                     {
+                        "id": "custom.drawStyle",
+                        "value": "line"
+                     },
+                     {
+                        "id": "custom.lineWidth",
+                        "value": 1
+                     },
+                     {
+                        "id": "custom.fillOpacity",
+                        "value": 0
+                     },
+                     {
+                        "id": "custom.showPoints",
+                        "value": "never"
+                     },
+                     {
+                        "id": "custom.spanNulls",
+                        "value": true
+                     }
+                  ]
+               },
+               {
+                  "matcher": {
+                     "id": "byName",
+                     "options": "buys"
+                  },
+                  "properties": [
+                     {
+                        "id": "color",
+                        "value": {
+                           "fixedColor": "#00E676",
+                           "mode": "fixed"
+                        }
+                     },
+                     {
+                        "id": "custom.pointSize",
+                        "value": 10
+                     }
+                  ]
+               },
+               {
+                  "matcher": {
+                     "id": "byName",
+                     "options": "sells"
+                  },
+                  "properties": [
+                     {
+                        "id": "color",
+                        "value": {
+                           "fixedColor": "#FF1744",
+                           "mode": "fixed"
+                        }
+                     },
+                     {
+                        "id": "custom.pointSize",
+                        "value": 10
+                     }
+                  ]
+               }
+            ]
+         },
+         "gridPos": {
+            "h": 15,
+            "w": 24,
+            "x": 0,
+            "y": 0
+         },
+         "pluginVersion": "v11.4.0",
+         "targets": [
+            {
+               "datasource": {
+                  "type": "prometheus",
+                  "uid": "prometheus"
+               },
+               "expr": "navier_bbo_mid_px{service=\"navier\"}",
+               "legendFormat": "mid",
+               "refId": "A"
+            },
+            {
+               "datasource": {
+                  "type": "loki",
+                  "uid": "loki"
+               },
+               "expr": "last_over_time({service=\"navier\"} | json msg=\"fields.message\", side=\"fields.side\", px=\"fields.px\" | msg=\"fill\" | side=\"Bid\" | unwrap px [$__interval])",
+               "legendFormat": "buys",
+               "queryType": "range",
+               "refId": "B"
+            },
+            {
+               "datasource": {
+                  "type": "loki",
+                  "uid": "loki"
+               },
+               "expr": "last_over_time({service=\"navier\"} | json msg=\"fields.message\", side=\"fields.side\", px=\"fields.px\" | msg=\"fill\" | side=\"Ask\" | unwrap px [$__interval])",
+               "legendFormat": "sells",
+               "queryType": "range",
+               "refId": "C"
+            }
+         ],
+         "title": "Executions on the tape (mid · buys · sells)",
+         "type": "timeseries"
+      },
+      {
+         "datasource": {
+            "type": "loki",
+            "uid": "loki"
+         },
+         "description": "The raw fill lines behind the chart — px / side / qty / fee, newest on top.",
+         "gridPos": {
+            "h": 9,
+            "w": 24,
+            "x": 0,
+            "y": 15
+         },
+         "options": {
+            "dedupStrategy": "none",
+            "enableLogDetails": true,
+            "prettifyLogMessage": false,
+            "showTime": true,
+            "sortOrder": "Descending",
+            "wrapLogMessage": false
+         },
+         "pluginVersion": "v11.4.0",
+         "targets": [
+            {
+               "datasource": {
+                  "type": "loki",
+                  "uid": "loki"
+               },
+               "expr": "{service=\"navier\"} | json | fields_message=\"fill\"",
+               "queryType": "range",
+               "refId": "A"
+            }
+         ],
+         "title": "Tape (fills)",
+         "type": "logs"
+      }
+   ],
+   "refresh": "5s",
+   "schemaVersion": 39,
+   "tags": [
+      "navier"
+   ],
+   "time": {
+      "from": "now-15m",
+      "to": "now"
+   },
+   "timezone": "",
+   "title": "Executions",
+   "uid": "navier-executions"
+}

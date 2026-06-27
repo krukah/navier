@@ -24,6 +24,8 @@ services:
       - --storage.tsdb.retention.time=15d
       # Accept remote-write from the otel-collector (the AMP role in AWS).
       - --web.enable-remote-write-receiver
+      # Admin API: delete orphaned series (e.g. a stale relabelled copy) without nuking the TSDB.
+      - --web.enable-admin-api
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus-data:/prometheus

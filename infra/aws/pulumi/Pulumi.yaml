@@ -1,0 +1,10 @@
+name: navier
+runtime: nodejs
+description: navier AWS deployment (ap-northeast-1) — ECR/ECS Fargate + AMP/AMG/ADOT observability.
+
+# SKETCH (ADR-0004): typed + compiling, never applied. No `pulumi up` until Phase 4 + creds.
+#
+# Backend state is intended in S3 + KMS, mirroring the sibling `rbp` repo:
+#   pulumi login s3://navier-pulumi-state?region=ap-northeast-1
+#   secretsprovider: awskms://<key-arn>?region=ap-northeast-1
+# Deployment region is ap-northeast-1 (Tokyo, near HL validators — CLAUDE.md §2).

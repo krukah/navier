@@ -64,6 +64,14 @@ faucet network="testnet":
 trade network="testnet":
     navier trade {{network}}
 
+# agents approved to trade for $NAVIER_ACCOUNT_ADDRESS, with expiry — the companion to
+# `just position`. An agent must appear here (future validUntil) before it can sign trades.
+agents network="testnet":
+    @api=$([ "{{network}}" = "mainnet" ] && echo "https://api.hyperliquid.xyz" || echo "https://api.hyperliquid-testnet.xyz"); \
+        echo "{{network}}: agents approved for $NAVIER_ACCOUNT_ADDRESS"; \
+        curl -s -X POST $api/info -H 'content-type: application/json' \
+        -d '{"type":"extraAgents","user":"'"$NAVIER_ACCOUNT_ADDRESS"'"}' | python3 -c 'import sys,json,datetime as dt; a=json.load(sys.stdin) or []; print("  none — approve one with: just agent-approve {{network}}") if not a else [print("  ",x["address"],"name="+str(x.get("name")),"validUntil="+dt.datetime.fromtimestamp(x["validUntil"]/1000,dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")) for x in a]'
+
 # position, uPnL, account value, and open orders for $NAVIER_ACCOUNT_ADDRESS. Defaults to
 # testnet; `just position mainnet` hits the live account. live view: watch -n 2 just position
 position network="testnet":

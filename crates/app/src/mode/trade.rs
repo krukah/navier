@@ -259,11 +259,20 @@ fn log_event(event: &MarketEvent) {
             side,
             price,
             qty,
+            fee,
             ..
         } => {
             let (px, q) = (price.as_f64(), qty.as_f64());
             vitals::metrics::fill(if side.is_buy() { "bid" } else { "ask" }, px * q);
-            tracing::info!(asset = asset.index(), ?side, px, qty = q, "fill")
+            vitals::metrics::fee_paid(fee.as_f64());
+            tracing::info!(
+                asset = asset.index(),
+                ?side,
+                px,
+                qty = q,
+                fee = fee.as_f64(),
+                "fill"
+            )
         }
         MarketEvent::OwnOrderUpdate {
             asset, cloid, oid, ..

@@ -2,7 +2,9 @@
 //! vocabulary. The caller resolves `coin → AssetId` from the universe and stamps the
 //! engine receive time; normalization stays pure.
 
-use base::{AssetId, Cloid, CoreError, Exec, Level, MonoInstant, Oid, Pxx, Qty, Side, WallMs};
+use base::{
+    AssetId, Cloid, CoreError, Exec, Level, MonoInstant, Notional, Oid, Pxx, Qty, Side, WallMs,
+};
 use venue::{MarketEvent, Trade};
 
 use crate::ws::WsAssetCtx;
@@ -27,6 +29,10 @@ pub enum NormalizeError {
     /// A funding rate was not a parseable number.
     #[error("malformed funding rate {0:?}")]
     Funding(String),
+
+    /// A fill fee was not a parseable number.
+    #[error("malformed fee {0:?}")]
+    Fee(String),
 
     /// A `cloid` was not valid `0x`-prefixed 128-bit hex.
     #[error("invalid cloid {0:?}")]
@@ -57,6 +63,15 @@ fn side(raw: &str) -> Result<Side, NormalizeError> {
         "A" => Ok(Side::Ask),
         other => Err(NormalizeError::UnknownSide(other.to_string())),
     }
+}
+
+/// Parse a fill fee (USDC decimal string, possibly signed) into a [`Notional`] mantissa. Fee is an
+/// accounting/telemetry value — never re-enters the order path — so the `f64` parse is acceptable
+/// (CONVENTIONS §1), mirroring the funding-rate scaling.
+fn fee(raw: &str) -> Result<Notional, NormalizeError> {
+    raw.parse::<f64>()
+        .map(|f| Notional::from_mantissa((f * 1e8) as i128))
+        .map_err(|_| NormalizeError::Fee(raw.to_string()))
 }
 
 /// Normalize an `l2Book` snapshot. `t_wall` is the edge wall-clock receive time.
@@ -161,6 +176,7 @@ where
             side: side(&fill.side)?,
             price: Pxx::from_decimal_str(&fill.px)?,
             qty: Qty::from_decimal_str(&fill.sz)?,
+            fee: fee(&fill.fee)?,
             t_mono,
         });
     }

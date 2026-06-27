@@ -80,7 +80,7 @@ mod user_channels {
     #[test]
     fn parses_a_user_fills_frame() {
         let text = r#"{"channel":"userFills","data":{"user":"0xabc","isSnapshot":true,
-            "fills":[{"coin":"BTC","px":"50000","sz":"0.001","side":"B","oid":77,"cloid":"0x00000000000000000000000000000001","time":1}]}}"#;
+            "fills":[{"coin":"BTC","px":"50000","sz":"0.001","side":"B","fee":"0.025","feeToken":"USDC","closedPnl":"0.0","startPosition":"0.0","dir":"Open Long","crossed":false,"hash":"0xaa","tid":11,"oid":77,"cloid":"0x00000000000000000000000000000001","twapId":null,"time":1}]}}"#;
         let Inbound::UserFills(data) = parse_message(text).unwrap() else {
             panic!("expected a userFills frame");
         };

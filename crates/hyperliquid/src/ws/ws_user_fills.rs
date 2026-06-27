@@ -8,9 +8,12 @@ use crate::ws::WsFill;
 /// incremental batches. Each fill updates the per-instrument inventory view (looped back via the
 /// ingress ring).
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct WsUserFills {
+    /// The account these fills belong to (`0x`-hex), echoed back by the venue.
+    pub user: String,
     /// Whether this is the initial snapshot backfill.
-    #[serde(default, rename = "isSnapshot")]
+    #[serde(default)]
     pub is_snapshot: bool,
     /// The fills in this batch.
     pub fills: Vec<WsFill>,

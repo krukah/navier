@@ -140,6 +140,7 @@ fn an_own_fill_moves_the_inventory_view() {
             side: Side::Bid,
             price: px(99.25),
             qty: qty(1.0),
+            fee: base::Notional::from_mantissa(0),
             t_mono: MonoInstant::new(5),
         }],
         MonoInstant::new(6),

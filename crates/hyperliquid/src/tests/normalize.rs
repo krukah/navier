@@ -118,9 +118,10 @@ fn unknown_trade_side_is_rejected() {
 
 #[test]
 fn user_fills_normalize_to_own_fills_skipping_unknown_coins() {
+    // Complete fill elements (deny_unknown_fields + required fields) — shaped from a live frame.
     let text = r#"{"channel":"userFills","data":{"user":"0xabc","isSnapshot":false,"fills":[
-        {"coin":"BTC","px":"50000","sz":"0.001","side":"B","oid":77,"cloid":"0x00000000000000000000000000000001","time":1},
-        {"coin":"DOGE","px":"0.1","sz":"5","side":"A","oid":78,"cloid":"0x00000000000000000000000000000002","time":2}]}}"#;
+        {"coin":"BTC","px":"50000","sz":"0.001","side":"B","fee":"0.025","feeToken":"USDC","closedPnl":"0.0","startPosition":"0.0","dir":"Open Long","crossed":false,"hash":"0xaa","tid":11,"oid":77,"cloid":"0x00000000000000000000000000000001","twapId":null,"time":1},
+        {"coin":"DOGE","px":"0.1","sz":"5","side":"A","fee":"0.001","feeToken":"USDC","closedPnl":"0.0","startPosition":"0.0","dir":"Open Short","crossed":false,"hash":"0xbb","tid":12,"oid":78,"cloid":"0x00000000000000000000000000000002","twapId":null,"time":2}]}}"#;
     let Inbound::UserFills(data) = parse_message(text).unwrap() else {
         panic!("userFills")
     };
@@ -128,7 +129,11 @@ fn user_fills_normalize_to_own_fills_skipping_unknown_coins() {
     let events = normalize_user_fills(&data, &resolve, MonoInstant::new(5)).unwrap();
     assert_eq!(events.len(), 1, "the DOGE fill is skipped (unknown coin)");
     let MarketEvent::OwnFill {
-        asset, side, cloid, ..
+        asset,
+        side,
+        cloid,
+        fee,
+        ..
     } = events[0]
     else {
         panic!("OwnFill")
@@ -136,12 +141,13 @@ fn user_fills_normalize_to_own_fills_skipping_unknown_coins() {
     assert_eq!(asset, AssetId::new(0));
     assert_eq!(side, Side::Bid);
     assert_eq!(cloid, Cloid::new(1));
+    assert_eq!(fee, base::Notional::from_mantissa(2_500_000)); // 0.025 * 1e8
 }
 
 #[test]
 fn the_snapshot_backfill_is_skipped_not_replayed_as_live_fills() {
     let text = r#"{"channel":"userFills","data":{"user":"0xabc","isSnapshot":true,"fills":[
-        {"coin":"BTC","px":"50000","sz":"0.001","side":"B","oid":77,"cloid":"0x00000000000000000000000000000001","time":1}]}}"#;
+        {"coin":"BTC","px":"50000","sz":"0.001","side":"B","fee":"0.025","feeToken":"USDC","closedPnl":"0.0","startPosition":"0.0","dir":"Open Long","crossed":false,"hash":"0xaa","tid":11,"oid":77,"cloid":"0x00000000000000000000000000000001","twapId":null,"time":1}]}}"#;
     let Inbound::UserFills(data) = parse_message(text).unwrap() else {
         panic!("userFills")
     };

@@ -6,6 +6,7 @@ use crate::ws::WsLevel;
 
 /// `l2Book` frame: `levels` is a two-element array `[bids, asks]`, each best-first.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
 pub struct WsBook {
     /// Coin symbol.
     pub coin: String,

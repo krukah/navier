@@ -47,6 +47,9 @@ fn trades_normalize_with_aggressor_side() {
             px: "142.1".into(),
             sz: "3.0".into(),
             time: 1,
+            hash: "0x01".into(),
+            tid: 11,
+            users: vec!["0xa".into(), "0xb".into()],
         },
         WsTrade {
             coin: "SOL".into(),
@@ -54,6 +57,9 @@ fn trades_normalize_with_aggressor_side() {
             px: "142.0".into(),
             sz: "1.0".into(),
             time: 2,
+            hash: "0x02".into(),
+            tid: 12,
+            users: vec!["0xc".into(), "0xd".into()],
         },
     ];
     let events = normalize_trades(&raw, AssetId::new(2), MonoInstant::new(5)).unwrap();
@@ -69,8 +75,11 @@ fn trades_normalize_with_aggressor_side() {
 
 #[test]
 fn asset_ctx_normalizes_mark_oracle_funding() {
+    // A complete `ctx` (deny_unknown_fields + all fields required) — shaped from a live testnet frame.
     let text = r#"{"channel":"activeAssetCtx","data":{"coin":"BTC",
-            "ctx":{"funding":"0.0000125","oraclePx":"62500.0","markPx":"62501.0"}}}"#;
+            "ctx":{"funding":"0.0000125","oraclePx":"62500.0","markPx":"62501.0","midPx":"62500.5",
+            "openInterest":"47.5","premium":"-0.0069","prevDayPx":"58529.0","dayBaseVlm":"20.5",
+            "dayNtlVlm":"1225541.3","impactPxs":["62490.0","62511.0"]}}}"#;
     let Inbound::AssetCtx(ctx) = parse_message(text).unwrap() else {
         panic!("asset ctx")
     };
@@ -97,6 +106,9 @@ fn unknown_trade_side_is_rejected() {
         px: "1.0".into(),
         sz: "1.0".into(),
         time: 0,
+        hash: "0x00".into(),
+        tid: 0,
+        users: vec!["0x0".into(), "0x1".into()],
     }];
     assert!(matches!(
         normalize_trades(&raw, AssetId::new(0), MonoInstant::new(0)),

@@ -8,6 +8,7 @@ use crate::errors::ParseError;
 use crate::ws::Inbound;
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Envelope {
     channel: String,
     data: serde_json::Value,

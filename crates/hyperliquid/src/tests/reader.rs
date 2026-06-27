@@ -25,8 +25,8 @@ fn resolver(coin: &str) -> Option<AssetId> {
 fn handle_message_pushes_normalized_events() {
     let mut out = Vec::new();
     let trades = r#"{"channel":"trades","data":[
-            {"coin":"SOL","side":"B","px":"142.1","sz":"3.0","time":1},
-            {"coin":"SOL","side":"A","px":"142.0","sz":"1.0","time":2}]}"#;
+            {"coin":"SOL","side":"B","px":"142.1","sz":"3.0","time":1,"hash":"0x01","tid":11,"users":["0xa","0xb"]},
+            {"coin":"SOL","side":"A","px":"142.0","sz":"1.0","time":2,"hash":"0x02","tid":12,"users":["0xc","0xd"]}]}"#;
     handle_message(
         trades,
         &resolver,

@@ -15,6 +15,6 @@ fn notional_enforces_ten_dollar_minimum() {
     // 0.2 * 100 = $20 ⇒ ok.
     let ok = i.qty(0.2).nearest().unwrap();
     let n = Notional::checked_order(price, ok).unwrap();
-    assert!(n.meets_min());
+    assert!(n.qualifies());
     assert!((n.as_f64() - 20.0).abs() < 1e-6);
 }

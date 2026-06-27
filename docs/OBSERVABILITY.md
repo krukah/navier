@@ -118,7 +118,7 @@ NAVIER_METRICS_ADDR=127.0.0.1:9100 cargo run -p app --bin navier -- tape   # emi
 ```
 
 Grafana datasources and dashboards are provisioned as code
-([`infra/grafana`](../infra/grafana)): **Hot-loop jitter** (p50/p99/p999, ring occupancy, batch
+([`infra/grafana`](../infra/grafana)): **Jitter** (p50/p99/p999, ring occupancy, batch
 size), **Feed Connectivity** (ws lifecycle, feed events/sec by channel, recorder throughput), and
 **Trading** (account value, uPnL and position by coin, fill rate by side, accept-vs-reject
 orders, cumulative traded volume). The live `trade` loop serves `/metrics` and polls the account's

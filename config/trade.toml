@@ -7,13 +7,13 @@
 #
 # Tuned as a readable first run on testnet: ETH only (0.01 ETH ≈ $17, clears the
 # $10 min-notional, unlike 0.01 SOL ≈ $1.50), modest spreads, inventory capped at 1 ETH. Note the
-# MicropriceMaker is an uncalibrated placeholder (symmetric ladder, no inventory skew) — widen the
+# Micropricer is an uncalibrated placeholder (symmetric ladder, no inventory skew) — widen the
 # coin set / sizes once the real MM lands.
 
 # Which perps to quote — validated against the live HL `meta` universe at startup (ADR-0005).
 coins = ["ETH"]
 
-# The MM quote ladder (MicropriceMaker / MmParams).
+# The MM quote ladder (Micropricer / MmParams).
 [strategy]
 half_spread = 0.1    # nearest rung this far off the reservation price (price units = USDC) — ~touch on ETH
 step        = 0.1    # each deeper rung this much further out (ETH ticks at 0.1 near $1700)

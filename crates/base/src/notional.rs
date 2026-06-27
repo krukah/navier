@@ -17,7 +17,7 @@ pub struct Notional(i128);
 
 impl Notional {
     /// Compute the (unchecked) notional of `price * qty`.
-    pub fn of(price: Pxx, qty: Qty) -> Self {
+    pub const fn of(price: Pxx, qty: Qty) -> Self {
         // Both mantissas are scaled by SCALE; their product is scaled by SCALE^2, so
         // divide once by SCALE to land back at SCALE.
         Notional(price.mantissa() as i128 * qty.mantissa() as i128 / SCALE_I128)
@@ -39,7 +39,7 @@ impl Notional {
     }
 
     /// Whether this notional meets the venue minimum.
-    pub fn meets_min(self) -> bool {
+    pub fn qualifies(self) -> bool {
         self >= MIN_NOTIONAL_USD
     }
 

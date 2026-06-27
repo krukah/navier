@@ -29,7 +29,7 @@ NAVIER_METRICS_ADDR=127.0.0.1:9100 NAVIER_LOG_FORMAT=json \
   cargo run -p app --bin navier -- tape 2>> logs/navier.log
 ```
 
-- **Grafana** → http://localhost:3000 (anonymous admin; no login). Dashboards _Hot-loop jitter_,
+- **Grafana** → http://localhost:3000 (anonymous admin; no login). Dashboards _Jitter_,
   _Feed Connectivity_, and _Trading_ are auto-provisioned under the `navier` folder.
 - **Prometheus** → http://localhost:9090 (Status → Targets shows the `navier` job `up`).
 - **Raw metrics** → `curl -s localhost:9100/metrics | grep navier_`.

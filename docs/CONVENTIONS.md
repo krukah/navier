@@ -22,7 +22,7 @@ All Rust shown below is a **SKETCH** — illustrative trait/type shape only, not
 
 - `lib.rs` (or `main.rs` in `app`) is a table of contents: `mod` declarations, the crate's public re-exports, crate-level docs. No logic.
 - One concept per module; file name is the concept (`book.rs`, `microprice.rs`, `ofi.rs`, `allocator.rs`). Avoid `utils.rs`/`helpers.rs`/`common.rs` — name the actual responsibility.
-- **Facade grouping.** When a crate's flat leaf list sprawls, group related leaves under a subdirectory whose `mod.rs` is a *pure facade* — it declares the leaves and re-exports them (`mod scalar; pub use scalar::*;`), holding no types itself. `lib.rs` re-exports the groups so the crate's public vocabulary stays **flat** (`base::Pxx`, never `base::pxx::Pxx`); downstream crates import flat, so an internal regroup ripples to no other crate. Group by responsibility (`base`: `pxx`/`qty`/`instrument`/`time`/`book`/`ident`/`fixed`; `record`: `records`/`journal`/`control`; `signal`: `signals`/`stats`), keeping the tree balanced — group when a flat list stops reading well, but one level of grouping is almost always enough (not too wide, not too deep).
+- **Facade grouping.** When a crate's flat leaf list sprawls, group related leaves under a subdirectory whose `mod.rs` is a _pure facade_ — it declares the leaves and re-exports them (`mod scalar; pub use scalar::*;`), holding no types itself. `lib.rs` re-exports the groups so the crate's public vocabulary stays **flat** (`base::Pxx`, never `base::pxx::Pxx`); downstream crates import flat, so an internal regroup ripples to no other crate. Group by responsibility (`base`: `pxx`/`qty`/`instrument`/`time`/`book`/`ident`/`fixed`; `record`: `records`/`journal`/`control`; `signal`: `signals`/`stats`), keeping the tree balanced — group when a flat list stops reading well, but one level of grouping is almost always enough (not too wide, not too deep).
   - **Internal cross-references stay `pub(crate)`.** A leaf used across the crate but not part of its public API is re-exported `pub(crate)` from its group facade (`fixed`'s `SCALE`, `hyperliquid`'s `wire_decimal`); only genuinely public items get a `pub` re-export at `lib.rs`. A glob facade (`pub use leaf::*`) propagates each item at its own visibility, so the two mix in one line.
   - **Never name a leaf the same as its group** — clippy's `module_inception` rejects `ring/ring.rs`. Name the leaf for its role: `ring/spsc.rs`, `replay/harness.rs`, `allocator/fold.rs`, `instrument/spec.rs`.
   - **Tests mirror this tree** in `src/tests/` (§6): one test file per group/module, nested `mod`s for leaves.
@@ -252,7 +252,7 @@ Applies to **every** Rust file in the repo. `cargo fmt` does not enforce most of
 - **Re-export from the parent module.** A `pub` symbol's parent `lib.rs`/`mod` re-exports it (`mod foo; pub use foo::*;`) unless it collides.
 - **One file, one type.** Each `struct`/`enum`/`trait`/`union` lives in its own module named the snake_case of the type (`OrderPlan` → `order_plan.rs`), carrying its impls and trait impls (unit tests live in the crate's mirrored `src/tests/` tree, §6). A **private** helper type bound solely to one public type may co-locate with it — the wire-DTO `Raw`/`Limit`/`Cancel` and config-section pattern, meaningless apart from their parent; the lintable invariant is therefore **at most one externally-visible (`pub`/`pub(crate)`) type per file**, not one type total. A helper shared across files gets its own file. Non-type items (free fns, consts) sit with the type they serve, or — when shared — in a purpose-named helper file holding no type (e.g. `scale.rs`); keep those `pub(crate)`. `lib.rs`/`mod.rs` is a table of contents: one `mod` + one re-export per file. `scripts/one_type_per_file.py` audits this (advisory, warn-only — runs in CI, never gates).
 - **Types are all you need.** Encode invariants and state in the type system — newtypes, enums, making illegal states unrepresentable — so the compiler enforces correctness and runtime guards shrink to the boundaries. The signature tells the whole story; reach for a new type before a comment or a defensive check. A value that has been validated should have a type that says so.
-- **Code as prose.** A function reads top-to-bottom like a sentence: chained iterators and methods, expressions over statement-soup, names that carry the meaning. If a line needs a comment to explain *what* it does, rename or restructure until it explains itself; reserve comments for *why*.
+- **Code as prose.** A function reads top-to-bottom like a sentence: chained iterators and methods, expressions over statement-soup, names that carry the meaning. If a line needs a comment to explain _what_ it does, rename or restructure until it explains itself; reserve comments for _why_.
 
 > Carryover: `base` currently uses `pub` newtype/DTO fields from the Phase-0 pass; retrofit to accessors as those modules are touched.
 
@@ -260,42 +260,42 @@ Applies to **every** Rust file in the repo. `cargo fmt` does not enforce most of
 
 ## 11. Trait seams
 
-A **pluggable policy, decision, or dependency** is a trait with a default impl — **even when there is only one impl today**. The trait makes it hot-swappable, reduces it to its essence (the minimal interface), and parks a deferred/calibration choice behind an interface instead of a TODO. **Be judicious:** plain data (`Pxx`/`Qty`/`Notional`/`Level`/`Exec`/`TargetBook`/`QuoteIntent`/`Features`/`FeatureRow`) stays an accessor struct, and a set of similar-looking types with heterogeneous signatures and no polymorphic consumer is *not* a seam (a trait there is abstraction without a caller). One trait per file (§10).
+A **pluggable policy, decision, or dependency** is a trait with a default impl — **even when there is only one impl today**. The trait makes it hot-swappable, reduces it to its essence (the minimal interface), and parks a deferred/calibration choice behind an interface instead of a TODO. **Be judicious:** plain data (`Pxx`/`Qty`/`Notional`/`Level`/`Exec`/`TargetBook`/`QuoteIntent`/`Features`/`FeatureRow`) stays an accessor struct, and a set of similar-looking types with heterogeneous signatures and no polymorphic consumer is _not_ a seam (a trait there is abstraction without a caller). One trait per file (§10).
 
 The current seams (trait → default impl → what varies):
 
-| Trait | Crate | Default impl | What varies behind it |
-| --- | --- | --- | --- |
-| `Clock` / `WallClock` | base | TSC (prod) · `ManualClock` · sim `VirtualClock` | time source |
-| `MarketDataSource` / `ExecutionSink` / `AccountState` | venue | `hyperliquid` (live) · sim `JournalSource` | the venue |
-| `Strategy` | strategy | `MicropriceMaker` (placeholder); MM/CARRY/PREDICTION | the edge thesis |
-| `Allocator` | strategy | `Portfolio` | composition operator |
-| `ConflictPolicy` | strategy | `SumMerge` | same-level priority/weighting (ALLOCATOR §4.2, open) |
-| `RiskCheck` | risk | `PriceBand`/`FatFinger`/`ReduceOnly`/`InventoryCap`/`MinNotional` | the pre-trade checks (compose more) |
-| `CDF` | signal | `Normal` | VPIN bulk-classification distribution (Student-t) |
-| `LevelWeights` | signal | `ExpDecay` | multi-level depth weighting |
-| `VolEstimator` | signal | `EwmaVol` | σ estimator family (realized/range-based) |
-| `FillModel` | sim | `MakerFill` (conservative) · `ImmediateFill` (optimistic) | fill model (queue/optimistic/L4) |
-| `FeeModel` | sim | `Fees` | fee schedule (flat/tiered) |
-| `LatencyModel` | sim | `Latency` | latency model (constant/sampled distribution) |
+| Trait                                                 | Crate    | Default impl                                                      | What varies behind it                                |
+| ----------------------------------------------------- | -------- | ----------------------------------------------------------------- | ---------------------------------------------------- |
+| `Clock` / `WallClock`                                 | base     | TSC (prod) · `ManualClock` · sim `VirtualClock`                   | time source                                          |
+| `MarketDataSource` / `ExecutionSink` / `AccountState` | venue    | `hyperliquid` (live) · sim `JournalSource`                        | the venue                                            |
+| `Strategy`                                            | strategy | `Micropricer` (placeholder); MM/CARRY/PREDICTION                  | the edge thesis                                      |
+| `Allocator`                                           | strategy | `Portfolio`                                                       | composition operator                                 |
+| `ConflictPolicy`                                      | strategy | `SumMerge`                                                        | same-level priority/weighting (ALLOCATOR §4.2, open) |
+| `RiskCheck`                                           | risk     | `PriceBand`/`FatFinger`/`ReduceOnly`/`InventoryCap`/`MinNotional` | the pre-trade checks (compose more)                  |
+| `CDF`                                                 | signal   | `Normal`                                                          | VPIN bulk-classification distribution (Student-t)    |
+| `LevelWeights`                                        | signal   | `ExpDecay`                                                        | multi-level depth weighting                          |
+| `VolEstimator`                                        | signal   | `EwmaVol`                                                         | σ estimator family (realized/range-based)            |
+| `FillModel`                                           | sim      | `MakerFill` (conservative) · `ImmediateFill` (optimistic)         | fill model (queue/optimistic/L4)                     |
+| `FeeModel`                                            | sim      | `Fees`                                                            | fee schedule (flat/tiered)                           |
+| `LatencyModel`                                        | sim      | `Latency`                                                         | latency model (constant/sampled distribution)        |
 
 Deliberately **concrete** (one canonical behavior or pure data — not a policy):
 
 - The `base` vocabulary (the newtypes/DTOs above) — data, exposed through accessors.
 - `book::Book` — the single correct L2 reconstruction (tie-breaks pinned, RESEARCH §2); not a policy.
-- The `signal` accumulators (`CVD`/`Ofi`/`MultiOfi`/`Vpin`/`Sigma`/`Fair`/`DepthImbalance`/`Funding`/`Substrate`) — each a single concrete *algorithm* (no unifying accumulator trait; evaluated and rejected, SIGNALS §10), but **generic over** its internal policy seam, not collapsing it: `MultiOfi<W>`, `Vpin<C>`, `Sigma<E>`, `DepthImbalance<W>`, and `Substrate<W, C, E>` (default type params = the calibrated defaults). The algorithm is concrete; the policy stays least-presumptive (see below).
+- The `signal` accumulators (`CVD`/`Ofi`/`MultiOfi`/`Vpin`/`Sigma`/`Fair`/`DepthImbalance`/`Funding`/`Substrate`) — each a single concrete _algorithm_ (no unifying accumulator trait; evaluated and rejected, SIGNALS §10), but **generic over** its internal policy seam, not collapsing it: `MultiOfi<W>`, `Vpin<C>`, `Sigma<E>`, `DepthImbalance<W>`, and `Substrate<W, C, E>` (default type params = the calibrated defaults). The algorithm is concrete; the policy stays least-presumptive (see below).
 - `oms::Oms` — the single diff algorithm; tolerances are data.
 - `record` (journal reader/writer/format) — the single on-disk codec; the rkyv-vs-bincode codec choice is a deferred TODO-VERIFY that would become a seam if it changes.
-- `engine::Engine` — concrete orchestration (the runtime thread/ring wiring). `engine::Pipeline<S, A = Portfolio, W, C, E>` and `sim::Replay<W, C, E>` are themselves **generic over** their seams (Pipeline over the `Allocator` *and* the signal families `W`/`C`/`E`; Replay over the families) with default type params, so live/replay stay swappable while default call sites are unchanged.
+- `engine::Engine` — concrete orchestration (the runtime thread/ring wiring). `engine::Pipeline<S, A = Portfolio, W, C, E>` and `sim::Replay<W, C, E>` are themselves **generic over** their seams (Pipeline over the `Allocator` _and_ the signal families `W`/`C`/`E`; Replay over the families) with default type params, so live/replay stay swappable while default call sites are unchanged.
 
 ### Least Presumptive Impl (consumer side)
 
-The seam table answers *should this be a trait?* This rule answers the next question: *given a seam, does the consumer stay generic over it?* **It must.** Wherever a type can be generic over a trait it depends on, it **is** — carrying a type parameter, never naming the concrete impl in its own type. Genericity ends only at a declared **composition root**, where the concrete is finally chosen. A seam defined but collapsed one layer up (a leaf `Vpin<C>` held as a hard-coded `Vpin<Normal>`) is the bug this rule deletes.
+The seam table answers _should this be a trait?_ This rule answers the next question: _given a seam, does the consumer stay generic over it?_ **It must.** Wherever a type can be generic over a trait it depends on, it **is** — carrying a type parameter, never naming the concrete impl in its own type. Genericity ends only at a declared **composition root**, where the concrete is finally chosen. A seam defined but collapsed one layer up (a leaf `Vpin<C>` held as a hard-coded `Vpin<Normal>`) is the bug this rule deletes.
 
-- **Static generics + a default type param**, not `Box<dyn>`. `Foo<P: Trait = Default>` is zero-cost, inlines on the hot path, and leaves every default call site (`Foo`, `Foo::new`) byte-for-byte unchanged. Reserve `dyn` for genuinely *heterogeneous runtime* composition — a `Vec<Box<dyn RiskCheck>>` folded in order, not a single swappable policy.
+- **Static generics + a default type param**, not `Box<dyn>`. `Foo<P: Trait = Default>` is zero-cost, inlines on the hot path, and leaves every default call site (`Foo`, `Foo::new`) byte-for-byte unchanged. Reserve `dyn` for genuinely _heterogeneous runtime_ composition — a `Vec<Box<dyn RiskCheck>>` folded in order, not a single swappable policy.
 - **Two constructors per consumer:** a generic injector (`with_policies` / `with_allocator` / `with_substrate`) over `T: Trait`, and a concrete-default constructor (`new` / `Default`) on the defaulted type that builds the canonical impl. Established by `Sigma::new`/`Sigma::ewma`, `Portfolio::new`/`Default`, `Substrate::with_policies`/`new`.
 - **Prototype-and-clone** when a generic consumer mints many `T: Trait` instances whose params are uniform (a bare bound has no constructor): hold one `T` prototype and clone it — `Substrate` clones its `W`/`C`/`[E; 3]` into each instrument's bundle.
-- **Composition roots** (where concretes are picked, and genericity legitimately ends): `app` (the venue — selects `hyperliquid`); a consumer's concrete-default constructor (`Substrate::new`, `Pipeline::new`); test/bench harnesses. A root *chooses* an impl; it does not *bake one into a struct's type* — the generic seam is still there for the next caller.
+- **Composition roots** (where concretes are picked, and genericity legitimately ends): `app` (the venue — selects `hyperliquid`); a consumer's concrete-default constructor (`Substrate::new`, `Pipeline::new`); test/bench harnesses. A root _chooses_ an impl; it does not _bake one into a struct's type_ — the generic seam is still there for the next caller.
 
 ---
 

@@ -217,7 +217,7 @@ flowchart TB
         end
         subgraph gStrat["strategy"]
             direction LR
-            Strategy{{"Strategy"}}:::kDecide --> MicropriceMaker("MicropriceMaker · placeholder"):::kDecide & MM("MM"):::kDecide & CARRY("CARRY"):::kDecide & PREDICTION("PREDICTION"):::kDecide
+            Strategy{{"Strategy"}}:::kDecide --> Micropricer("Micropricer · placeholder"):::kDecide & MM("MM"):::kDecide & CARRY("CARRY"):::kDecide & PREDICTION("PREDICTION"):::kDecide
             Allocator{{"Allocator"}}:::kDecide --> Portfolio("Portfolio"):::kDecide
             ConflictPolicy{{"ConflictPolicy"}}:::kDecide --> SumMerge("SumMerge"):::kDecide
         end
@@ -539,7 +539,77 @@ flowchart TB
 
 ---
 
-## 9. The operator path (fund → authorize → run)
+## 9. Runtime task topology (the hybrid runtime)
+
+Who runs where, and the only wires between them (ADR-0001, [RUNTIME §1](./RUNTIME.md)). Where §2
+draws the _stages of one tick_, this draws the _process model that hosts them_. The decision hot path
+is **one core-pinned `std::thread`** busy-spinning `Spinner::tick` (thick border); everything else is
+**tokio** control-plane tasks (async, rounded, `hyperliquid`-purple). The two worlds touch **only**
+through lock-free SPSC rings (parallelograms, `engine`-blue): two _into_ the engine — **ingress**
+(market data + own fills) and **feedback** (`Assign` inventory from the poll, `Reject` from the
+sender) — and one _out_, **egress** (`OrderPlan`s). The engine never `.await`s and no task ever blocks
+on it; a full ring is backpressure, never a stall.
+
+Three details the code makes real: the spinner drains **feedback before ingress** each tick (a
+rejected rung re-places in the same fold); the **feedback ring has two producers** (poll + sender)
+serialized behind a mutex, off the hot path; and **one** task owns `Execution` (single nonce cursor)
+— it drains egress _and_ re-arms the `scheduleCancel` dead-man. The loop closes through the venue:
+plans → sign → WS `post` → fills/positions back in. Telemetry leaves the hot path wait-free as an
+`IterSample` to the `vitals` drain (grey), off the data flow.
+
+```mermaid
+flowchart LR
+    hl["Hyperliquid<br/>WS · REST"]:::kVenue
+
+    subgraph cp["tokio control plane · multi-thread runtime (async)"]
+        direction TB
+        reader("Reader task<br/>WS feed + own fills"):::kVenue
+        poll("poll task · 3s<br/>clearinghouseState"):::kVenue
+        submit("submit task<br/>drain egress + dead-man<br/>Execution · one nonce"):::kVenue
+        sender("ActionSender task<br/>WS post · ≤100 inflight"):::kVenue
+        serve("vitals::serve<br/>/metrics · HDR drain"):::kBase
+    end
+
+    subgraph et["core-pinned std::thread (sync hot path)"]
+        eng["engine thread · busy-spin<br/>Spinner::tick → Pipeline fold"]:::kEngine
+    end
+
+    ingress[/"ingress ring"/]:::kEngine
+    feedback[/"feedback ring · 2 producers"/]:::kEngine
+    egress[/"egress ring"/]:::kEngine
+    chan[/"action channel<br/>bounded mpsc"/]:::kVenue
+
+    hl -->|"L2 · BBO · trades · funding · fills"| reader
+    reader -->|push| ingress --> eng
+    poll -->|"Assign(asset, szi)"| feedback
+    sender -->|"Reject(cloid)"| feedback
+    feedback --> eng
+    eng -->|"OrderPlan / instrument"| egress --> submit
+    submit -->|"signed ExchangeRequest"| chan --> sender
+    sender -->|"WS post / REST"| hl
+    hl -->|"clearinghouseState"| poll
+    eng -->|"IterSample"| serve
+
+    class eng kHot
+    style cp fill:none,stroke:#9e9e9e;
+    style et fill:none,stroke:#1565c0;
+
+    classDef kBase fill:#e3e6ea,stroke:#5f6368,color:#102a43;
+    classDef kSub fill:#b2dfdb,stroke:#00897b,color:#102a43;
+    classDef kVenue fill:#d1c4e9,stroke:#5e35b1,color:#102a43;
+    classDef kDecide fill:#c8e6c9,stroke:#2e7d32,color:#102a43;
+    classDef kExec fill:#ffe0b2,stroke:#ef6c00,color:#102a43;
+    classDef kEngine fill:#bbdefb,stroke:#1565c0,color:#102a43;
+    classDef kSim fill:#f8bbd0,stroke:#c2185b,color:#102a43;
+    classDef kApp fill:#fff3b0,stroke:#f9a825,color:#102a43;
+    classDef kResearch fill:#d7ccc8,stroke:#6d4c41,color:#3e2723;
+    classDef kHot stroke-width:3px;
+    classDef kGhost stroke-dasharray:4 3;
+```
+
+---
+
+## 10. The operator path (fund → authorize → run)
 
 How an empty wallet becomes a live bot ([OPERATIONS.md](./OPERATIONS.md)). Two tools, one seam:
 **cast** owns Arbitrum custody + on-chain (uncoloured nodes — external to navier); **navier** (`app`,

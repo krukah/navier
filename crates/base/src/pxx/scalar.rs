@@ -65,10 +65,9 @@ impl Pxx {
             v = round_to_sig_figs(v, MAX_SIG_FIGS, mode);
             v = round_to_decimals(v, max_decimals, mode);
         }
-        let mantissa = (v * SCALE as f64).round() as i64;
-        if mantissa <= 0 {
-            return Err(CoreError::InvalidPrice(raw));
+        match (v * SCALE as f64).round() as i64 {
+            mantissa if mantissa <= 0 => Err(CoreError::InvalidPrice(raw)),
+            mantissa => Ok(Pxx(mantissa)),
         }
-        Ok(Pxx(mantissa))
     }
 }

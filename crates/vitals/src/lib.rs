@@ -67,11 +67,12 @@ impl Config {
 
 /// Install the telemetry stack and return a [`Guard`] that flushes on drop.
 ///
-/// Installs the `tracing` subscriber (always, with the OTLP span layer composed in when the
-/// `otlp` feature is on) and, when `config.metrics_addr` is set, the Prometheus recorder +
-/// scrape endpoint. Must be called inside a tokio runtime when a metrics address is given (the
-/// scrape listener spawns a task) or the `otlp` feature is on (the batch span processor spawns
-/// a task). Hold the returned guard for the process lifetime — mirrors rbp's `TelemetryGuard`.
+/// Installs the `tracing` subscriber (always; the OTLP span layer is composed in when
+/// `OTEL_EXPORTER_OTLP_ENDPOINT` is set) and, when `config.metrics_addr` is set, the Prometheus
+/// recorder + scrape endpoint. Must be called inside a tokio runtime when a metrics address is
+/// given (the scrape listener spawns a task) or OTLP traces are enabled (the batch span
+/// processor spawns a task). Hold the returned guard for the process lifetime — mirrors rbp's
+/// `TelemetryGuard`.
 pub fn init(config: Config) -> Guard {
     logs(config.format);
     if let Some(addr) = config.metrics_addr {
@@ -83,16 +84,15 @@ pub fn init(config: Config) -> Guard {
 /// Telemetry lifetime handle. Hold it in `main` for the full binary lifetime; dropping it
 /// flushes any buffered exporters.
 ///
-/// With the pull-based Prometheus exporter there is nothing to flush, so `Drop` is a no-op
-/// today. It becomes meaningful when the `otlp` seam is enabled (push exporters flush on
-/// shutdown), which is why the guard exists now — the API seam is reserved.
+/// The pull-based Prometheus exporter has nothing to flush; the OTLP span exporter (when
+/// `OTEL_EXPORTER_OTLP_ENDPOINT` is set) buffers spans, so `Drop` shuts its provider down to
+/// flush them. A no-op when traces are off.
 pub struct Guard {
     _private: (),
 }
 
 impl Drop for Guard {
     fn drop(&mut self) {
-        #[cfg(feature = "otlp")]
         export::flush();
     }
 }

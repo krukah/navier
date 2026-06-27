@@ -1,0 +1,7 @@
+node_modules/
+bin/
+*.js
+*.js.map
+# Pulumi.dev.yaml is the committed example stack (placeholders only, no secrets).
+# Gitignore any per-developer/secret-bearing stack overrides instead:
+Pulumi.*.local.yaml

@@ -77,6 +77,18 @@ position:
 lint-layout:
     @python3 scripts/one_type_per_file.py
 
+# compile the Grafonnet dashboards → infra/grafana/dashboards/*.json (needs jsonnet + jb)
+dash:
+    cd infra/grafana/jsonnet && jb install && ./build.sh
+
+# fail if the committed dashboard JSON is stale vs its Grafonnet source (CI drift gate)
+dash-check: dash
+    git diff --exit-code infra/grafana/dashboards
+
+# typecheck the (un-deployed) Pulumi AWS scaffold — never deploys (needs node)
+iac-check:
+    cd infra/aws/pulumi && npm ci && npx tsc --noEmit
+
 # Mirrors ci.yml (warnings denied); excludes `research` — `just ci-research`/`ci-all` cover it.
 # the CI `check` job locally — fmt · clippy · build · test · doc · layout audit
 ci:

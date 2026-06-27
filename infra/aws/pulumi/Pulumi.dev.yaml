@@ -1,0 +1,12 @@
+# Example stack config — placeholders only. No secrets, no real values.
+# Committed deliberately so the shape of the stack is reviewable (see .gitignore).
+config:
+  aws:region: ap-northeast-1
+  navier:imageTag: latest
+  # Desired Fargate task count for the trader service.
+  navier:desiredCount: "1"
+  # Grafana SSO / auth provider — wire to AWS IAM Identity Center at deploy time.
+  navier:grafanaAuthProvider: AWS_SSO
+  # The agent-wallet private key is NEVER committed. Set out-of-band at deploy:
+  #   pulumi config set --secret navier:agentWalletKey <value>
+  # navier:agentWalletKey: <secret, set via `pulumi config set --secret`>

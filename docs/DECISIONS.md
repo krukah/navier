@@ -247,6 +247,40 @@ These decompose along orthogonal axes: MM monetizes spread under inventory risk,
 
 ---
 
+<a id="adr-0007"></a>
+
+## ADR-0007 — Observability & infra as code: Grafonnet dashboards + Pulumi IaC, one definition across local and cloud
+
+### Context
+
+navier's mission is measurable or it is nothing ([CLAUDE.md](../CLAUDE.md) §2, [OBSERVABILITY](./OBSERVABILITY.md)). The full observability suite has to be **robust in the long run** — survive the move from consumer metal to AWS `ap-northeast-1` without rewriting dashboards, re-instrumenting code, or maintaining two definitions of anything. The standing risk is drift: a dashboard that works locally but not in managed Grafana, a metric named one way in code and another on a panel, an exporter swap that silently changes a series. Click-ops dashboards and hand-rolled cloud config are exactly the divergence traps ADR-0003 rejects for signals, applied to infra.
+
+### Decision
+
+- **Dashboards as code via Grafonnet.** Dashboards are authored in Grafonnet/jsonnet under [`infra/grafana/jsonnet/`](../infra/grafana/jsonnet) and compiled to the committed [`infra/grafana/dashboards/*.json`](../infra/grafana/dashboards). The JSON is the artifact; the jsonnet is the source. **One definition** — the same compiled JSON is provisioned by the local Docker Grafana and, later, loaded into managed Grafana (AMG). Edit jsonnet → recompile → commit JSON; never edit JSON or click-op in the UI.
+- **IaC via Pulumi + TypeScript.** The AWS deployment is Pulumi + TypeScript under [`infra/aws/pulumi/`](../infra/aws/pulumi), mirroring the sibling `rbp` repo. State lives in **S3 + KMS**; region is **`ap-northeast-1`** (Tokyo, near HL validators). It compiles today; nothing is applied (`pulumi up`) until Phase 4.
+- **The `infra/{local,grafana,aws}` split.** `local/` is the self-hosted Docker stack (Prometheus + Loki + promtail + Grafana). `grafana/` is dashboards + provisioning, **shared verbatim** by the local stack and eventual managed Grafana. `aws/` is the deferred Pulumi IaC.
+- **One instrumentation, one dashboard set, swappable substrate.** The `tracing`/`metrics` call sites ([`vitals`](../crates/vitals)) and the dashboard JSON are reused **verbatim** across local and cloud. Only the exporter/runtime substrate changes, behind the `vitals` **`otlp` seam**: local scrapes a Prometheus `/metrics` endpoint; cloud ships the same series over OTLP to an ADOT sidecar → AMP. The binary's emission code does not know which it is.
+
+### Rationale
+
+One source of truth per concern, end to end: one signal definition (ADR-0003), one metric catalog ([OBSERVABILITY](./OBSERVABILITY.md) §3), one dashboard definition, one IaC language. Grafonnet makes dashboards reviewable diffs and lets local and AMG load the identical JSON. Pulumi+TypeScript matches `rbp` so the two repos share operator muscle memory and state conventions. Putting the substrate behind the `otlp` seam means the lift from laptop to Tokyo is a config/exporter swap, not a re-instrumentation — the suite scales without a rewrite.
+
+### Consequences
+
+- Editing a dashboard is a code change: edit jsonnet under `infra/grafana/jsonnet/`, recompile to JSON, commit both. UI edits are discarded on the next provision.
+- `infra/grafana/` is the seam between local and cloud; neither stack forks the dashboard JSON.
+- The Pulumi scaffold is **typed and compiling but never applied** this pass (ADR-0004 SKETCH discipline, Phase 4). No `pulumi up`, no credentials, no live AWS — building cloud IaC for a read-only Phase-1 system would be premature. Module table + the binary-side `otlp` seam: [`infra/aws/README.md`](../infra/aws/README.md).
+- The `vitals` `otlp` feature stays a documented stub until Phase 4; the local Prometheus-scrape path is the only live exporter today.
+
+### Alternatives considered
+
+- **Click-ops dashboards exported as JSON.** Rejected: JSON-by-hand is unreviewable and drifts; Grafonnet gives composable, diffable source with one compiled artifact for both stacks.
+- **Terraform / CloudFormation / hand-rolled cloud config.** Rejected: Pulumi+TypeScript mirrors `rbp` (shared conventions, S3+KMS state) and keeps IaC in a real typed language.
+- **Separate cloud-native instrumentation (CloudWatch SDK in the binary).** Rejected: a second instrumentation surface to drift. The `otlp` seam keeps one set of call sites and swaps only the exporter.
+
+---
+
 ## Open questions
 
 Deliberately deferred. Items marked **TODO-VERIFY** are unverified external facts to confirm against the live Hyperliquid Python SDK / docs before the relevant code is written (per ADR-0004).
@@ -277,4 +311,4 @@ Deliberately deferred. Items marked **TODO-VERIFY** are unverified external fact
 
 ---
 
-_See also:_ [../GLOSSARY.md](./GLOSSARY.md) · [./ARCHITECTURE.md](./ARCHITECTURE.md) · [./RUNTIME.md](./RUNTIME.md) · [./FRAMEWORK.md](./strategy/FRAMEWORK.md) · [./MARKET_MAKING.md](./strategy/MARKET_MAKING.md) · [./HYPERLIQUID.md](./venue/HYPERLIQUID.md) · [./RISK.md](./RISK.md) · [./RESEARCH.md](./RESEARCH.md)
+_See also:_ [../GLOSSARY.md](./GLOSSARY.md) · [./ARCHITECTURE.md](./ARCHITECTURE.md) · [./RUNTIME.md](./RUNTIME.md) · [./FRAMEWORK.md](./strategy/FRAMEWORK.md) · [./MARKET_MAKING.md](./strategy/MARKET_MAKING.md) · [./HYPERLIQUID.md](./venue/HYPERLIQUID.md) · [./RISK.md](./RISK.md) · [./RESEARCH.md](./RESEARCH.md) · [./OBSERVABILITY.md](./OBSERVABILITY.md) · [../infra/aws/README.md](../infra/aws/README.md)

@@ -56,7 +56,7 @@ jobs:
       - uses: actions/checkout@v4
       # docker compose v2 + jq are preinstalled on ubuntu-latest runners.
       - name: docker compose config (lint)
-        run: docker compose -f infra/compose/docker-compose.yml config -q
+        run: docker compose -f infra/local/docker-compose.yml config -q
       - name: Grafana dashboards are valid JSON (uid + title + panels)
         run: |
           for f in infra/grafana/dashboards/*.json; do
@@ -65,8 +65,8 @@ jobs:
           done
       - name: Provisioning + Loki/promtail YAML parses
         run: |
-          for f in infra/prometheus/prometheus.yml infra/loki/loki-config.yml \
-                   infra/promtail/promtail-config.yml \
+          for f in infra/local/prometheus/prometheus.yml infra/local/loki/loki-config.yml \
+                   infra/local/promtail/promtail-config.yml \
                    infra/grafana/provisioning/datasources/datasources.yml \
                    infra/grafana/provisioning/dashboards/dashboards.yml; do
             python3 -c "import yaml,sys; yaml.safe_load(open(sys.argv[1]))" "$f" \
@@ -74,5 +74,37 @@ jobs:
           done
       - name: Prometheus config check (promtool)
         run: |
-          docker run --rm -v "$PWD/infra/prometheus:/cfg:ro" --entrypoint promtool \
+          docker run --rm -v "$PWD/infra/local/prometheus:/cfg:ro" --entrypoint promtool \
             prom/prometheus:v3.1.0 check config /cfg/prometheus.yml
+
+  dashboards:
+    name: dashboards-as-code (Grafonnet → JSON, no drift)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+      # jsonnet (go-jsonnet) + jsonnet-bundler compile the dashboards; the committed JSON
+      # must match its source, so a stale dashboards/*.json fails the build.
+      - name: Install jsonnet + jb
+        run: |
+          go install github.com/google/go-jsonnet/cmd/jsonnet@latest
+          go install github.com/jsonnet-bundler/jsonnet-bundler/cmd/jb@latest
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - name: Build dashboards + assert no drift
+        run: |
+          cd infra/grafana/jsonnet && jb install && ./build.sh
+          cd "$GITHUB_WORKSPACE"
+          git diff --exit-code infra/grafana/dashboards \
+            || { echo "dashboards/*.json is stale — run \`just dash\` and commit"; exit 1; }
+
+  iac:
+    name: iac (Pulumi AWS scaffold typechecks — never deploys)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      # Typecheck only (ADR-0004 SKETCH discipline): no `pulumi up`/`preview`, no creds.
+      - name: tsc --noEmit
+        run: cd infra/aws/pulumi && npm ci && npx tsc --noEmit

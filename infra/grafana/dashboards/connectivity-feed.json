@@ -1,6 +1,6 @@
 {
   "uid": "navier-connectivity",
-  "title": "navier — Connectivity & feed",
+  "title": "navier — Feed Connectivity",
   "tags": ["navier"],
   "timezone": "",
   "schemaVersion": 39,
@@ -17,7 +17,12 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "fieldConfig": { "defaults": { "unit": "ops" }, "overrides": [] },
       "targets": [
-        { "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "rate(navier_feed_events_total[1m])", "legendFormat": "{{kind}}" }
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "rate(navier_feed_events_total[1m])",
+          "legendFormat": "{{kind}}"
+        }
       ]
     },
     {
@@ -29,7 +34,12 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "fieldConfig": { "defaults": { "unit": "ops" }, "overrides": [] },
       "targets": [
-        { "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "rate(navier_recorded_events_total[1m])", "legendFormat": "recorded" }
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "rate(navier_recorded_events_total[1m])",
+          "legendFormat": "recorded"
+        }
       ]
     },
     {
@@ -41,7 +51,12 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
       "targets": [
-        { "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "navier_ws_reconnects_total", "legendFormat": "reconnects" }
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "navier_ws_reconnects_total",
+          "legendFormat": "reconnects"
+        }
       ]
     },
     {
@@ -53,8 +68,18 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "fieldConfig": { "defaults": { "unit": "ops" }, "overrides": [] },
       "targets": [
-        { "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "rate(navier_ws_connects_total[5m])", "legendFormat": "connects" },
-        { "refId": "B", "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "rate(navier_ws_disconnects_total[5m])", "legendFormat": "disconnects" }
+        {
+          "refId": "A",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "rate(navier_ws_connects_total[5m])",
+          "legendFormat": "connects"
+        },
+        {
+          "refId": "B",
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "rate(navier_ws_disconnects_total[5m])",
+          "legendFormat": "disconnects"
+        }
       ]
     }
   ]

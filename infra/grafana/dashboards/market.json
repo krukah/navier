@@ -1,0 +1,173 @@
+{
+   "panels": [
+      {
+         "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+         },
+         "description": "BBO mid ((bid+ask)/2) per instrument, from the normalized bbo feed.",
+         "fieldConfig": {
+            "defaults": {
+               "custom": {
+                  "drawStyle": "line",
+                  "fillOpacity": 10,
+                  "lineWidth": 2,
+                  "spanNulls": true
+               },
+               "unit": "currencyUSD"
+            }
+         },
+         "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 0
+         },
+         "pluginVersion": "v11.4.0",
+         "targets": [
+            {
+               "datasource": {
+                  "type": "prometheus",
+                  "uid": "prometheus"
+               },
+               "expr": "navier_bbo_mid_px",
+               "legendFormat": "{{coin}}",
+               "refId": "A"
+            }
+         ],
+         "title": "Mid price (by coin)",
+         "type": "timeseries"
+      },
+      {
+         "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+         },
+         "description": "Relative top-of-book spread (ask-bid)/mid in basis points. Widens on volatility/thin book.",
+         "fieldConfig": {
+            "defaults": {
+               "custom": {
+                  "drawStyle": "line",
+                  "lineWidth": 1
+               },
+               "unit": "none"
+            }
+         },
+         "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 0
+         },
+         "pluginVersion": "v11.4.0",
+         "targets": [
+            {
+               "datasource": {
+                  "type": "prometheus",
+                  "uid": "prometheus"
+               },
+               "expr": "navier_bbo_spread_bps",
+               "legendFormat": "{{coin}}",
+               "refId": "A"
+            }
+         ],
+         "title": "Spread (bps, by coin)",
+         "type": "timeseries"
+      },
+      {
+         "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+         },
+         "description": "Per-side touch prices. Pick one coin via the legend to read the band cleanly.",
+         "fieldConfig": {
+            "defaults": {
+               "custom": {
+                  "drawStyle": "line",
+                  "fillOpacity": 10,
+                  "lineWidth": 2,
+                  "spanNulls": true
+               },
+               "unit": "currencyUSD"
+            }
+         },
+         "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 0,
+            "y": 8
+         },
+         "pluginVersion": "v11.4.0",
+         "targets": [
+            {
+               "datasource": {
+                  "type": "prometheus",
+                  "uid": "prometheus"
+               },
+               "expr": "navier_bbo_bid_px",
+               "legendFormat": "bid {{coin}}",
+               "refId": "A"
+            },
+            {
+               "datasource": {
+                  "type": "prometheus",
+                  "uid": "prometheus"
+               },
+               "expr": "navier_bbo_ask_px",
+               "legendFormat": "ask {{coin}}",
+               "refId": "B"
+            }
+         ],
+         "title": "Bid / Ask touch",
+         "type": "timeseries"
+      },
+      {
+         "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+         },
+         "description": "Normalized market-data events per second by channel — book/bbo/trades/asset_ctx.",
+         "fieldConfig": {
+            "defaults": {
+               "custom": {
+                  "drawStyle": "line",
+                  "lineWidth": 1
+               },
+               "unit": "ops"
+            }
+         },
+         "gridPos": {
+            "h": 8,
+            "w": 12,
+            "x": 12,
+            "y": 8
+         },
+         "pluginVersion": "v11.4.0",
+         "targets": [
+            {
+               "datasource": {
+                  "type": "prometheus",
+                  "uid": "prometheus"
+               },
+               "expr": "rate(navier_feed_events_total[1m])",
+               "legendFormat": "{{kind}}",
+               "refId": "A"
+            }
+         ],
+         "title": "Feed throughput (by channel)",
+         "type": "timeseries"
+      }
+   ],
+   "refresh": "5s",
+   "schemaVersion": 39,
+   "tags": [
+      "navier"
+   ],
+   "time": {
+      "from": "now-30m",
+      "to": "now"
+   },
+   "timezone": "",
+   "title": "Market",
+   "uid": "navier-market"
+}

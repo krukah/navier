@@ -70,6 +70,28 @@ pub fn recorded_event() {
     counter!("navier_recorded_events_total").increment(1);
 }
 
+// ───────────────────────── market data (control plane, the BBO feed) ───────────────────────
+
+/// Publish top-of-book for `coin` from the normalized `bbo` frame: per-side touch prices plus
+/// the derived mid and relative spread. Control-plane only — emitted where the reader normalizes
+/// the frame, never from the spin loop, so the §5.2 hot-path discipline is untouched. The `f64`
+/// is a telemetry value, not an order-path price (§5.1): it never round-trips into a quote. Each
+/// gauge is set only when its side is present; mid/spread need both. Bounded `{coin}` cardinality
+/// over the configured universe, like [`position`].
+pub fn bbo(coin: &str, bid: Option<f64>, ask: Option<f64>) {
+    if let Some(bid) = bid {
+        gauge!("navier_bbo_bid_px", "coin" => coin.to_string()).set(bid);
+    }
+    if let Some(ask) = ask {
+        gauge!("navier_bbo_ask_px", "coin" => coin.to_string()).set(ask);
+    }
+    if let (Some(bid), Some(ask)) = (bid, ask) {
+        let mid = (bid + ask) / 2.0;
+        gauge!("navier_bbo_mid_px", "coin" => coin.to_string()).set(mid);
+        gauge!("navier_bbo_spread_bps", "coin" => coin.to_string()).set((ask - bid) / mid * 1e4);
+    }
+}
+
 // ───────────────────────── order path (Phase 3 — defined now, called later) ───────────────
 
 /// Count one `scheduleCancel` dead-man's-switch refresh.

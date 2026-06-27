@@ -122,14 +122,14 @@ cast wallet new                                              # generate the agen
 export NAVIER_AGENT_KEY=0x...                                # the agent private key
 navier agent testnet --agent-address $(cast wallet address --private-key "$NAVIER_AGENT_KEY") --submit
 ```
-`just agent-approve` — `NAVIER_MASTER_KEY` (env) signs; the agent address is derived from `NAVIER_AGENT_KEY`.
+`just approve` — `NAVIER_MASTER_KEY` (env) signs; the agent address is derived from `NAVIER_AGENT_KEY`.
 
 **Mint-in-place** (navier generates + prints a fresh agent key):
 
 ```bash
 navier agent testnet --submit            # NAVIER_MASTER_KEY from env
 ```
-`just agent-mint`. Either way, drop `--submit` for a dry run that prints the signed request first.
+`just mint`. Either way, drop `--submit` for a dry run that prints the signed request first.
 
 ### 3.6 Run the live loop
 

@@ -9,7 +9,7 @@ local fills(side) =
   'last_over_time({service="navier"} | json msg="fields.message", side="fields.side", px="fields.px"'
   + ' | msg="fill" | side="' + side + '" | unwrap px [$__interval])';
 
-n.dashboard('navier-executions', 'Executions', 'now-15m')
+n.dashboard('navier-executions', 'Executions', 'now-1h')
 + {
   panels: [
     n.executions(

@@ -68,13 +68,14 @@ local g = import 'github.com/grafana/grafonnet/gen/grafonnet-latest/main.libsonn
     + (if legend == null then {} else g.query.prometheus.withLegendFormat(legend))
   ),
 
-  // One Loki target (the tape). A raw literal — grafonnet's loki query builder is heavier than we need.
-  lokiTarget(expr, refId='A'):: {
+  // One Loki target (the tape / unwrapped metric series). A raw literal — grafonnet's loki query
+  // builder is heavier than we need. `legend` fixes the series name (else Loki derives it from labels).
+  lokiTarget(expr, refId='A', legend=null):: {
     datasource: { type: 'loki', uid: $.loki },
     expr: expr,
     refId: refId,
     queryType: 'range',
-  },
+  } + (if legend == null then {} else { legendFormat: legend }),
 
   // A threshold ramp: `steps` is [[value|null, colorKey], ...]. null = the base (-∞) step.
   thresholds(steps):: {
@@ -183,6 +184,43 @@ local g = import 'github.com/grafana/grafonnet/gen/grafonnet-latest/main.libsonn
     + g.panel.logs.options.withSortOrder('Descending')
     + g.panel.logs.options.withDedupStrategy('none')
     + g.panel.logs.options.withEnableLogDetails(true)
+  ),
+
+  // ── The execution chart: the market mid as a line, with our own fills plotted as points at the
+  // price/time they happened — buys green, sells red. A mixed panel: `midExpr` from Prometheus,
+  // `buyExpr`/`sellExpr` are Loki unwrapped-price series (last_over_time … | unwrap fields_px). The
+  // "executions on the tape" view. Points-by-default; the mid series is overridden to a thin line.
+  executions(title, description, gridPos, unit, midExpr, buyExpr, sellExpr):: (
+    g.panel.timeSeries.new(title)
+    + g.panel.timeSeries.panelOptions.withDescription(description)
+    + g.panel.timeSeries.panelOptions.withGridPos(gridPos.h, gridPos.w, gridPos.x, gridPos.y)
+    + g.panel.timeSeries.queryOptions.withDatasource('datasource', '-- Mixed --')
+    + g.panel.timeSeries.standardOptions.withUnit(unit)
+    + g.panel.timeSeries.queryOptions.withTargets([
+      $.target(midExpr, 'mid', 'A'),
+      $.lokiTarget(buyExpr, 'B', 'buys'),
+      $.lokiTarget(sellExpr, 'C', 'sells'),
+    ])
+    + { fieldConfig+: { defaults+: { custom: { drawStyle: 'points', showPoints: 'always', pointSize: 7, lineWidth: 0, spanNulls: false } } } }
+    + $.overrides([
+      // mid → a thin amber line tying the markers together (no points).
+      { matcher: { id: 'byName', options: 'mid' }, properties: [
+        { id: 'color', value: { mode: 'fixed', fixedColor: $.c.amber } },
+        { id: 'custom.drawStyle', value: 'line' },
+        { id: 'custom.lineWidth', value: 1 },
+        { id: 'custom.fillOpacity', value: 0 },
+        { id: 'custom.showPoints', value: 'never' },
+        { id: 'custom.spanNulls', value: true },
+      ] },
+      { matcher: { id: 'byName', options: 'buys' }, properties: [
+        { id: 'color', value: { mode: 'fixed', fixedColor: $.c.green } },
+        { id: 'custom.pointSize', value: 10 },
+      ] },
+      { matcher: { id: 'byName', options: 'sells' }, properties: [
+        { id: 'color', value: { mode: 'fixed', fixedColor: $.c.red } },
+        { id: 'custom.pointSize', value: 10 },
+      ] },
+    ])
   ),
 
   // ── A section header. Collapsed rows fold detail away — the master dashboard's skeleton.

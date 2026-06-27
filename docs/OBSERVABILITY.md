@@ -125,6 +125,20 @@ orders, cumulative traded volume). The live `trade` loop serves `/metrics` and p
 authoritative position/PnL/value into gauges (clearinghouseState, every 3s) — so to watch trading,
 run `navier trade testnet` (it serves on `NAVIER_METRICS_ADDR`, default `127.0.0.1:9100`).
 
+### Dashboards are code (Grafonnet)
+
+Dashboards are authored in **Grafonnet/jsonnet** under
+[`infra/grafana/jsonnet/`](../infra/grafana/jsonnet) and compiled to the committed
+[`infra/grafana/dashboards/*.json`](../infra/grafana/dashboards). The jsonnet is the source; the
+JSON is the artifact both the local Grafana and eventual managed Grafana (AMG) load — **one
+definition** (ADR-0007). To change a dashboard:
+
+1. Edit the jsonnet under `infra/grafana/jsonnet/`.
+2. Recompile to JSON (the `infra/grafana` build step).
+3. Commit both jsonnet and the regenerated JSON.
+
+Never edit JSON by hand or click-op in the UI — UI edits are discarded on the next provision.
+
 ### Environment
 
 | Var | Default | Effect |
@@ -139,16 +153,19 @@ run `navier trade testnet` (it serves on `NAVIER_METRICS_ADDR`, default `127.0.0
 ## 6. Deferred: AWS
 
 Deployment is consumer metal now, AWS `ap-northeast-1` later ([CLAUDE.md](../CLAUDE.md) §2); live
-observability infra is a Phase-4 deliverable ([ROADMAP](./ROADMAP.md)). The seam is reserved, not
-built:
+observability infra is a Phase-4 deliverable ([ROADMAP](./ROADMAP.md), ADR-0007). The substrate
+swaps behind a seam; the instrumentation and dashboards do not change:
 
 - The `vitals` **`otlp` feature** ([otlp.rs](../crates/vitals/src/otlp.rs)) attaches an
   OpenTelemetry layer that ships over OTLP to a collector — the same `tracing`/`metrics` call sites
   stay put; only the exporter changes. Today it is a documented stub.
 - The cloud topology mirrors the sibling `rbp` repo: an ADOT sidecar → AMP (managed Prometheus)
-  remote-write + CloudWatch Logs, dashboards in AMG (managed Grafana) reusing the same JSON. The
-  intended Pulumi modules are sketched in [`infra/aws/README.md`](../infra/aws/README.md); no
-  Pulumi is built this pass (no live trader exists yet — ADR-0004 SKETCH discipline).
+  remote-write + CloudWatch Logs, dashboards in AMG (managed Grafana) reusing **the same compiled
+  JSON** as the local stack (ADR-0007).
+- The Pulumi + TypeScript scaffold now **exists** under
+  [`infra/aws/pulumi/`](../infra/aws/pulumi) — typed and compiling, state intended in S3 + KMS,
+  region `ap-northeast-1`. It is **un-deployed**: no `pulumi up` until Phase 4 (ADR-0004 SKETCH
+  discipline, no live trader yet). Module map: [`infra/aws/README.md`](../infra/aws/README.md).
 
 ---
 

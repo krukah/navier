@@ -41,9 +41,9 @@ pub(crate) struct TradeConfig {
 
 #[derive(Debug, Deserialize)]
 struct Strategy {
-    half_spread: f64,
+    half: f64,
     step: f64,
-    levels: u8,
+    rungs: u8,
     size: f64,
     #[serde(default)]
     skew: f64,
@@ -66,7 +66,7 @@ struct RiskCfg {
 #[derive(Debug, Deserialize)]
 struct OmsCfg {
     price_tol: f64,
-    size_tol: f64,
+    qty_tol: f64,
 }
 
 #[derive(Debug, Deserialize)]
@@ -99,9 +99,9 @@ impl TradeConfig {
     /// The MM quote-ladder parameters.
     pub(crate) fn mm_params(&self) -> MmParams {
         MmParams::new(
-            px(self.strategy.half_spread),
+            px(self.strategy.half),
             px(self.strategy.step),
-            self.strategy.levels,
+            self.strategy.rungs,
             qty(self.strategy.size),
             px(self.strategy.skew),
         )
@@ -124,7 +124,7 @@ impl TradeConfig {
 
     /// The OMS no-churn tolerance band.
     pub(crate) fn oms(&self) -> Oms {
-        Oms::new(px(self.oms.price_tol), qty(self.oms.size_tol))
+        Oms::new(px(self.oms.price_tol), qty(self.oms.qty_tol))
     }
 
     /// Whether to arm the dead-man's switch at all. HL volume-gates `scheduleCancel` (≥ $1M traded),

@@ -275,17 +275,22 @@ local g = import 'github.com/grafana/grafonnet/gen/grafonnet-latest/main.libsonn
   ph:: { h: 0, w: 0, x: 0, y: 0 },  // placeholder gridPos for layout-managed panels
   cell(w, panel):: { w: w, panel: panel },
   lane(h, cells):: { h: h, cells: cells },  // one horizontal band of cells, height `h`
-  section(title):: { section: true, title: title },
+  // A section divider. NOT a Grafana `row` panel — those reflow/re-associate sibling panels by
+  // proximity when expanded in a flat array, scrambling the grid. A transparent `text` panel is
+  // just another gridPos-positioned tile, so the layout renders exactly as computed.
+  section(title, h=2):: { section: true, title: title, h: h },
   stack(items):: std.foldl(
     function(acc, it)
       if std.objectHas(it, 'section') then
         acc {
-          y: acc.y + 1,
-          panels: acc.panels + [
-            g.panel.row.new(it.title)
-            + g.panel.row.withCollapsed(false)
-            + g.panel.row.withGridPos({ h: 1, w: 24, x: 0, y: acc.y }),
-          ],
+          y: acc.y + it.h,
+          panels: acc.panels + [{
+            type: 'text',
+            title: '',
+            transparent: true,
+            gridPos: { h: it.h, w: 24, x: 0, y: acc.y },
+            options: { mode: 'markdown', content: '### ' + it.title },
+          }],
         }
       else
         local placed = std.foldl(

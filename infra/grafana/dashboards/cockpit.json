@@ -710,20 +710,19 @@
          "type": "stat"
       },
       {
-         "collapsed": false,
          "gridPos": {
-            "h": 1,
+            "h": 2,
             "w": 24,
             "x": 0,
-            "y": {
-               "h": 1,
-               "w": 24,
-               "x": 0,
-               "y": 7
-            }
+            "y": 7
          },
-         "title": "Balances & P&L over time",
-         "type": "row"
+         "options": {
+            "content": "### Balances & P&L over time",
+            "mode": "markdown"
+         },
+         "title": "",
+         "transparent": true,
+         "type": "text"
       },
       {
          "datasource": {
@@ -748,7 +747,7 @@
             "h": 6,
             "w": 6,
             "x": 0,
-            "y": 8
+            "y": 9
          },
          "pluginVersion": "v11.4.0",
          "targets": [
@@ -788,7 +787,7 @@
             "h": 6,
             "w": 6,
             "x": 6,
-            "y": 8
+            "y": 9
          },
          "pluginVersion": "v11.4.0",
          "targets": [
@@ -828,7 +827,7 @@
             "h": 6,
             "w": 6,
             "x": 12,
-            "y": 8
+            "y": 9
          },
          "pluginVersion": "v11.4.0",
          "targets": [
@@ -868,7 +867,7 @@
             "h": 6,
             "w": 6,
             "x": 18,
-            "y": 8
+            "y": 9
          },
          "pluginVersion": "v11.4.0",
          "targets": [
@@ -886,20 +885,19 @@
          "type": "timeseries"
       },
       {
-         "collapsed": false,
          "gridPos": {
-            "h": 1,
+            "h": 2,
             "w": 24,
             "x": 0,
-            "y": {
-               "h": 1,
-               "w": 24,
-               "x": 0,
-               "y": 14
-            }
+            "y": 15
          },
-         "title": "Execution",
-         "type": "row"
+         "options": {
+            "content": "### Execution",
+            "mode": "markdown"
+         },
+         "title": "",
+         "transparent": true,
+         "type": "text"
       },
       {
          "datasource": {
@@ -998,7 +996,7 @@
             "h": 13,
             "w": 16,
             "x": 0,
-            "y": 15
+            "y": 17
          },
          "pluginVersion": "v11.4.0",
          "targets": [
@@ -1076,7 +1074,7 @@
             "h": 13,
             "w": 8,
             "x": 16,
-            "y": 15
+            "y": 17
          },
          "options": {
             "displayMode": "gradient",
@@ -1105,20 +1103,19 @@
          "type": "bargauge"
       },
       {
-         "collapsed": false,
          "gridPos": {
-            "h": 1,
+            "h": 2,
             "w": 24,
             "x": 0,
-            "y": {
-               "h": 1,
-               "w": 24,
-               "x": 0,
-               "y": 28
-            }
+            "y": 30
          },
-         "title": "Tape",
-         "type": "row"
+         "options": {
+            "content": "### Tape",
+            "mode": "markdown"
+         },
+         "title": "",
+         "transparent": true,
+         "type": "text"
       },
       {
          "datasource": {
@@ -1202,7 +1199,7 @@
             "h": 10,
             "w": 24,
             "x": 0,
-            "y": 29
+            "y": 32
          },
          "options": {
             "cellHeight": "sm",
@@ -1273,20 +1270,19 @@
          "type": "table"
       },
       {
-         "collapsed": false,
          "gridPos": {
-            "h": 1,
+            "h": 2,
             "w": 24,
             "x": 0,
-            "y": {
-               "h": 1,
-               "w": 24,
-               "x": 0,
-               "y": 39
-            }
+            "y": 42
          },
-         "title": "Market & flow",
-         "type": "row"
+         "options": {
+            "content": "### Market & flow",
+            "mode": "markdown"
+         },
+         "title": "",
+         "transparent": true,
+         "type": "text"
       },
       {
          "datasource": {
@@ -1358,7 +1354,7 @@
             "h": 7,
             "w": 12,
             "x": 0,
-            "y": 40
+            "y": 44
          },
          "pluginVersion": "v11.4.0",
          "targets": [
@@ -1445,7 +1441,7 @@
             "h": 7,
             "w": 12,
             "x": 12,
-            "y": 40
+            "y": 44
          },
          "pluginVersion": "v11.4.0",
          "targets": [
@@ -1495,7 +1491,7 @@
             "h": 6,
             "w": 24,
             "x": 0,
-            "y": 47
+            "y": 51
          },
          "options": {
             "calculate": true,
@@ -1524,20 +1520,19 @@
          "type": "heatmap"
       },
       {
-         "collapsed": false,
          "gridPos": {
-            "h": 1,
+            "h": 2,
             "w": 24,
             "x": 0,
-            "y": {
-               "h": 1,
-               "w": 24,
-               "x": 0,
-               "y": 53
-            }
+            "y": 57
          },
-         "title": "Runtime",
-         "type": "row"
+         "options": {
+            "content": "### Runtime",
+            "mode": "markdown"
+         },
+         "title": "",
+         "transparent": true,
+         "type": "text"
       },
       {
          "datasource": {
@@ -1560,7 +1555,7 @@
             "h": 7,
             "w": 12,
             "x": 0,
-            "y": 54
+            "y": 59
          },
          "pluginVersion": "v11.4.0",
          "targets": [
@@ -1630,7 +1625,7 @@
             "h": 7,
             "w": 12,
             "x": 12,
-            "y": 54
+            "y": 59
          },
          "pluginVersion": "v11.4.0",
          "targets": [

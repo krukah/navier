@@ -43,9 +43,11 @@ fn calibrate(journal: String, signals: Option<String>) -> Result<()> {
     let mut report = research::calibrate(&recs);
     if let Some(signals) = signals {
         let samples = research::read_signals(&signals)?;
+        let cols = research::microprice::load(&signals)?;
         if let Some(report) = report.as_object_mut() {
             let fits = research::ofi_impact_value(&samples, research::OFI_WINDOW_SECS);
             report.insert("ofi_impact".into(), fits);
+            report.insert("microprice".into(), research::microprice_value(&cols));
         }
     }
     println!("{}", serde_json::to_string_pretty(&report)?);

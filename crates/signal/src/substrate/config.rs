@@ -2,6 +2,8 @@ use std::collections::BTreeMap;
 
 use base::{AssetId, Notional, SCALE_DECIMALS};
 
+use crate::signals::Micro;
+
 /// The injected signal parameters (SIGNALS §10 dev/paper priors), with **per-instrument**
 /// overrides where calibration varies a parameter across the universe. Today that is the VPIN
 /// volume bucket — turnover spans ~50× from majors to alts, so a flat bucket is wrong (per-
@@ -16,6 +18,9 @@ pub struct SubstrateConfig {
     vpin_window: u8,
     halflives: [u64; 3],
     ofi_window: u64,
+    // Indexed by `AssetId` (gaps are `None`), the array pattern the per-asset `Fair`/`Features`
+    // buffers use — a tick-time lookup is a bounds-checked index, not a tree walk.
+    microprice: Vec<Option<Micro>>,
 }
 
 impl Default for SubstrateConfig {
@@ -29,6 +34,7 @@ impl Default for SubstrateConfig {
             vpin_window: 50,
             halflives: [10 * S, 60 * S, 1800 * S],
             ofi_window: 10 * S,
+            microprice: Vec::new(),
         }
     }
 }
@@ -37,6 +43,18 @@ impl SubstrateConfig {
     /// Set the calibrated VPIN bucket (notional) for one instrument (ELO daily/50, per-asset).
     pub fn with_vpin_bucket(mut self, asset: AssetId, bucket: Notional) -> Self {
         self.vpin_buckets.insert(asset, bucket);
+        self
+    }
+
+    /// Set the calibrated Stoikov microprice `g(I)` table for one instrument (SIGNALS §2.3).
+    /// Grows the per-asset array to fit (gaps stay `None`); absent, the microprice anchor falls
+    /// back to the weighted-mid stand-in.
+    pub fn with_microprice(mut self, asset: AssetId, micro: Micro) -> Self {
+        let i = asset.index() as usize;
+        if self.microprice.len() <= i {
+            self.microprice.resize(i + 1, None);
+        }
+        self.microprice[i] = Some(micro);
         self
     }
 
@@ -86,6 +104,14 @@ impl SubstrateConfig {
             .get(&asset)
             .copied()
             .unwrap_or(self.default_vpin_bucket)
+    }
+
+    /// The calibrated microprice `g(I)` table for `asset`, or `None` when uncalibrated (the
+    /// substrate then anchors on the weighted-mid stand-in).
+    pub fn microprice(&self, asset: AssetId) -> Option<&Micro> {
+        self.microprice
+            .get(asset.index() as usize)
+            .and_then(Option::as_ref)
     }
 
     /// VPIN rolling window in buckets (`n`).

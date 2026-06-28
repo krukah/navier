@@ -8,7 +8,9 @@ use super::sweep::*;
 
 const NS_PER_SEC: i64 = 1_000_000_000;
 const HORIZONS_S: [i64; 3] = [1, 10, 60]; // forward windows to watch ΔM converge toward g_sub
-pub(super) const N_BINS: usize = 10; // imbalance bins over [0, 1]
+/// Imbalance bins over `[0, 1]` — the shared resolution of the forward-drift sweep and the
+/// calibration `g(I)` table.
+pub const N_BINS: usize = 10;
 
 /// Round to `dp` decimal places (presentation rounding for the JSON report).
 fn round_to(x: f64, dp: i32) -> f64 {
@@ -69,6 +71,13 @@ fn cell(s: Option<&str>) -> Option<f64> {
 }
 
 impl Series {
+    /// Forward-drift sweep of this series at `horizons_ns` (reuses [`sweep`]) — the shared
+    /// binning the calibration `g(I)` fit and this validation report both read, so the offline
+    /// table and the validation bucket identically (CONVENTIONS §5.8).
+    pub fn sweep(&self, horizons_ns: &[i64]) -> Sweep {
+        sweep(&self.t, &self.mid, &self.imb, &self.gsub, horizons_ns)
+    }
+
     fn new() -> Self {
         Self {
             t: vec![],

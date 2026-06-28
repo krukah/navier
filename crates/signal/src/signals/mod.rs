@@ -5,6 +5,7 @@
 mod cvd;
 mod depth_imbalance;
 mod fair;
+mod micro;
 mod multi_ofi;
 mod ofi;
 mod vpin;
@@ -12,6 +13,7 @@ mod vpin;
 pub use cvd::*;
 pub use depth_imbalance::*;
 pub use fair::*;
+pub use micro::*;
 pub use multi_ofi::*;
 pub use ofi::*;
 pub use vpin::*;

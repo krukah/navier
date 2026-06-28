@@ -55,12 +55,26 @@ SOL = { beta = 0.0000019, r2 = 0.483, n = 57_462 }
 # Observed (the 600s session), for sanity — not config:
 #   realized vol/sample ≈ 1.6–2.8e-5 (return space); mean spread BTC ~1.11, ETH ~0.10, SOL ~0.002.
 #
-# Microprice g(I,S) (§2.3) — finding, not yet a config change. `research microprice` validated the
-# substrate's weighted-mid adjustment (g_sub = microprice − mid) against realized forward mid drift
-# over the archive week, per imbalance bin. The SHAPE is right (corr ≈ 0.97 BTC/ETH/SOL — correctly
-# signed, monotonic, antisymmetric), but g_sub UNDERSHOOTS realized drift (ΔM(60s)/g_sub ≈ 8.5/2.5/7.9):
+# Microprice g(I,S) (§2.3) — the Stoikov estimator. `research microprice` validated the substrate's
+# weighted-mid adjustment (g_sub = microprice − mid) against realized forward mid drift over the
+# archive week, per imbalance bin. The SHAPE is right (corr ≈ 0.97 BTC/ETH/SOL — correctly signed,
+# monotonic, antisymmetric), but g_sub UNDERSHOOTS realized drift (ΔM(60s)/g_sub ≈ 8.5/2.5/7.9):
 # weighted-mid is bounded by the spread, while imbalance predicts moves *beyond* it. This is the
-# textbook motivation for the Stoikov absorbing-Markov-chain microprice. CAVEAT: long-horizon drift
-# conflates momentum (OFI/PREDICTION) with fair value — the microprice upgrade must target the
-# short-horizon, state-resetting component, not the 60s drift, or it double-counts the OFI β edge.
-# Next signal-impl (not done): the Stoikov estimator, fed by the same recorded signal CSVs.
+# textbook motivation for the Stoikov microprice. CAVEAT: long-horizon drift conflates momentum
+# (OFI/PREDICTION) with fair value, so the FIT TARGETS THE SHORT (1s) horizon — the state-resetting
+# component — not the 60s drift, or it double-counts the OFI β edge.
+#
+# `research calibrate <journal> <signals.csv>` now emits a `microprice` block: per asset, the
+# antisymmetrized g(I) table — realized 1s forward mid-drift per imbalance bin, folded to
+# g(I) = −g(1−I). The loader (app::Calibration) feeds it to SubstrateConfig via `with_microprice`;
+# the substrate anchors P_micro = M + g(I) when a complete table is present, else falls back to the
+# weighted-mid stand-in. SCHEMA (uncomment + fill from a calibrate run over the archive week — the
+# committed reference fixture is too short to fit, every bin degenerates to null):
+#
+# [microprice]
+# horizon_secs = 1
+# bins = 10                         # must match each g array's length, else the asset is skipped
+# [microprice.g]                    # adjustment (USDC) per imbalance bin, low→high I; antisymmetric
+# BTC = [ -g4, -g3, -g2, -g1, -g0,  g0,  g1,  g2,  g3,  g4 ]
+# ETH = [ ... ]
+# SOL = [ ... ]

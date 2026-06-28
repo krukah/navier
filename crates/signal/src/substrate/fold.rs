@@ -146,9 +146,10 @@ where
         let mut features = vec![Features::default(); len];
         let depth = DepthImbalance::new(self.config.levels(), self.weights.clone());
         let window = self.config.ofi_window();
+        let config = &self.config;
         for (asset, s) in self.assets.iter_mut() {
             let i = asset.index() as usize;
-            fair[i] = Fair::from_book(&s.book);
+            fair[i] = Fair::with_micro(&s.book, config.microprice(*asset));
             features[i] = Features::default()
                 .with_torque(depth.of(&s.book))
                 .with_ofi(s.ofi.ofi(now, window))

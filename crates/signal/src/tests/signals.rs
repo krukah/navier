@@ -95,6 +95,7 @@ mod fair {
     use book::Book;
 
     use crate::Fair;
+    use crate::Micro;
 
     fn lvl(px: f64, sz: f64) -> Level {
         Level::new(
@@ -124,6 +125,23 @@ mod fair {
         assert_eq!(fair.microprice(), Some(100.3)); // 0.6·100.5 + 0.4·100.0
         assert_eq!(fair.microprice(), fair.microprice()); // P_micro := P_wmid stand-in
         assert!(!fair.degraded());
+    }
+
+    #[test]
+    fn calibrated_microprice_applies_g_of_i_else_falls_back() {
+        // golden: mid 100.25, imbalance 0.6 → bin ⌊0.6·10⌋ = 6. A table with g[6] = 0.2 anchors
+        // P_micro = M + g = 100.45, distinct from the weighted-mid stand-in 100.3.
+        let mut g = vec![0.0; 10];
+        g[6] = 0.2;
+        let micro = Micro::new(g);
+        let fair = Fair::with_micro(&golden(), Some(&micro));
+        assert_eq!(fair.microprice(), Some(100.45));
+        // No table ⇒ the weighted-mid stand-in; a degraded book ⇒ None (never panics).
+        assert_eq!(Fair::with_micro(&golden(), None).microprice(), Some(100.3));
+        assert_eq!(
+            Fair::with_micro(&Book::new(), Some(&micro)).microprice(),
+            None
+        );
     }
 
     #[test]

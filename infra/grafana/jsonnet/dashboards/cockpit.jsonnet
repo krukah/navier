@@ -1,58 +1,84 @@
-// Cockpit. The terminal: a glanceable numeric strip (most-recent = the headline), the live tape,
-// BBO/spread, inventory, fills. True-black, neon-semantic, dense. `now-5m` so it breathes.
-// The $coin dropdown scopes every per-coin panel + the strip aggregates.
+// Cockpit. THE global view — dense by design: two stat strips (money + health), the execution
+// tape chart (mid with our buys/sells as points), market/flow, and a runtime/health row. Everything
+// that matters on one screen. now-30m so trends + recent fills both read; $coin scopes per-coin panels.
 local n = import '../lib/navier.libsonnet';
 
-local acct = 'navier_account_value_usdc{service="navier"}';            // account-wide (no coin)
-local fees = 'navier_fees_paid_usdc{service="navier"}';                // account-wide
-local vol = 'navier_fill_notional_usdc_total{service="navier"}';       // account-wide
-local upnl = 'sum(navier_unrealized_pnl_usdc{service="navier",coin=~"$coin"})';
-local netpos = 'sum(navier_position_szi{service="navier",coin=~"$coin"})';
-local spread = 'avg(navier_bbo_spread_bps{service="navier",coin=~"$coin"})';
+local s = '{service="navier"}';
+local sc = '{service="navier",coin=~"$coin"}';
+// Loki unwrapped fill price, one marker series per side — the execution overlay.
+local fills(side) =
+  'last_over_time({service="navier"} | json msg="fields.message", side="fields.side", px="fields.px"'
+  + ' | msg="fill" | side="' + side + '" | unwrap px [$__interval])';
 
-n.dashboard('navier-cockpit', 'Cockpit', 'now-5m')
+n.dashboard('navier-cockpit', 'Cockpit', 'now-30m')
 + n.withCoinVar()
 + {
   panels: [
-    // ── Vitals strip: six big-number tiles, most-recent value front-and-centre, threshold-tinted.
-    n.bignum('Account value', 'Total account value (margin + uPnL), USDC — the headline number.',
-             { h: 5, w: 4, x: 0, y: 0 }, 'currencyUSD', [n.target(acct, 'acct')], [[null, 'amber']], 'value'),
-    n.bignum('Unrealized PnL', 'Net open-position uPnL, USDC (scoped by $coin). Green profit / red loss — background tells you at a glance.',
-             { h: 5, w: 4, x: 4, y: 0 }, 'currencyUSD', [n.target(upnl, 'uPnL')], [[null, 'red'], [0, 'green']], 'background'),
-    n.bignum('Fees paid', 'Cumulative fees since process start, USDC. Negative = net maker rebate (green); positive = net cost (amber).',
-             { h: 5, w: 4, x: 8, y: 0 }, 'currencyUSD', [n.target(fees, 'fees')], [[null, 'green'], [0, 'amber']], 'value'),
-    n.bignum('Net inventory (Σ)', 'Signed inventory summed across $coin (szi) — the scalar the per-coin Inventory panel below breaks down. Hover near flat.',
-             { h: 5, w: 4, x: 12, y: 0 }, 'short', [n.target(netpos, 'net szi')], [[null, 'red'], [-0.05, 'amber'], [-0.001, 'green'], [0.05, 'amber']], 'value'),
-    n.bignum('Spread', 'Mean top-of-book spread across $coin, bps. Widens on volatility / thin book.',
-             { h: 5, w: 4, x: 16, y: 0 }, 'none', [n.target(spread, 'bps')], [[null, 'green'], [3, 'amber'], [8, 'red']], 'value'),
-    n.bignum('Traded volume', 'Cumulative fill notional, USDC — also tracks the $1M scheduleCancel unlock.',
-             { h: 5, w: 4, x: 20, y: 0 }, 'currencyUSD', [n.target(vol, 'traded')], [[null, 'amber']], 'value'),
+    // ── Strip 1: money. The headline numbers, most-recent = the value shown.
+    n.bignum('Account value', 'Margin + uPnL, USDC — the headline.', { h: 4, w: 4, x: 0, y: 0 }, 'currencyUSD',
+             [n.target('navier_account_value_usdc' + s, 'acct')], [[null, 'amber']], 'value'),
+    n.bignum('Unrealized PnL', 'Net open uPnL across $coin. Green profit / red loss.', { h: 4, w: 4, x: 4, y: 0 }, 'currencyUSD',
+             [n.target('sum(navier_unrealized_pnl_usdc' + sc + ')', 'uPnL')], [[null, 'red'], [0, 'green']], 'background'),
+    n.bignum('Fees paid', 'Cumulative fees, USDC. Negative = net rebate (green).', { h: 4, w: 4, x: 8, y: 0 }, 'currencyUSD',
+             [n.target('navier_fees_paid_usdc' + s, 'fees')], [[null, 'green'], [0, 'amber']], 'value'),
+    n.bignum('Net inventory (Σ)', 'Signed inventory summed across $coin (szi). Hover near flat.', { h: 4, w: 4, x: 12, y: 0 }, 'short',
+             [n.target('sum(navier_position_szi' + sc + ')', 'net szi')], [[null, 'red'], [-0.05, 'amber'], [-0.001, 'green'], [0.05, 'amber']], 'value'),
+    n.bignum('Spread', 'Mean BBO spread across $coin, bps.', { h: 4, w: 4, x: 16, y: 0 }, 'none',
+             [n.target('avg(navier_bbo_spread_bps' + sc + ')', 'bps')], [[null, 'green'], [3, 'amber'], [8, 'red']], 'value'),
+    n.bignum('Traded volume', 'Cumulative fill notional, USDC.', { h: 4, w: 4, x: 20, y: 0 }, 'currencyUSD',
+             [n.target('navier_fill_notional_usdc_total' + s, 'traded')], [[null, 'amber']], 'value'),
 
-    // ── The Tape: live event stream down the left. The single biggest "Bloomberg" cue.
-    n.logs('Tape', 'Live navier event stream (fills, quotes, reconnects) — newest on top.',
-           { h: 19, w: 8, x: 0, y: 5 }, '{service="navier"}'),
+    // ── Strip 2: health. One glance: are we trading, fast, connected, within budget?
+    n.bignum('Fill rate', 'Our fills/sec, both sides.', { h: 3, w: 4, x: 0, y: 4 }, 'ops',
+             [n.target('sum(rate(navier_fills_total' + s + '[1m]))', 'fills/s')], [[null, 'amber']], 'value'),
+    n.bignum('Hot-loop p99', 'Spin-loop p99 latency. Budget: <50µs (§9).', { h: 3, w: 4, x: 4, y: 4 }, 'ns',
+             [n.target('navier_hot_loop_latency_ns{service="navier",quantile="0.99"}', 'p99')], [[null, 'green'], [50000, 'amber'], [200000, 'red']], 'value'),
+    n.bignum('WS reconnects', 'Cumulative reconnects — flat is healthy.', { h: 3, w: 4, x: 8, y: 4 }, 'short',
+             [n.target('navier_ws_reconnects_total' + s, 'reconnects')], [[null, 'green'], [1, 'amber']], 'value'),
+    n.bignum('Ring occupancy', 'Max ingress/egress ring depth — backpressure warning.', { h: 3, w: 4, x: 12, y: 4 }, 'short',
+             [n.target('max(navier_ring_occupancy' + s + ')', 'depth')], [[null, 'green'], [100, 'amber'], [500, 'red']], 'value'),
+    n.bignum('Rejects /s', 'Order rejections/sec — flat at zero in steady state.', { h: 3, w: 4, x: 16, y: 4 }, 'ops',
+             [n.target('rate(navier_orders_rejected_total' + s + '[5m])', 'rej/s')], [[null, 'green'], [0.5, 'amber']], 'value'),
+    n.bignum('Withdrawable', 'Free margin, USDC.', { h: 3, w: 4, x: 20, y: 4 }, 'currencyUSD',
+             [n.target('navier_withdrawable_usdc' + s, 'free')], [[null, 'amber']], 'value'),
 
-    // ── Market: mid band + spread glow.
-    n.timeseries('Mid price (by coin)', 'BBO mid per instrument, scoped by $coin.',
-                 { h: 9, w: 8, x: 8, y: 5 }, 'currencyUSD', [n.target('navier_bbo_mid_px{service="navier",coin=~"$coin"}', '{{coin}}')], n.band),
+    // ── Execution & tape: the centrepiece. Mid line with our buys/sells as points where they filled.
+    n.row('Execution', 7),
+    n.executions('Executions on the tape (mid · buys · sells)',
+                 'Market mid (amber) with our fills as points: buys green, sells red, at the price/time they executed. Buys below mid / sells above = capturing spread.',
+                 { h: 13, w: 16, x: 0, y: 8 }, 'currencyUSD',
+                 'navier_bbo_mid_px' + sc, fills('Bid'), fills('Ask')),
+    n.logs('Tape', 'Live event stream — fills, quotes, reconnects. Newest on top.',
+           { h: 13, w: 8, x: 16, y: 8 }, '{service="navier"}'),
+
+    // ── Market & flow.
+    n.row('Market & flow', 21),
     n.timeseries('Spread (bps, by coin)', 'Relative top-of-book spread per coin; red glow = wide.',
-                 { h: 9, w: 8, x: 16, y: 5 }, 'none', [n.target('navier_bbo_spread_bps{service="navier",coin=~"$coin"}', '{{coin}}')], n.glow)
+                 { h: 7, w: 8, x: 0, y: 22 }, 'none', [n.target('navier_bbo_spread_bps' + sc, '{{coin}}')], n.glow)
     + n.overrides([n.fixColor('BTC', 'amber'), n.fixColor('ETH', 'cyan'), n.fixColor('SOL', 'magenta')]),
-
-    // ── Inventory (per-coin breakdown of Net inventory) + the single coupled fills plot.
-    n.bargauge('Inventory by coin', 'Signed position per coin (szi) — the breakdown of Net inventory (Σ) above. Long right (green), short left (red), centred on flat.',
-               { h: 5, w: 8, x: 8, y: 14 }, 'short', [n.target('navier_position_szi{service="navier",coin=~"$coin"}', '{{coin}}')],
-               -0.1, 0.1, [[null, 'red'], [-0.02, 'amber'], [-0.001, 'green'], [0.02, 'amber']]),
-    n.timeseries('Fills /sec (bid · ask · total)', 'Our fill rate — bid (green) vs ask (red), with total (amber). Persistent bid/ask skew ⇒ inventory drifting; total is the throughput.',
-                 { h: 5, w: 8, x: 16, y: 14 }, 'ops',
-                 [
-                   n.target('rate(navier_fills_total{service="navier",side="bid"}[1m])', 'bid', 'A'),
-                   n.target('rate(navier_fills_total{service="navier",side="ask"}[1m])', 'ask', 'B'),
-                   n.target('sum(rate(navier_fills_total{service="navier"}[1m]))', 'total', 'C'),
-                 ], n.glow)
+    n.timeseries('Fills /sec (bid · ask · total)', 'Bid (green) vs ask (red), with total (amber). Persistent skew ⇒ inventory drifting.',
+                 { h: 7, w: 8, x: 8, y: 22 }, 'ops',
+                 [n.target('rate(navier_fills_total{service="navier",side="bid"}[1m])', 'bid', 'A'),
+                  n.target('rate(navier_fills_total{service="navier",side="ask"}[1m])', 'ask', 'B'),
+                  n.target('sum(rate(navier_fills_total{service="navier"}[1m]))', 'total', 'C')], n.glow)
     + n.overrides([n.fixColor('bid', 'green'), n.fixColor('ask', 'red'), n.fixColor('total', 'amber')]),
+    n.bargauge('Inventory by coin', 'Per-coin breakdown of Net inventory (Σ): long right (green), short left (red).',
+               { h: 7, w: 8, x: 16, y: 22 }, 'short', [n.target('navier_position_szi' + sc, '{{coin}}')],
+               -0.1, 0.1, [[null, 'red'], [-0.02, 'amber'], [-0.001, 'green'], [0.02, 'amber']]),
+    n.heatmap('Spread heatmap (bps × time)', 'Bright bands = the instrument blowing out.',
+              { h: 6, w: 24, x: 0, y: 29 }, 'none', [n.target('navier_bbo_spread_bps' + sc, '{{coin}}')], 'Turbo'),
 
-    n.heatmap('Spread heatmap (bps × time)', 'Spread density over time — bright bands = which instrument is blowing out.',
-              { h: 5, w: 16, x: 8, y: 19 }, 'none', [n.target('navier_bbo_spread_bps{service="navier",coin=~"$coin"}', '{{coin}}')], 'Turbo'),
+    // ── Runtime & health (detail behind strip 2).
+    n.row('Runtime & health', 35),
+    n.timeseries('Hot-loop latency (HDR quantiles)', 'p99 < ~50µs, p999 < ~200µs (§9 jitter budget).',
+                 { h: 7, w: 8, x: 0, y: 36 }, 'ns',
+                 [n.target('navier_hot_loop_latency_ns{service="navier",quantile="0.5"}', 'p50', 'A'),
+                  n.target('navier_hot_loop_latency_ns{service="navier",quantile="0.99"}', 'p99', 'B'),
+                  n.target('navier_hot_loop_latency_ns{service="navier",quantile="0.999"}', 'p999', 'C')], n.hairline)
+    + n.overrides([n.fixColor('p50', 'green'), n.fixColor('p99', 'amber'), n.fixColor('p999', 'red')]),
+    n.timeseries('Ring occupancy', 'Ingress/egress depth — backpressure early warning.',
+                 { h: 7, w: 8, x: 8, y: 36 }, 'short', [n.target('navier_ring_occupancy' + s, '{{ring}}')], n.hairline),
+    n.timeseries('Feed throughput (by channel)', 'Normalized events/sec by WS channel.',
+                 { h: 7, w: 8, x: 16, y: 36 }, 'ops', [n.target('rate(navier_feed_events_total' + s + '[1m])', '{{kind}}')], n.hairline),
   ],
 }

@@ -24,7 +24,7 @@ const NS_PER_SEC: f64 = 1_000_000_000.0;
 pub const OFI_WINDOW_SECS: f64 = 10.0;
 
 const NOTE: &str = "vpin_bucket_usd replaces SubstrateConfig.vpin_bucket; n=50, σ_ΔP window=n. \
-OFI β (§4.4) and microprice g(I,S) (§2.3) need recorded signal outputs — later pass.";
+OFI β (§4.4) and microprice g(I,S) (§2.3) are appended from the signals CSV when one is given.";
 
 /// Round to `dp` decimal places (the JSON report's presentation rounding).
 fn round_to(x: f64, dp: i32) -> f64 {

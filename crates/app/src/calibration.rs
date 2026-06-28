@@ -13,7 +13,7 @@ use std::path::Path;
 use anyhow::{Context, Result};
 use base::{Notional, SCALE_DECIMALS, Universe};
 use serde::Deserialize;
-use signal::SubstrateConfig;
+use signal::{Micro, SubstrateConfig};
 
 const NS_PER_SEC: u64 = 1_000_000_000;
 
@@ -26,6 +26,7 @@ pub(crate) struct Calibration {
     multi_level: Option<MultiLevel>,
     sigma_halflife_secs: Option<SigmaHalflives>,
     windows: Option<Windows>,
+    microprice: Option<Microprice>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -45,6 +46,16 @@ struct SigmaHalflives {
 struct Windows {
     vpin_buckets: u8,
     ofi_window_secs: u64,
+}
+
+/// The fitted Stoikov microprice `g(I)` tables (SIGNALS §2.3). `horizon_secs` is fit provenance,
+/// not consumed; `bins` validates each table's length; `g` holds the per-asset adjustment array
+/// (low→high imbalance, in USDC), keyed by coin symbol and resolved through the universe.
+#[derive(Debug, Deserialize)]
+struct Microprice {
+    bins: u8,
+    #[serde(default)]
+    g: BTreeMap<String, Vec<f64>>,
 }
 
 /// Notional (USDC) from an integer-dollar bucket value (TOML integers are `i64`; a bucket fits).
@@ -91,6 +102,18 @@ impl Calibration {
                 config = config.with_vpin_bucket(asset, notional(*usd));
             }
         }
+        if let Some(m) = &self.microprice {
+            for (coin, g) in &m.g {
+                // Skip a malformed table (wrong length) rather than feed a partial anchor — the
+                // substrate falls back to weighted-mid for that asset (SIGNALS §2.3 safety).
+                match universe.resolve(coin) {
+                    Some(asset) if g.len() == m.bins as usize => {
+                        config = config.with_microprice(asset, Micro::new(g.clone()));
+                    }
+                    _ => {}
+                }
+            }
+        }
         config
     }
 }
@@ -122,6 +145,14 @@ ofi_window_secs = 10
 
 [ofi_impact]              # provenance only — ignored by the loader
 window_secs = 10
+
+[microprice]
+horizon_secs = 1
+bins = 4
+[microprice.g]
+BTC = [-2.0, -1.0, 1.0, 2.0]      # 4 bins, resolved → applied
+SOL = [0.0, 1.0]                  # wrong length (≠ bins) → skipped, weighted-mid fallback
+DOGE = [-1.0, 0.0, 0.0, 1.0]      # not in the universe → skipped
 "#;
 
     /// BTC at index 0, SOL at index 5 (mirroring the real HL meta gaps); no ETH/DOGE.
@@ -146,5 +177,10 @@ window_secs = 10
         // Buckets resolved to the universe's AssetIds (BTC→0, SOL→5), in notional USDC.
         assert_eq!(config.vpin_bucket(AssetId::new(0)), notional(46_411_681));
         assert_eq!(config.vpin_bucket(AssetId::new(5)), notional(3_313_728));
+        // BTC's 4-bin g(I) table is applied; SOL's wrong-length table is skipped (fallback).
+        let btc = config.microprice(AssetId::new(0)).unwrap();
+        assert_eq!(btc.adjust(0.1), Some(-2.0)); // bin 0
+        assert_eq!(btc.adjust(0.9), Some(2.0)); // bin 3
+        assert!(config.microprice(AssetId::new(5)).is_none());
     }
 }

@@ -666,9 +666,10 @@ exactly that axis:
   what universe, how aggressively to re-arm the dead-man's switch. No "correct" value — a choice.
   Hand-set. Deserialized into `TradeConfig` ([app/src/trade_config.rs](../crates/app/src/trade_config.rs)).
 - **`calibration.toml` — fitted.** Parameters the *market* decides: `rho`, VPIN bucket sizes, sigma
-  halflives, OFI window. Per [ADR-0003](./DECISIONS.md) these are **outputs of the `research` crate**
-  over the recorded lake — current file values are priors until that pipeline lands; not hand-tuned in
-  steady state. Deserialized into `Calibration` ([app/src/calibration.rs](../crates/app/src/calibration.rs)).
+  halflives, OFI β/window. Per [ADR-0003](./DECISIONS.md) these are **outputs of the `research` crate**
+  over the recorded lake — the current file is generated from a week-long fit (VPIN buckets, OFI β with
+  `r2`/`n` per asset), not hand-tuned. Deserialized into `Calibration`
+  ([app/src/calibration.rs](../crates/app/src/calibration.rs)).
 
 The `app` structs are serde bridges; each `f64` is converted **once at startup** to a fixed-point
 newtype (`Pxx`/`Qty`/`Notional`, CONVENTIONS §1) so no `f64` reaches the order path. The newtype

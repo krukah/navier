@@ -101,15 +101,17 @@ export const executions = (o: { title: string; description: string; unit: string
     .withTarget(target(o.midExpr, 'mid', 'A'))
     .withTarget(lokiTarget(o.buyExpr, 'B', 'buys'))
     .withTarget(lokiTarget(o.sellExpr, 'C', 'sells'))
-    .drawStyle('points' as any).showPoints('always' as any).pointSize(7).lineWidth(0).spanNulls(false)
+    // Small crisp dots, not thick circles. Grafana exposes no per-series point SHAPE (timeseries &
+    // xychart only do size/colour), so buy/sell are distinguished by colour at size 5.
+    .drawStyle('points' as any).showPoints('always' as any).pointSize(5).lineWidth(0).spanNulls(false)
     .overrideByName('mid', [
       { id: 'color', value: { mode: 'fixed', fixedColor: c.amber } },
       { id: 'custom.drawStyle', value: 'line' }, { id: 'custom.lineWidth', value: 1 },
       { id: 'custom.fillOpacity', value: 0 }, { id: 'custom.showPoints', value: 'never' }, { id: 'custom.spanNulls', value: true },
     ])
-    .overrideByName('buys', [{ id: 'color', value: { mode: 'fixed', fixedColor: c.green } }, { id: 'custom.pointSize', value: 10 }])
-    .overrideByName('sells', [{ id: 'color', value: { mode: 'fixed', fixedColor: c.red } }, { id: 'custom.pointSize', value: 10 }]);
-  if (o.decimals !== undefined) b = b.decimals(o.decimals);
+    .overrideByName('buys', [{ id: 'color', value: { mode: 'fixed', fixedColor: c.green } }])
+    .overrideByName('sells', [{ id: 'color', value: { mode: 'fixed', fixedColor: c.red } }]);
+  b = b.decimals(o.decimals ?? pxdecimals);
   return b;
 };
 
@@ -120,6 +122,13 @@ export const tape = (o: { title: string; description: string; lokiExpr: string }
     .transformations([
       { id: 'extractFields', options: { source: 'Line', format: 'json' } },
       { id: 'extractFields', options: { source: 'fields', format: 'json' } },
+      // Loki delivers px/qty/fee as STRINGS — cast to number so `decimals` actually applies (else
+      // Grafana prints the raw wire text, e.g. 1568 vs 1568.1, and fixed precision is ignored).
+      { id: 'convertFieldType', options: { conversions: [
+        { targetField: 'px', destinationType: 'number' },
+        { targetField: 'qty', destinationType: 'number' },
+        { targetField: 'fee', destinationType: 'number' },
+      ] } },
       { id: 'organize', options: {
         excludeByName: { Line: true, labels: true, tsNs: true, id: true, timestamp: true, level: true, fields: true, target: true, message: true, asset: true },
         indexByName: { Time: 0, side: 1, px: 2, qty: 3, fee: 4 },
@@ -131,6 +140,7 @@ export const tape = (o: { title: string; description: string; lokiExpr: string }
       { id: 'custom.cellOptions', value: { type: 'color-text' } },
     ])
     .overrideByName('Px', [{ id: 'unit', value: pxunit }, { id: 'decimals', value: pxdecimals }])
+    .overrideByName('Size', [{ id: 'decimals', value: 4 }])
     .overrideByName('Fee', [{ id: 'unit', value: 'currencyUSD' }, { id: 'decimals', value: 6 }]);
 
 // ── Layout combinator: gap-free by construction. Cells' widths sum to 24; lane heights stack;

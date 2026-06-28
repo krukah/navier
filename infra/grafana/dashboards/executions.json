@@ -28,7 +28,8 @@
                   "showPoints": "always",
                   "spanNulls": false
                },
-               "unit": "currencyUSD"
+               "decimals": 2,
+               "unit": "locale"
             },
             "overrides": [
                {
@@ -152,20 +153,95 @@
             "type": "loki",
             "uid": "loki"
          },
-         "description": "The raw fill lines behind the chart — px / side / qty / fee, newest on top.",
+         "description": "Every fill: side (BID green / ASK red), price, size, fee. Newest on top.",
+         "fieldConfig": {
+            "defaults": {
+               "custom": {
+                  "align": "left",
+                  "filterable": true
+               }
+            },
+            "overrides": [
+               {
+                  "matcher": {
+                     "id": "byName",
+                     "options": "Side"
+                  },
+                  "properties": [
+                     {
+                        "id": "mappings",
+                        "value": [
+                           {
+                              "options": {
+                                 "Ask": {
+                                    "color": "#FF1744",
+                                    "index": 1,
+                                    "text": "ASK"
+                                 },
+                                 "Bid": {
+                                    "color": "#00E676",
+                                    "index": 0,
+                                    "text": "BID"
+                                 }
+                              },
+                              "type": "value"
+                           }
+                        ]
+                     },
+                     {
+                        "id": "custom.cellOptions",
+                        "value": {
+                           "type": "color-text"
+                        }
+                     }
+                  ]
+               },
+               {
+                  "matcher": {
+                     "id": "byName",
+                     "options": "Px"
+                  },
+                  "properties": [
+                     {
+                        "id": "unit",
+                        "value": "locale"
+                     },
+                     {
+                        "id": "decimals",
+                        "value": 2
+                     }
+                  ]
+               },
+               {
+                  "matcher": {
+                     "id": "byName",
+                     "options": "Fee"
+                  },
+                  "properties": [
+                     {
+                        "id": "unit",
+                        "value": "currencyUSD"
+                     },
+                     {
+                        "id": "decimals",
+                        "value": 6
+                     }
+                  ]
+               }
+            ]
+         },
          "gridPos": {
-            "h": 9,
+            "h": 10,
             "w": 24,
             "x": 0,
             "y": 15
          },
          "options": {
-            "dedupStrategy": "none",
-            "enableLogDetails": true,
-            "prettifyLogMessage": false,
-            "showTime": true,
-            "sortOrder": "Descending",
-            "wrapLogMessage": false
+            "cellHeight": "sm",
+            "footer": {
+               "show": false
+            },
+            "showHeader": true
          },
          "pluginVersion": "v11.4.0",
          "targets": [
@@ -180,7 +256,53 @@
             }
          ],
          "title": "Tape (fills)",
-         "type": "logs"
+         "transformations": [
+            {
+               "id": "extractFields",
+               "options": {
+                  "format": "json",
+                  "source": "Line"
+               }
+            },
+            {
+               "id": "extractFields",
+               "options": {
+                  "format": "json",
+                  "source": "fields"
+               }
+            },
+            {
+               "id": "organize",
+               "options": {
+                  "excludeByName": {
+                     "Line": true,
+                     "asset": true,
+                     "fields": true,
+                     "id": true,
+                     "labels": true,
+                     "level": true,
+                     "message": true,
+                     "target": true,
+                     "timestamp": true,
+                     "tsNs": true
+                  },
+                  "indexByName": {
+                     "Time": 0,
+                     "fee": 4,
+                     "px": 2,
+                     "qty": 3,
+                     "side": 1
+                  },
+                  "renameByName": {
+                     "fee": "Fee",
+                     "px": "Px",
+                     "qty": "Size",
+                     "side": "Side"
+                  }
+               }
+            }
+         ],
+         "type": "table"
       }
    ],
    "refresh": "5s",

@@ -77,6 +77,15 @@ local g = import 'github.com/grafana/grafonnet/gen/grafonnet-latest/main.libsonn
     queryType: 'range',
   } + (if legend == null then {} else { legendFormat: legend }),
 
+  // Force a fixed decimal precision on a panel's values (merge onto any panel).
+  dec(n):: { fieldConfig+: { defaults+: { decimals: n } } },
+
+  // Standardized PRICE format: `locale` (grouped digits, NO SI K/M abbreviation that hides cents)
+  // at 2 dp — so ETH reads 1,575.30 not $1.57K. Apply to every price axis/column. The single source
+  // of truth for how a price is shown.
+  pxunit:: 'locale',
+  pxdecimals:: 2,
+
   // A threshold ramp: `steps` is [[value|null, colorKey], ...]. null = the base (-∞) step.
   thresholds(steps):: {
     mode: 'absolute',
@@ -261,7 +270,7 @@ local g = import 'github.com/grafana/grafonnet/gen/grafonnet-latest/main.libsonn
             } }] },
             { id: 'custom.cellOptions', value: { type: 'color-text' } },
           ] },
-          { matcher: { id: 'byName', options: 'Px' }, properties: [{ id: 'unit', value: 'currencyUSD' }] },
+          { matcher: { id: 'byName', options: 'Px' }, properties: [{ id: 'unit', value: $.pxunit }, { id: 'decimals', value: $.pxdecimals }] },
           { matcher: { id: 'byName', options: 'Fee' }, properties: [{ id: 'unit', value: 'currencyUSD' }, { id: 'decimals', value: 6 }] },
         ],
       },

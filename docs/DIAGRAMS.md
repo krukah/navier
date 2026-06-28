@@ -654,3 +654,101 @@ flowchart TB
     classDef kHot stroke-width:3px;
     classDef kGhost stroke-dasharray:4 3;
 ```
+
+---
+
+## 11. Parametrization — the degrees of freedom
+
+Every tunable knob the live loop runs with, where it lives, and **who sets it**. Two TOMLs, split on
+exactly that axis:
+
+- **`trade.toml` — discretionary.** Operator *policy*: how wide to quote, how much inventory to carry,
+  what universe, how aggressively to re-arm the dead-man's switch. No "correct" value — a choice.
+  Hand-set. Deserialized into `TradeConfig` ([app/src/trade_config.rs](../crates/app/src/trade_config.rs)).
+- **`calibration.toml` — fitted.** Parameters the *market* decides: `rho`, VPIN bucket sizes, sigma
+  halflives, OFI window. Per [ADR-0003](./DECISIONS.md) these are **outputs of the `research` crate**
+  over the recorded lake — current file values are priors until that pipeline lands; not hand-tuned in
+  steady state. Deserialized into `Calibration` ([app/src/calibration.rs](../crates/app/src/calibration.rs)).
+
+The `app` structs are serde bridges; each `f64` is converted **once at startup** to a fixed-point
+newtype (`Pxx`/`Qty`/`Notional`, CONVENTIONS §1) so no `f64` reaches the order path. The newtype
+param objects below are what flow into the hot path.
+
+> **`rungs` ≠ `levels`.** `[strategy].rungs` is how many ladder steps the MM places **per side**
+> (`MmParams`, discretionary). `[multi_level].levels` is how many order-book depth levels the
+> **signals consume** (`SubstrateConfig`, fitted). Same intuition, different module, **not coupled** —
+> the shared word was a trap, now disambiguated.
+
+| module (crate) | param struct | DoF | source · set by |
+| --- | --- | --- | --- |
+| **strategy/mm** | `MmParams` | `half`, `step`, `rungs`, `size`, `skew` | `[strategy]` · **discretionary** |
+| **allocator** | `Budget` | `max_levels`, `max_notional` | `[budget]` · **discretionary** |
+| **risk** | `Limits` | `price_band_bps`, `max_level_qty`, `max_level_notional`, `q_max` | `[risk]` · **discretionary** |
+| **oms** | `Oms` | `price_tol`, `qty_tol` | `[oms]` · **discretionary** |
+| **signal/substrate** | `SubstrateConfig` | `levels`, `rho`, vpin buckets, `vpin_window`, 3× halflife, `ofi_window` | `calibration.toml` · **fitted (research)** |
+| **engine/control** | `DeadMan` | `enabled`, `lead_ms`, `refresh_secs` | `[dead_man]` · **derived** (HL idle timeout) |
+| **universe** | `coins` | the quoted set | `coins` · **discretionary** (risk-reviewed) |
+
+The **fee-relevant** subset is small: `half`/`step` (edge captured per round-trip) and
+`price_tol`/`qty_tol` (requote churn). Those four decide whether realized spread clears ~2× maker fee.
+
+```mermaid
+%%{init: {'flowchart': {'rankSpacing': 40, 'nodeSpacing': 22}}}%%
+flowchart LR
+    research(["research crate"]):::kResearch
+
+    subgraph disc["trade.toml — discretionary (operator policy)"]
+        direction TB
+        s_strat["[strategy]"]:::kApp
+        s_budget["[budget]"]:::kApp
+        s_risk["[risk]"]:::kApp
+        s_oms["[oms]"]:::kApp
+        s_dead["[dead_man]"]:::kApp
+        s_coins["coins"]:::kApp
+    end
+
+    subgraph fit["calibration.toml — fitted (research-owned)"]
+        direction TB
+        c_ml["[multi_level]"]:::kApp
+        c_sh["[sigma_halflife_secs]"]:::kApp
+        c_w["[windows]"]:::kApp
+        c_vb["[vpin_bucket_usd]"]:::kApp
+    end
+
+    mm("MmParams · half/step/rungs/size/skew"):::kDecide
+    bud("Budget · max_levels/max_notional"):::kDecide
+    lim("Limits · band/qty/notional/q_max"):::kDecide
+    oms("Oms · price_tol/qty_tol"):::kExec
+    sub("SubstrateConfig · levels/rho/vpin/halflives/ofi"):::kSub
+    dms("DeadMan · enabled/lead/refresh"):::kEngine
+    uni("universe set"):::kApp
+
+    s_strat --> mm
+    s_budget --> bud
+    s_risk --> lim
+    s_oms --> oms
+    s_dead --> dms
+    s_coins --> uni
+    c_ml --> sub
+    c_sh --> sub
+    c_w --> sub
+    c_vb --> sub
+
+    research -->|"fits / emits"| fit
+
+    classDef kBase fill:#e3e6ea,stroke:#5f6368,color:#102a43;
+    classDef kSub fill:#b2dfdb,stroke:#00897b,color:#102a43;
+    classDef kVenue fill:#d1c4e9,stroke:#5e35b1,color:#102a43;
+    classDef kDecide fill:#c8e6c9,stroke:#2e7d32,color:#102a43;
+    classDef kExec fill:#ffe0b2,stroke:#ef6c00,color:#102a43;
+    classDef kEngine fill:#bbdefb,stroke:#1565c0,color:#102a43;
+    classDef kSim fill:#f8bbd0,stroke:#c2185b,color:#102a43;
+    classDef kApp fill:#fff3b0,stroke:#f9a825,color:#102a43;
+    classDef kResearch fill:#d7ccc8,stroke:#6d4c41,color:#3e2723;
+    classDef kHot stroke-width:3px;
+    classDef kGhost stroke-dasharray:4 3;
+```
+
+The `research → calibration.toml` edge is the point: the fitted file is **generated**, closing the
+loop to the parity story (CONVENTIONS §5.8). Discretionary knobs have no such upstream — a human owns
+them.

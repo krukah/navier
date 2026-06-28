@@ -11,7 +11,7 @@ use crate::inventory_view::InventoryView;
 use crate::mm::MmParams;
 
 /// A [`Strategy`] that rests a maker ladder centered on the inventory-skewed reservation price
-/// `r = microprice − skew·q`: `levels` rungs per side at `r ± (half_spread + i·step)`, each sized
+/// `r = microprice − skew·q`: `rungs` per side at `r ± (half + i·step)`, each sized
 /// `size`, all `Alo` (MARKET_MAKING §1.2, §5.2). The skew leans quotes to mean-revert inventory
 /// (`skew = 0` recovers the symmetric ladder). It is **not yet calibrated**: the skew is linear,
 /// not the GLFT `q·σ·c2` form, and there is no adverse-selection widening. Full GLFT replaces the
@@ -51,12 +51,13 @@ impl Strategy for MicroPricer {
             let q = inv.position(asset).as_f64();
             let r = micro - self.params.skew().as_f64() * q;
             let anchor = (r * 1e8) as i64;
-            for i in 0..self.params.levels() as i64 {
-                let offset =
-                    self.params.half_spread().mantissa() + i * self.params.step().mantissa();
+            'rungs: for i in 0..self.params.rungs() as i64 {
+                let offset = self.params.half().mantissa() + i * self.params.step().mantissa();
                 let bid = anchor - offset;
+                let ask = anchor + offset;
+                // degenerate price; risk would veto it anyway
                 if bid <= 0 {
-                    continue; // degenerate price; risk would veto it anyway
+                    continue 'rungs;
                 }
                 let size = self.params.size();
                 out.push(QuoteIntent::new(
@@ -69,7 +70,7 @@ impl Strategy for MicroPricer {
                     self.id(),
                     asset,
                     Side::Ask,
-                    Exec::new(Pxx::from_mantissa(anchor + offset), size),
+                    Exec::new(Pxx::from_mantissa(ask), size),
                 ));
             }
         }

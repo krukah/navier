@@ -15,9 +15,9 @@ coins = ["ETH"]
 
 # The MM quote ladder (Micropricer / MmParams).
 [strategy]
-half_spread = 0.1    # nearest rung this far off the reservation price (price units = USDC) — ~touch on ETH
+half = 0.1    # nearest rung this far off the reservation price (price units = USDC) — ~touch on ETH
 step        = 0.1    # each deeper rung this much further out (ETH ticks at 0.1 near $1500)
-levels      = 3      # rungs per side
+rungs       = 3      # rungs per side (distinct from substrate book-levels in calibration.toml)
 size        = 0.008  # per-rung size (ETH) — ≈ $12 at $1500, above the $10 min-notional
 skew        = 1.0    # inventory lean: ladder centers on microprice − skew·position. 0 = symmetric;
                      # nonzero mean-reverts inventory (USDC shift per 1 ETH of signed position)
@@ -37,7 +37,7 @@ inventory_cap      = 0.066     # |position| cap per instrument (ETH) ≈ $100 �
 # Believed-vs-target no-churn band (the OMS) — drift under this is left resting (conserves queue).
 [oms]
 price_tol = 0.5      # leave an order alone unless its target moves > $0.50
-size_tol  = 0.001
+qty_tol  = 0.001
 
 # The scheduleCancel dead-man's switch — cancel-all if the process dies (HYPERLIQUID §10).
 [dead_man]

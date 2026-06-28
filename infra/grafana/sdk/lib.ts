@@ -1,7 +1,7 @@
 // Shared dashboard helpers — the DRY layer, ported from navier.libsonnet to the Grafana Foundation
 // SDK (TypeScript). Same house language: true-black, semantic-neon, density over chrome, and a
 // gap-free layout combinator (stack/lane/cell/section). One toolchain with the Pulumi/AWS IaC.
-import { DashboardBuilder, DashboardLinkBuilder, ThresholdsConfigBuilder, QueryVariableBuilder, FieldColorBuilder, ThresholdsMode, FieldColorModeId } from '@grafana/grafana-foundation-sdk/dashboard';
+import { DashboardBuilder, DashboardLinkBuilder, ThresholdsConfigBuilder, QueryVariableBuilder, FieldColorBuilder, ThresholdsMode, FieldColorModeId, DashboardCursorSync } from '@grafana/grafana-foundation-sdk/dashboard';
 import type { DynamicConfigValue, Panel } from '@grafana/grafana-foundation-sdk/dashboard';
 import type { Builder } from '@grafana/grafana-foundation-sdk/cog';
 import * as timeseries from '@grafana/grafana-foundation-sdk/timeseries';
@@ -175,6 +175,8 @@ export const stack = (items: (Lane | Section)[]): PanelB[] => {
 // ── Dashboard base + the $coin variable.
 export const dashboard = (uid: string, title: string, from: string, to = 'now', refresh = '5s') =>
   new DashboardBuilder(title).uid(uid).tags(['navier']).refresh(refresh).time({ from, to })
+    // Shared crosshair: hovering any panel draws the same vertical time marker across every chart.
+    .tooltip(DashboardCursorSync.Crosshair)
     .link(new DashboardLinkBuilder('navier').type('dashboards' as any).tags(['navier']).asDropdown(true).includeVars(true).keepTime(true).icon('external link'));
 
 export const coinVar = () =>

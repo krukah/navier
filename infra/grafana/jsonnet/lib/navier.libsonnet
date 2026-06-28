@@ -230,4 +230,74 @@ local g = import 'github.com/grafana/grafonnet/gen/grafonnet-latest/main.libsonn
     + g.panel.row.withCollapsed(collapsed)
     + (if panels == [] then {} else g.panel.row.withPanels(panels))
   ),
+
+  // ── The Tape, formatted: fills as a table (Time · Side · Px · Size · Fee) rather than raw JSON.
+  // Loki filters to fill lines; two extractFields parse the nested json into columns; organize keeps
+  // and renames the ones we want; Side is colour-mapped BID green / ASK red. `lokiExpr` selects the
+  // rows (default: fills). A first cut — iterate columns/colours against the reference.
+  tape(title, description, lokiExpr):: (
+    g.panel.table.new(title)
+    + g.panel.table.panelOptions.withDescription(description)
+    + g.panel.table.queryOptions.withDatasource('loki', $.loki)
+    + g.panel.table.queryOptions.withTargets([$.lokiTarget(lokiExpr)])
+    + {
+      options: { showHeader: true, cellHeight: 'sm', footer: { show: false } },
+      transformations: [
+        { id: 'extractFields', options: { source: 'Line', format: 'json' } },
+        { id: 'extractFields', options: { source: 'fields', format: 'json' } },
+        { id: 'organize', options: {
+          excludeByName: { Line: true, labels: true, tsNs: true, id: true, timestamp: true, level: true, fields: true, target: true, message: true, asset: true },
+          indexByName: { Time: 0, side: 1, px: 2, qty: 3, fee: 4 },
+          renameByName: { side: 'Side', px: 'Px', qty: 'Size', fee: 'Fee' },
+        } },
+      ],
+      fieldConfig: {
+        defaults: { custom: { align: 'left', filterable: true } },
+        overrides: [
+          { matcher: { id: 'byName', options: 'Side' }, properties: [
+            { id: 'mappings', value: [{ type: 'value', options: {
+              Bid: { text: 'BID', color: $.c.green, index: 0 },
+              Ask: { text: 'ASK', color: $.c.red, index: 1 },
+            } }] },
+            { id: 'custom.cellOptions', value: { type: 'color-text' } },
+          ] },
+          { matcher: { id: 'byName', options: 'Px' }, properties: [{ id: 'unit', value: 'currencyUSD' }] },
+          { matcher: { id: 'byName', options: 'Fee' }, properties: [{ id: 'unit', value: 'currencyUSD' }, { id: 'decimals', value: 6 }] },
+        ],
+      },
+    }
+  ),
+
+  // ── Layout combinator: gap-free by construction. Build the body from vertically-stacked bands;
+  // each band has a height and a list of cells whose widths sum to 24. The combinator assigns every
+  // gridPos — panels are authored WITHOUT coordinates (pass `n.ph`), so a gap or overlap is
+  // impossible to express. `section(title)` is a full-width row header (height 1).
+  ph:: { h: 0, w: 0, x: 0, y: 0 },  // placeholder gridPos for layout-managed panels
+  cell(w, panel):: { w: w, panel: panel },
+  lane(h, cells):: { h: h, cells: cells },  // one horizontal band of cells, height `h`
+  section(title):: { section: true, title: title },
+  stack(items):: std.foldl(
+    function(acc, it)
+      if std.objectHas(it, 'section') then
+        acc {
+          y: acc.y + 1,
+          panels: acc.panels + [
+            g.panel.row.new(it.title)
+            + g.panel.row.withCollapsed(false)
+            + g.panel.row.withGridPos({ h: 1, w: 24, x: 0, y: acc.y }),
+          ],
+        }
+      else
+        local placed = std.foldl(
+          function(r, c) r {
+            x: r.x + c.w,
+            panels: r.panels + [c.panel { gridPos: { h: it.h, w: c.w, x: r.x, y: acc.y } }],
+          },
+          it.cells,
+          { x: 0, panels: [] },
+        );
+        acc { y: acc.y + it.h, panels: acc.panels + placed.panels },
+    items,
+    { y: 0, panels: [] },
+  ).panels,
 }

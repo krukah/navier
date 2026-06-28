@@ -87,9 +87,9 @@ position network="testnet":
 lint-layout:
     @python3 scripts/one_type_per_file.py
 
-# compile the Grafonnet dashboards → infra/grafana/dashboards/*.json (needs jsonnet + jb)
+# compile the TypeScript dashboards (Grafana Foundation SDK) → infra/grafana/dashboards/*.json
 dash:
-    cd infra/grafana/jsonnet && jb install && ./build.sh
+    cd infra/grafana/sdk && npm ci && npm run build
 
 # fail if the committed dashboard JSON is stale vs its Grafonnet source (CI drift gate)
 dash-check: dash

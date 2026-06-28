@@ -1,320 +1,314 @@
 {
-   "links": [
-      {
-         "asDropdown": true,
-         "icon": "external link",
-         "includeVars": true,
-         "keepTime": true,
-         "tags": [
-            "navier"
-         ],
-         "title": "navier",
-         "type": "dashboards"
-      }
-   ],
-   "panels": [
-      {
-         "datasource": {
-            "type": "datasource",
-            "uid": "-- Mixed --"
-         },
-         "description": "Market mid (amber line) with our fills as points where they executed: buys green, sells red. Buy markers below mid / sell markers above mid = capturing spread; the inverse = adverse fills.",
-         "fieldConfig": {
-            "defaults": {
-               "custom": {
-                  "drawStyle": "points",
-                  "lineWidth": 0,
-                  "pointSize": 7,
-                  "showPoints": "always",
-                  "spanNulls": false
-               },
-               "decimals": 2,
-               "unit": "locale"
-            },
-            "overrides": [
-               {
-                  "matcher": {
-                     "id": "byName",
-                     "options": "mid"
-                  },
-                  "properties": [
-                     {
-                        "id": "color",
-                        "value": {
-                           "fixedColor": "#FFB000",
-                           "mode": "fixed"
-                        }
-                     },
-                     {
-                        "id": "custom.drawStyle",
-                        "value": "line"
-                     },
-                     {
-                        "id": "custom.lineWidth",
-                        "value": 1
-                     },
-                     {
-                        "id": "custom.fillOpacity",
-                        "value": 0
-                     },
-                     {
-                        "id": "custom.showPoints",
-                        "value": "never"
-                     },
-                     {
-                        "id": "custom.spanNulls",
-                        "value": true
-                     }
-                  ]
-               },
-               {
-                  "matcher": {
-                     "id": "byName",
-                     "options": "buys"
-                  },
-                  "properties": [
-                     {
-                        "id": "color",
-                        "value": {
-                           "fixedColor": "#00E676",
-                           "mode": "fixed"
-                        }
-                     },
-                     {
-                        "id": "custom.pointSize",
-                        "value": 10
-                     }
-                  ]
-               },
-               {
-                  "matcher": {
-                     "id": "byName",
-                     "options": "sells"
-                  },
-                  "properties": [
-                     {
-                        "id": "color",
-                        "value": {
-                           "fixedColor": "#FF1744",
-                           "mode": "fixed"
-                        }
-                     },
-                     {
-                        "id": "custom.pointSize",
-                        "value": 10
-                     }
-                  ]
-               }
-            ]
-         },
-         "gridPos": {
-            "h": 15,
-            "w": 24,
-            "x": 0,
-            "y": 0
-         },
-         "pluginVersion": "v11.4.0",
-         "targets": [
-            {
-               "datasource": {
-                  "type": "prometheus",
-                  "uid": "prometheus"
-               },
-               "expr": "navier_bbo_mid_px{service=\"navier\"}",
-               "legendFormat": "mid",
-               "refId": "A"
-            },
-            {
-               "datasource": {
-                  "type": "loki",
-                  "uid": "loki"
-               },
-               "expr": "last_over_time({service=\"navier\"} | json msg=\"fields.message\", side=\"fields.side\", px=\"fields.px\" | msg=\"fill\" | side=\"Bid\" | unwrap px [$__interval])",
-               "legendFormat": "buys",
-               "queryType": "range",
-               "refId": "B"
-            },
-            {
-               "datasource": {
-                  "type": "loki",
-                  "uid": "loki"
-               },
-               "expr": "last_over_time({service=\"navier\"} | json msg=\"fields.message\", side=\"fields.side\", px=\"fields.px\" | msg=\"fill\" | side=\"Ask\" | unwrap px [$__interval])",
-               "legendFormat": "sells",
-               "queryType": "range",
-               "refId": "C"
-            }
-         ],
-         "title": "Executions on the tape (mid · buys · sells)",
-         "type": "timeseries"
+  "timezone": "browser",
+  "editable": true,
+  "graphTooltip": 0,
+  "fiscalYearStartMonth": 0,
+  "schemaVersion": 39,
+  "templating": {},
+  "annotations": {},
+  "title": "Executions",
+  "uid": "navier-executions",
+  "tags": [
+    "navier"
+  ],
+  "refresh": "5s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "links": [
+    {
+      "title": "navier",
+      "type": "dashboards",
+      "icon": "external link",
+      "tooltip": "",
+      "tags": [
+        "navier"
+      ],
+      "asDropdown": true,
+      "targetBlank": false,
+      "includeVars": true,
+      "keepTime": true
+    }
+  ],
+  "panels": [
+    {
+      "type": "timeseries",
+      "transparent": false,
+      "repeatDirection": "h",
+      "title": "Executions on the tape (mid · buys · sells)",
+      "description": "Market mid (amber line) with our fills as points where they executed: buys green, sells red. Buy markers below mid / sell markers above mid = capturing spread; the inverse = adverse fills.",
+      "datasource": {
+        "type": "datasource",
+        "uid": "-- Mixed --"
       },
-      {
-         "datasource": {
+      "fieldConfig": {
+        "defaults": {
+          "unit": "locale",
+          "custom": {
+            "drawStyle": "points",
+            "showPoints": "always",
+            "pointSize": 7,
+            "lineWidth": 0,
+            "spanNulls": false
+          },
+          "decimals": 2
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "mid"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FFB000"
+                }
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "line"
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "never"
+              },
+              {
+                "id": "custom.spanNulls",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "buys"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#00E676"
+                }
+              },
+              {
+                "id": "custom.pointSize",
+                "value": 10
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "sells"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FF1744"
+                }
+              },
+              {
+                "id": "custom.pointSize",
+                "value": 10
+              }
+            ]
+          }
+        ]
+      },
+      "targets": [
+        {
+          "expr": "navier_bbo_mid_px{service=\"navier\"}",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "mid"
+        },
+        {
+          "expr": "last_over_time({service=\"navier\"} | json msg=\"fields.message\", side=\"fields.side\", px=\"fields.px\" | msg=\"fill\" | side=\"Bid\" | unwrap px [$__interval])",
+          "refId": "B",
+          "datasource": {
             "type": "loki",
             "uid": "loki"
-         },
-         "description": "Every fill: side (BID green / ASK red), price, size, fee. Newest on top.",
-         "fieldConfig": {
-            "defaults": {
-               "custom": {
-                  "align": "left",
-                  "filterable": true
-               }
-            },
-            "overrides": [
-               {
-                  "matcher": {
-                     "id": "byName",
-                     "options": "Side"
-                  },
-                  "properties": [
-                     {
-                        "id": "mappings",
-                        "value": [
-                           {
-                              "options": {
-                                 "Ask": {
-                                    "color": "#FF1744",
-                                    "index": 1,
-                                    "text": "ASK"
-                                 },
-                                 "Bid": {
-                                    "color": "#00E676",
-                                    "index": 0,
-                                    "text": "BID"
-                                 }
-                              },
-                              "type": "value"
-                           }
-                        ]
-                     },
-                     {
-                        "id": "custom.cellOptions",
-                        "value": {
-                           "type": "color-text"
-                        }
-                     }
-                  ]
-               },
-               {
-                  "matcher": {
-                     "id": "byName",
-                     "options": "Px"
-                  },
-                  "properties": [
-                     {
-                        "id": "unit",
-                        "value": "locale"
-                     },
-                     {
-                        "id": "decimals",
-                        "value": 2
-                     }
-                  ]
-               },
-               {
-                  "matcher": {
-                     "id": "byName",
-                     "options": "Fee"
-                  },
-                  "properties": [
-                     {
-                        "id": "unit",
-                        "value": "currencyUSD"
-                     },
-                     {
-                        "id": "decimals",
-                        "value": 6
-                     }
-                  ]
-               }
-            ]
-         },
-         "gridPos": {
-            "h": 10,
-            "w": 24,
-            "x": 0,
-            "y": 15
-         },
-         "options": {
-            "cellHeight": "sm",
-            "footer": {
-               "show": false
-            },
-            "showHeader": true
-         },
-         "pluginVersion": "v11.4.0",
-         "targets": [
-            {
-               "datasource": {
-                  "type": "loki",
-                  "uid": "loki"
-               },
-               "expr": "{service=\"navier\"} | json | fields_message=\"fill\"",
-               "queryType": "range",
-               "refId": "A"
-            }
-         ],
-         "title": "Tape (fills)",
-         "transformations": [
-            {
-               "id": "extractFields",
-               "options": {
-                  "format": "json",
-                  "source": "Line"
-               }
-            },
-            {
-               "id": "extractFields",
-               "options": {
-                  "format": "json",
-                  "source": "fields"
-               }
-            },
-            {
-               "id": "organize",
-               "options": {
-                  "excludeByName": {
-                     "Line": true,
-                     "asset": true,
-                     "fields": true,
-                     "id": true,
-                     "labels": true,
-                     "level": true,
-                     "message": true,
-                     "target": true,
-                     "timestamp": true,
-                     "tsNs": true
-                  },
-                  "indexByName": {
-                     "Time": 0,
-                     "fee": 4,
-                     "px": 2,
-                     "qty": 3,
-                     "side": 1
-                  },
-                  "renameByName": {
-                     "fee": "Fee",
-                     "px": "Px",
-                     "qty": "Size",
-                     "side": "Side"
-                  }
-               }
-            }
-         ],
-         "type": "table"
+          },
+          "legendFormat": "buys"
+        },
+        {
+          "expr": "last_over_time({service=\"navier\"} | json msg=\"fields.message\", side=\"fields.side\", px=\"fields.px\" | msg=\"fill\" | side=\"Ask\" | unwrap px [$__interval])",
+          "refId": "C",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "legendFormat": "sells"
+        }
+      ],
+      "gridPos": {
+        "h": 15,
+        "w": 24,
+        "x": 0,
+        "y": 0
       }
-   ],
-   "refresh": "5s",
-   "schemaVersion": 39,
-   "tags": [
-      "navier"
-   ],
-   "time": {
-      "from": "now-1h",
-      "to": "now"
-   },
-   "timezone": "",
-   "title": "Executions",
-   "uid": "navier-executions"
+    },
+    {
+      "type": "table",
+      "transparent": false,
+      "repeatDirection": "h",
+      "title": "Tape (fills)",
+      "description": "Every fill: side (BID green / ASK red), price, size, fee. Newest on top.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "targets": [
+        {
+          "expr": "{service=\"navier\"} | json | fields_message=\"fill\"",
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          }
+        }
+      ],
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "Line",
+            "format": "json"
+          }
+        },
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "fields",
+            "format": "json"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Line": true,
+              "labels": true,
+              "tsNs": true,
+              "id": true,
+              "timestamp": true,
+              "level": true,
+              "fields": true,
+              "target": true,
+              "message": true,
+              "asset": true
+            },
+            "indexByName": {
+              "Time": 0,
+              "side": 1,
+              "px": 2,
+              "qty": 3,
+              "fee": 4
+            },
+            "renameByName": {
+              "side": "Side",
+              "px": "Px",
+              "qty": "Size",
+              "fee": "Fee"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Side"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "Bid": {
+                        "text": "BID",
+                        "color": "#00E676",
+                        "index": 0
+                      },
+                      "Ask": {
+                        "text": "ASK",
+                        "color": "#FF1744",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Px"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "locale"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Fee"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "currencyUSD"
+              },
+              {
+                "id": "decimals",
+                "value": 6
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 15
+      }
+    }
+  ]
 }

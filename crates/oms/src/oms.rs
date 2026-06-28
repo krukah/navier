@@ -22,19 +22,19 @@ use crate::resting_order::RestingOrder;
 pub struct Oms {
     believed: BTreeMap<Cloid, RestingOrder>,
     next_cloid: u128,
-    px_tol: i64,
+    pxx_tol: i64,
     sz_tol: i64,
 }
 
 impl Oms {
-    /// An OMS with no believed orders and the no-churn tolerance band `(px_tol, sz_tol)` — a
+    /// An OMS with no believed orders and the no-churn tolerance band `(pxx_tol, sz_tol)` — a
     /// matched level within both bands is left untouched (OMS §4.1; non-zero by design, else
     /// the book churns on every microprice tick). Tolerances are injected config.
-    pub fn new(px_tol: Pxx, sz_tol: Qty) -> Self {
+    pub fn new(pxx_tol: Pxx, sz_tol: Qty) -> Self {
         Self {
             believed: BTreeMap::new(),
             next_cloid: 0,
-            px_tol: px_tol.mantissa(),
+            pxx_tol: pxx_tol.mantissa(),
             sz_tol: sz_tol.mantissa(),
         }
     }
@@ -161,7 +161,7 @@ impl Oms {
     fn in_band(&self, target: TargetLevel, order: RestingOrder) -> bool {
         let dpx = (target.price().mantissa() - order.exec().price().mantissa()).abs();
         let dsz = (target.qty().mantissa() - order.exec().qty().mantissa()).abs();
-        dpx <= self.px_tol && dsz <= self.sz_tol
+        dpx <= self.pxx_tol && dsz <= self.sz_tol
     }
 
     fn alloc_cloid(&mut self) -> Cloid {

@@ -119,13 +119,13 @@ diff(target_book, believed) -> OrderPlan
       (D) matched, within tolerance band                       → NO-OP  (leave the resting order alone)
 ```
 
-Case **(D)** is the steady-state common path and the whole point of the **no-churn tolerance band**: a resting order whose price _and_ size are within `(px_tol, sz_tol)` of the target level is **left untouched**. We do **not** cancel/replace it. This:
+Case **(D)** is the steady-state common path and the whole point of the **no-churn tolerance band**: a resting order whose price _and_ size are within `(pxx_tol, sz_tol)` of the target level is **left untouched**. We do **not** cancel/replace it. This:
 
 - **conserves queue position** — a requote loses time priority; an untouched order keeps it (and HL has no public queue feed, [./venue/HYPERLIQUID.md](./venue/HYPERLIQUID.md) §2.1, so we cannot even see what we'd be giving up);
 - **conserves the open-order and rate-limit budget** — the cheapest action is the one not sent;
 - **absorbs upstream micro-jitter** — MM recomputes a ladder every tick ([./strategy/MARKET_MAKING.md](./strategy/MARKET_MAKING.md) §requote) but quantizes its output; the OMS tolerance band is the second, authoritative hysteresis that turns "materially different ladder" into "actually worth a wire action." The two bands compose: MM's `requote_eps` is the strategy's hint; the OMS band is the budget-aware floor.
 
-`px_tol`/`sz_tol` are per-instrument config (lot-/tick-scaled), **deferred** (Open questions). They are _not_ zero: zero tolerance churns the book on every microprice tick and burns the budget for nothing.
+`pxx_tol`/`sz_tol` are per-instrument config (lot-/tick-scaled), **deferred** (Open questions). They are _not_ zero: zero tolerance churns the book on every microprice tick and burns the budget for nothing.
 
 ### 4.2 `batchModify` preference and coalescing
 
@@ -162,7 +162,7 @@ pub struct CancelAction { pub cloid: Cloid }                              // can
 
 // THE diff signature (illustrative):
 // fn diff(&mut self, approved: &TargetBook, budget: &BudgetView, now: EngineTime) -> Option<OrderPlan>
-//   None  ⇒ target already satisfied within (px_tol, sz_tol) for every instrument — the no-churn steady state.
+//   None  ⇒ target already satisfied within (pxx_tol, sz_tol) for every instrument — the no-churn steady state.
 ```
 
 ## 5. Throttling / rate-budget integration
@@ -199,7 +199,7 @@ Believed state is a cache; the **venue is authoritative**. The diff is fast but 
 
 > **Implemented (live `trade`, 2026-06).** Continuous reconcile is **partially** live: `on_fill` (from `userFills`, ingress ring) shrinks/drops the believed order; `on_reject` (venue post-response → a dedicated **feedback ring**) drops an order the venue refused so the diff re-places its rung. The book is cleared authoritatively at lifecycle edges — `openOrders` → cancel on **startup** and **graceful shutdown** ([./RUNTIME.md](./RUNTIME.md) §8). Cloids are seeded per session from the wall clock so they cannot collide with a prior run's orders.
 >
-> **Still deferred — the periodic / on-reconnect snapshot reconcile** (re-seed the `InventoryView` from `clearinghouseState`, adopt/cancel from `openOrders`). The gap bites on **reconnect**: `userFills` re-sends a since-disconnect snapshot, but navier currently **skips every `isSnapshot` batch** (otherwise the *initial* connect would double-count all pre-session history), so fills landing mid-disconnect are missed until this reconcile lands — observed live as believed-vs-venue inventory drift + `Cannot modify canceled or filled order` churn (self-healed by `on_reject`, but wasteful). This is the top robustness follow-up.
+> **Still deferred — the periodic / on-reconnect snapshot reconcile** (re-seed the `InventoryView` from `clearinghouseState`, adopt/cancel from `openOrders`). The gap bites on **reconnect**: `userFills` re-sends a since-disconnect snapshot, but navier currently **skips every `isSnapshot` batch** (otherwise the _initial_ connect would double-count all pre-session history), so fills landing mid-disconnect are missed until this reconcile lands — observed live as believed-vs-venue inventory drift + `Cannot modify canceled or filled order` churn (self-healed by `on_reject`, but wasteful). This is the top robustness follow-up.
 
 ### 6.1 Cold-start / restart recovery
 
@@ -231,7 +231,7 @@ The OMS is the **last check**, not the primary mechanism: as a defense-in-depth 
 
 Deferred decisions and unverified external facts (each **TODO-VERIFY** names what to confirm before the dependent code is written, per [ADR-0004](./DECISIONS.md#adr-0004)).
 
-- **No-churn tolerance band values** — `px_tol`/`sz_tol` per instrument (§4.1) are deferred to calibration: too tight churns the book and burns IP weight; too loose leaves stale, adversely-selected quotes resting. Tied to MM's `requote_eps` ([./strategy/MARKET_MAKING.md](./strategy/MARKET_MAKING.md)) and the rate-limit cost model (§4.3). Calibrate in research/sim ([./RESEARCH.md](./RESEARCH.md)).
+- **No-churn tolerance band values** — `pxx_tol`/`sz_tol` per instrument (§4.1) are deferred to calibration: too tight churns the book and burns IP weight; too loose leaves stale, adversely-selected quotes resting. Tied to MM's `requote_eps` ([./strategy/MARKET_MAKING.md](./strategy/MARKET_MAKING.md)) and the rate-limit cost model (§4.3). Calibrate in research/sim ([./RESEARCH.md](./RESEARCH.md)).
 - **Requote cadence** — how often the diff is _allowed_ to emit a requote for a level, independent of the tolerance band (a minimum inter-requote interval per `cloid` to bound churn under a noisy microprice). Interacts with `Urgency` and egress backpressure (§5). Deferred.
 - **Reconcile interval** — the cadence of the periodic authoritative snapshot reconcile (§6) trades staleness risk against `info`-query IP weight ([./venue/HYPERLIQUID.md](./venue/HYPERLIQUID.md) §7.1, [./RISK.md](./RISK.md) Open questions). Open: fixed interval vs event-triggered (on pending-ack timeout / divergence), and whether to lean on `webData2`/`webData3` push instead of polling (**TODO-VERIFY** webData schema). Deferred.
 - **Restart adoption policy** — adopt recognizable navier orders vs cancel-all-and-requote on cold/warm start (§6.1). Default conservative (cancel-all), made safe by the dead-man's switch; aggressive adoption (preserve queue position) requires a trusted/persisted `cloid → intended level` mapping. Deferred.

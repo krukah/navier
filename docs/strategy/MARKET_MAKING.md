@@ -73,7 +73,7 @@ Reading it:
 
 - **Base half-spread** = `c1 + (1/2)*sigma*c2`, independent of inventory. Note `c1 = (1/gamma)ln(1+gamma/k)` is exactly AS's inventory-free **half**-spread: AS's _total_ inventory-free spread is `(2/gamma)ln(1+gamma/k)`, whose half is `(1/gamma)ln(1+gamma/k) = c1` — the factor-of-two is intentional (guard it against an edit that drops the 2), and the two models agree on the inventory-free piece.
 - **Inventory skew** = `sigma*c2` per unit of `q`. Quotes shift _linearly_ in inventory, with **no `T-t` term** — spreads and skew are time-stationary and depend only on `q`, `sigma`, and the calibrated `(A, k, gamma)`. This is the property an always-on MM needs.
-- Equivalently, the reservation price the ladder centers on is `r = P^micro - q * sigma * c2`, and the symmetric half-spread around it is `c1 + (1/2)*sigma*c2`. The bid sits at `r - half_spread`, the ask at `r + half_spread`.
+- Equivalently, the reservation price the ladder centers on is `r = P^micro - q * sigma * c2`, and the symmetric half-spread around it is `c1 + (1/2)*sigma*c2`. The bid sits at `r - half`, the ask at `r + half`.
 
 `c2` is cross-checked against the `hftbacktest` GLFT tutorial, which mirrors the paper. The precise asymptotic constant in the paper's simpler limit (`delta ~ 1/k + gamma*sigma^2/(2A)`) was **not** extracted from arXiv:1105.3115 directly — see Open questions, marked **TODO-VERIFY**.
 
@@ -264,7 +264,7 @@ All parameters are per-`AssetId` (keyed by the config-driven universe, [ADR-0005
 | `gamma`        | risk aversion (GLFT)              | calibrated               | `1e-4 .. 1e-1`, instrument- and capital-scaled; higher → wider + more skew. **TODO-VERIFY**               |
 | `A`            | base order-arrival intensity      | calibrated from fills/L2 | fit from `lambda(delta)=A*exp(-k*delta)`. **TODO-VERIFY**                                                 |
 | `k` (`kappa`)  | fill-prob decay vs depth          | calibrated from fills/L2 | higher → quote tighter. **TODO-VERIFY**                                                                   |
-| `sigma`        | volatility estimate               | **`signal`**      | not an MM param; produced on `sigma_window` (below)                                                       |
+| `sigma`        | volatility estimate               | **`signal`**             | not an MM param; produced on `sigma_window` (below)                                                       |
 | `sigma_window` | vol estimation window             | config (signal)          | e.g. EWMA half-life `~5s .. 5min` per horizon; defined in [../SIGNALS.md](../SIGNALS.md). **TODO-VERIFY** |
 | `c1`, `c2`     | derived half-spread / skew coeffs | derived                  | computed from `(gamma, A, k, sigma)`; not free params                                                     |
 
@@ -272,16 +272,16 @@ All parameters are per-`AssetId` (keyed by the config-driven universe, [ADR-0005
 
 ### 5.2 Spread, ladder, sizing
 
-| Param           | Meaning                                | Source            | Starting range / note                                                                                                            |
-| --------------- | -------------------------------------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `half_floor`    | min half-spread (ticks)                | config            | `≥` expected maker-economics breakeven; conservative until maker fee sign confirmed. **TODO-VERIFY**                             |
-| `N`             | ladder levels per side                 | config            | `1 .. 5` to start                                                                                                                |
-| `step`          | inter-level spacing                    | config/calibrated | in ticks or `fraction*sigma`; `0.25 .. 1.0 * half` to start. **TODO-VERIFY**                                                     |
-| `base_size`     | size at touch                          | config            | from per-instrument capital share + `≥ $10` min-notional                                                                         |
-| `size_curve`    | size vs depth                          | config/calibrated | flat / front- / back-loaded                                                                                                      |
+| Param           | Meaning                                | Source            | Starting range / note                                                                                                     |
+| --------------- | -------------------------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `half_floor`    | min half-spread (ticks)                | config            | `≥` expected maker-economics breakeven; conservative until maker fee sign confirmed. **TODO-VERIFY**                      |
+| `N`             | ladder levels per side                 | config            | `1 .. 5` to start                                                                                                         |
+| `step`          | inter-level spacing                    | config/calibrated | in ticks or `fraction*sigma`; `0.25 .. 1.0 * half` to start. **TODO-VERIFY**                                              |
+| `base_size`     | size at touch                          | config            | from per-instrument capital share + `≥ $10` min-notional                                                                  |
+| `size_curve`    | size vs depth                          | config/calibrated | flat / front- / back-loaded                                                                                               |
 | `max_inventory` | soft skew-saturation bound (units)     | config            | a _fraction_ of the hard `risk` per-instrument limit ([../RISK.md](../RISK.md) §3.1) so skew saturates before risk vetoes |
-| `skew_max`      | skew saturation cap (price)            | derived/config    | bounds `q*sigma*c2`                                                                                                              |
-| `target_q`      | desired inventory (`target_inventory`) | config            | default `0`; nonzero only via explicit operator/inventory-target override (carry tilt is composed, not set here)                 |
+| `skew_max`      | skew saturation cap (price)            | derived/config    | bounds `q*sigma*c2`                                                                                                       |
+| `target_q`      | desired inventory (`target_inventory`) | config            | default `0`; nonzero only via explicit operator/inventory-target override (carry tilt is composed, not set here)          |
 
 ### 5.3 Requote hysteresis
 

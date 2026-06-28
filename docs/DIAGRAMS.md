@@ -694,48 +694,47 @@ The **fee-relevant** subset is small: `half`/`step` (edge captured per round-tri
 `price_tol`/`qty_tol` (requote churn). Those four decide whether realized spread clears ~2× maker fee.
 
 ```mermaid
-%%{init: {'flowchart': {'rankSpacing': 40, 'nodeSpacing': 22}}}%%
+%%{init: {'flowchart': {'rankSpacing': 80, 'nodeSpacing': 14}}}%%
 flowchart LR
-    research(["research crate"]):::kResearch
-
-    subgraph disc["trade.toml — discretionary (operator policy)"]
+    subgraph fit["calibration.toml — fitted · research-owned"]
         direction TB
-        s_strat["[strategy]"]:::kApp
-        s_budget["[budget]"]:::kApp
-        s_risk["[risk]"]:::kApp
-        s_oms["[oms]"]:::kApp
-        s_dead["[dead_man]"]:::kApp
-        s_coins["coins"]:::kApp
+        c_ml["[multi_level]"]:::kSub
+        c_sh["[sigma_halflife_secs]"]:::kSub
+        c_w["[windows]"]:::kSub
+        c_vb["[vpin_bucket_usd]"]:::kSub
     end
 
-    subgraph fit["calibration.toml — fitted (research-owned)"]
+    subgraph disc["trade.toml — discretionary · operator policy"]
         direction TB
-        c_ml["[multi_level]"]:::kApp
-        c_sh["[sigma_halflife_secs]"]:::kApp
-        c_w["[windows]"]:::kApp
-        c_vb["[vpin_bucket_usd]"]:::kApp
+        s_strat["[strategy]"]:::kDecide
+        s_budget["[budget]"]:::kDecide
+        s_risk["[risk]"]:::kDecide
+        s_oms["[oms]"]:::kExec
+        s_dead["[dead_man]"]:::kEngine
+        s_coins["[coins]"]:::kApp
     end
 
-    mm("MmParams · half/step/rungs/size/skew"):::kDecide
-    bud("Budget · max_levels/max_notional"):::kDecide
-    lim("Limits · band/qty/notional/q_max"):::kDecide
-    oms("Oms · price_tol/qty_tol"):::kExec
-    sub("SubstrateConfig · levels/rho/vpin/halflives/ofi"):::kSub
-    dms("DeadMan · enabled/lead/refresh"):::kEngine
-    uni("universe set"):::kApp
+    sub(["<b>SubstrateConfig</b><br/>levels·rho·vpin·halflives·ofi"]):::kSub
+    mm(["<b>MmParams</b><br/>half·step·rungs·size·skew"]):::kDecide
+    bud(["<b>Budget</b><br/>max_levels·max_notional"]):::kDecide
+    lim(["<b>Limits</b><br/>band·qty·notional·q_max"]):::kDecide
+    oms(["<b>Oms</b><br/>price_tol·qty_tol"]):::kExec
+    dms(["<b>DeadMan</b><br/>enabled·lead·refresh"]):::kEngine
+    uni(["<b>Universe</b><br/>coin set"]):::kApp
 
+    c_ml --> sub
+    c_sh --> sub
+    c_w --> sub
+    c_vb --> sub
     s_strat --> mm
     s_budget --> bud
     s_risk --> lim
     s_oms --> oms
     s_dead --> dms
     s_coins --> uni
-    c_ml --> sub
-    c_sh --> sub
-    c_w --> sub
-    c_vb --> sub
 
-    research -->|"fits / emits"| fit
+    style disc fill:#fff3b0,stroke:#f9a825,color:#102a43;
+    style fit fill:#d7ccc8,stroke:#6d4c41,color:#3e2723;
 
     classDef kBase fill:#e3e6ea,stroke:#5f6368,color:#102a43;
     classDef kSub fill:#b2dfdb,stroke:#00897b,color:#102a43;

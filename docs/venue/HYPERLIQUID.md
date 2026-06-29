@@ -159,7 +159,7 @@ EIP-712 domain: `{ name:"Exchange", version:"1", chainId:1337, verifyingContract
 
 Domain `{ name:"HyperliquidSignTransaction", version:"1", chainId:421614, verifyingContract:0x0000…0000 }`. These sign the typed-data fields directly (no action hash), and include `{ hyperliquidChain:"Mainnet"|"Testnet", signatureChainId:"0x66eee", … }`. **User-signed transfer actions must NOT include `expiresAfter`** (it is for L1 actions). The primary type names carry a colon, e.g. `HyperliquidTransaction:ApproveAgent(string hyperliquidChain,address agentAddress,string agentName,uint64 nonce)`.
 
-> **VERIFIED 2026-06-20 (approveAgent)** against the live SDK `sign_agent`/`sign_user_signed_action`: `signatureChainId` is `"0x66eee"` = **421614** (Arbitrum Sepolia) — *not* `42161` — and the EIP-712 domain `chainId` equals that. Encoded once in `hyperliquid` (`user_signed`/`approve_agent`/`master_wallet`) and pinned by golden vectors (named + unnamed, both networks). Still **TODO-VERIFY** before implementing each: `updateLeverage`, `updateIsolatedMargin`, `createSubAccount`, `subAccountTransfer`, `approveBuilderFee`, `usdSend`/`spotSend`. Source: [signing.py](https://raw.githubusercontent.com/hyperliquid-dex/hyperliquid-python-sdk/master/hyperliquid/utils/signing.py).
+> **VERIFIED 2026-06-20 (approveAgent)** against the live SDK `sign_agent`/`sign_user_signed_action`: `signatureChainId` is `"0x66eee"` = **421614** (Arbitrum Sepolia) — *not* `42161` — and the EIP-712 domain `chainId` equals that. Encoded once in `hyperliquid` (`user_signed`/`approve_agent`/`master_wallet`) and pinned by golden vectors (named + unnamed, both networks). **VERIFIED 2026-06-28** against the live SDK `exchange.py` and pinned by golden vectors: `updateLeverage` (`{type, asset, isCross, leverage}`) and `updateIsolatedMargin` (`{type, asset, isBuy, ntli}`, `ntli` = USD × 1e6) — both L1 phantom-agent-signed. Still **TODO-VERIFY** before implementing each: `createSubAccount`, `subAccountTransfer`, `approveBuilderFee`, `usdSend`/`spotSend`. Source: [signing.py](https://raw.githubusercontent.com/hyperliquid-dex/hyperliquid-python-sdk/master/hyperliquid/utils/signing.py).
 
 ### 4.3 Agent (API) wallet model
 
@@ -426,7 +426,7 @@ pub fn round_price(raw: f64, inst: &Instrument) -> Option<Pxx>; // None if it ca
 - Liquidation when `account_value < maintenance_margin_fraction * total_notional`. Withdrawable requires `remaining_margin ≥ max(initial_margin_required, 0.1 * total_position_value)`.
 - Cross pools collateral + unrealized PnL across positions; isolated confines per asset; `strictIsolated` cannot remove margin. `updateLeverage`/`updateIsolatedMargin` adjust these.
 
-> **TODO-VERIFY**: full per-asset margin-tier numerics (`lowerBound`/`maxLeverage` per tier) — pull live from `meta.marginTables`, do not hard-code. Exact wire fields for `updateLeverage`/`updateIsolatedMargin` (§4.2 TODO). Source: [HL GitBook — margining](https://hyperliquid.gitbook.io/hyperliquid-docs/trading/margining), [tick-and-lot-size](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/tick-and-lot-size).
+> Margin tiers (`lowerBound notional → maxLeverage`) are pulled live from `meta.marginTables` and keyed onto each `Instrument` (`max_leverage_at`); the exact per-asset numerics stay venue-sourced, never hard-coded. `updateLeverage`/`updateIsolatedMargin` wire fields are **VERIFIED** against the SDK and golden-tested (§4.1). Source: [HL GitBook — margining](https://hyperliquid.gitbook.io/hyperliquid-docs/trading/margining), [tick-and-lot-size](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/tick-and-lot-size).
 
 ---
 
@@ -490,8 +490,8 @@ pub trait AccountState {      // info seeding + reconcile
 Deferred decisions and unverified external facts (each **TODO-VERIFY** names the source to check before implementing the dependent code):
 
 - **TODO-VERIFY (economics-critical)** — base-tier perp **maker fee sign and value** (§13). Flips MM half-spread breakevens. Source: [fees](https://hyperliquid.gitbook.io/hyperliquid-docs/trading/fees).
-- **TODO-VERIFY (signature-critical)** — exact wire fields + EIP-712 type tuples for `updateLeverage`, `updateIsolatedMargin`, `createSubAccount`, `subAccountTransfer`, `approveAgent`, `approveBuilderFee`, `usdSend`/`spotSend` (§4.2). Read live `exchange.py` / `signing.py`.
-- **TODO-VERIFY** — full per-asset margin-tier numerics; pull live from `meta.marginTables`, never hard-code (§12.4).
+- **TODO-VERIFY (signature-critical)** — exact wire fields + EIP-712 type tuples for `createSubAccount`, `subAccountTransfer`, `approveBuilderFee`, `usdSend`/`spotSend` (§4.2). Read live `exchange.py` / `signing.py`. (`updateLeverage`, `updateIsolatedMargin`, `approveAgent` are VERIFIED + golden-tested.)
+- Per-asset margin-tier numerics are pulled live from `meta.marginTables` and never hard-coded (§12.4).
 - **TODO-VERIFY** — exact `activeAssetCtx` perps ctx field set/types vs a live `metaAndAssetCtxs` response (§2.4).
 - **TODO-VERIFY** — full enumerated `orderUpdates` `status` values (§3.1); engine treats unknowns defensively.
 - **TODO-VERIFY** — reduce-only/trigger rejection rules at ≥1000 open orders, and whether the `f` "fast" cancel flag is currently a no-op (§7.3).

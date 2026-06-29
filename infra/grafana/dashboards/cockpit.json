@@ -1070,8 +1070,8 @@
       "type": "timeseries",
       "transparent": false,
       "repeatDirection": "h",
-      "title": "Order outcomes",
-      "description": "Accepted-to-rest vs rejected /sec. Rejections flat at zero is healthy.",
+      "title": "Order outcomes (accepted · rejected · total)",
+      "description": "Accepted-to-rest (green) vs rejected (red) /sec, with total (amber, behind). Rejections flat at zero is healthy.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1090,6 +1090,29 @@
           {
             "matcher": {
               "id": "byName",
+              "options": "total"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FFB000"
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 18
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
               "options": "accepted"
             },
             "properties": [
@@ -1099,6 +1122,10 @@
                   "mode": "fixed",
                   "fixedColor": "#00E676"
                 }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 2
               }
             ]
           },
@@ -1114,6 +1141,10 @@
                   "mode": "fixed",
                   "fixedColor": "#FF1744"
                 }
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 2
               }
             ]
           }
@@ -1121,8 +1152,17 @@
       },
       "targets": [
         {
-          "expr": "rate(navier_orders_resting_total{service=\"navier\"}[1m])",
+          "expr": "sum(rate(navier_orders_resting_total{service=\"navier\"}[1m])) + sum(rate(navier_orders_rejected_total{service=\"navier\"}[1m]))",
           "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "total"
+        },
+        {
+          "expr": "rate(navier_orders_resting_total{service=\"navier\"}[1m])",
+          "refId": "B",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -1131,7 +1171,7 @@
         },
         {
           "expr": "rate(navier_orders_rejected_total{service=\"navier\"}[1m])",
-          "refId": "B",
+          "refId": "C",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"

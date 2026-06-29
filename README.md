@@ -81,6 +81,8 @@ Funding and going live are terminal-native. A `cast` (Foundry) keystore holds th
 
 Start with the [Design canon](./docs/DECISIONS.md) — the single source of truth — and the [Glossary](./docs/GLOSSARY.md).
 
+API docs: `just doc` renders the whole-workspace rustdoc to `target/doc/navier/index.html` (`just doc-open` opens it); CI publishes the same to GitHub Pages.
+
 | Doc                                                                | Description                                                                                                                                                                                                                                                                                                                |
 | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [CLAUDE.md](./CLAUDE.md)                                           | Operating guide read first by any agent: identity, latency frame, settled decisions, repo layout, non-negotiable conventions, how to work here.                                                                                                                                                                            |

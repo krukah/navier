@@ -15,12 +15,21 @@ coins = ["ETH"]
 
 # The MM quote ladder (Micropricer / MmParams).
 [strategy]
-half = 1.0    # nearest rung this far off the reservation price (price units = USDC) — wide on ETH
+size        = 0.5    # per-rung size (ETH) — $750 @ $1500, well above the $10 min-notional
+half        = 1.0    # nearest rung this far off the reservation price (price units = USDC)
 step        = 0.5    # each deeper rung this much further out (ETH ticks at 0.1 near $1500)
 rungs       = 3      # rungs per side (distinct from substrate book-levels in calibration.toml)
-size        = 0.05   # per-rung size (ETH) — ≈ $78 at $1565, well above the $10 min-notional
 skew        = 1.0    # inventory lean: ladder centers on microprice − skew·position. 0 = symmetric;
                      # nonzero mean-reverts inventory (USDC shift per 1 ETH of signed position)
+
+# Per-asset leverage / margin mode, set once at startup via updateLeverage (one REST call per coin,
+# before quoting). `leverage` is applied to every coin in `coins`, each clamped to its venue
+# maxLeverage (ETH 25 / BTC 40 / SOL 20). This only sets margin required + liquidation-price
+# headroom — it does NOT size positions (inventory_cap / max_notional do). Omit this whole section
+# to leave the account's existing venue leverage untouched.
+[margin]
+cross    = true   # cross (shared collateral) vs isolated margin
+leverage = 10     # desired leverage, clamped per-coin to maxLeverage
 
 # Per-instrument composition budget (the Allocator).
 [budget]

@@ -61,6 +61,16 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
     }
     let shutdown_account = account.clone();
 
+    // Set per-asset leverage / margin mode before quoting, if the `[margin]` section is present.
+    // Each coin is clamped to its venue maxLeverage so an over-set value can't be rejected. This
+    // only sets margin/liquidation headroom — position size is governed by the risk/budget caps.
+    if let Some((cross, leverage)) = config.margin() {
+        match set_leverage(network, &agent_key, &universe, cross, leverage).await {
+            Ok(()) => tracing::warn!(cross, leverage, "startup: set per-asset leverage"),
+            Err(error) => tracing::warn!(%error, "startup set-leverage failed (continuing)"),
+        }
+    }
+
     // Signal/substrate params from the calibration artifact if present, else the §10 priors.
     let calibration_path = "config/calibration.toml";
     let substrate = if Path::new(calibration_path).exists() {
@@ -306,6 +316,29 @@ async fn cancel_all_resting(
     let nonce = SystemWall.now_unix_ms().millis();
     hyperliquid::cancel_orders(&wallet, network, &cancels, nonce).await?;
     Ok(cancels.len())
+}
+
+/// Set every quoted asset's leverage / margin mode via one `updateLeverage` per coin, each clamped
+/// to that asset's venue `maxLeverage` (floored at 1). Sent over REST before quoting, so the live
+/// `Execution` nonce cursor is not yet running; nonces are `base_ms + i` to stay strictly
+/// increasing across the batch.
+async fn set_leverage(
+    network: Network,
+    agent_key: &str,
+    universe: &base::Universe,
+    cross: bool,
+    leverage: u32,
+) -> Result<()> {
+    let wallet = AgentWallet::from_hex(agent_key, network)?;
+    let base = SystemWall.now_unix_ms().millis();
+    for (i, instrument) in universe.instruments().iter().enumerate() {
+        let lev = leverage.clamp(1, instrument.max_leverage() as u32);
+        let response =
+            hyperliquid::update_leverage(&wallet, network, instrument.asset().index(), cross, lev, base + i as u64)
+                .await?;
+        tracing::info!(coin = instrument.coin(), lev, cross, %response, "set leverage");
+    }
+    Ok(())
 }
 
 /// Log inbound events at the control-plane edge (the reader task — **never** the spin loop): our

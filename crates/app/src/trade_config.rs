@@ -33,10 +33,19 @@ fn usd(v: f64) -> Notional {
 pub(crate) struct TradeConfig {
     coins: Vec<String>,
     strategy: Strategy,
+    #[serde(default)]
+    margin: Option<MarginCfg>,
     budget: BudgetCfg,
     risk: RiskCfg,
     oms: OmsCfg,
     dead_man: DeadMan,
+}
+
+#[derive(Debug, Deserialize)]
+struct MarginCfg {
+    #[serde(default = "default_true")]
+    cross: bool,
+    leverage: u32,
 }
 
 #[derive(Debug, Deserialize)]
@@ -105,6 +114,12 @@ impl TradeConfig {
             qty(self.strategy.size),
             px(self.strategy.skew),
         )
+    }
+
+    /// Desired `(is_cross, leverage)` to set per coin at startup, if the `[margin]` section is
+    /// present. The caller clamps `leverage` to each coin's venue `maxLeverage` before sending.
+    pub(crate) fn margin(&self) -> Option<(bool, u32)> {
+        self.margin.as_ref().map(|m| (m.cross, m.leverage))
     }
 
     /// The per-instrument composition budget.

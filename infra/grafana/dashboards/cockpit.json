@@ -775,7 +775,7 @@
         "graphMode": "area",
         "colorMode": "value",
         "justifyMode": "auto",
-        "textMode": "value_and_name",
+        "textMode": "value",
         "wideLayout": true,
         "showPercentChange": false,
         "reduceOptions": {
@@ -836,7 +836,7 @@
         "graphMode": "area",
         "colorMode": "value",
         "justifyMode": "auto",
-        "textMode": "value_and_name",
+        "textMode": "value",
         "wideLayout": true,
         "showPercentChange": false,
         "reduceOptions": {
@@ -909,7 +909,7 @@
         "graphMode": "area",
         "colorMode": "background",
         "justifyMode": "auto",
-        "textMode": "value_and_name",
+        "textMode": "value",
         "wideLayout": true,
         "showPercentChange": false,
         "reduceOptions": {
@@ -974,7 +974,7 @@
         "graphMode": "area",
         "colorMode": "value",
         "justifyMode": "auto",
-        "textMode": "value_and_name",
+        "textMode": "value",
         "wideLayout": true,
         "showPercentChange": false,
         "reduceOptions": {

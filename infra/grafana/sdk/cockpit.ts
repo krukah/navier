@@ -27,6 +27,22 @@ for (const p of n.stack([
     n.cell(6, n.timeseries_({ title: 'Net inventory (Σ szi)', description: 'Signed inventory summed across $coin, over time.', unit: 'short', targets: [n.target(`sum(navier_position_szi${sc})`, 'net szi')], style: n.band })),
   ]),
 
+  // ═══ RISK (personal): distance to the cross-margin wall. ratio → 1 = liquidation.
+  n.section('Risk'),
+  n.lane(4, [
+    n.cell(6, n.bargauge_({ title: 'Margin ratio', description: 'Maintenance margin ÷ account value. Liquidation at 1.0; guard widens 0.5 / halts 0.7 / kills 0.85.', unit: 'percentunit', min: 0, max: 1, target: n.target(`navier_margin_ratio${s}`, 'ratio'), steps: [[null, 'green'], [0.5, 'amber'], [0.7, '#FF6D00'], [0.85, 'red']] })),
+    n.cell(3, n.bignum({ title: 'Effective leverage', description: 'Total notional ÷ account value — the real liquidation driver (not the per-asset leverage setting).', unit: 'short', target: n.target(`navier_effective_leverage${s}`, 'lev'), steps: [[null, 'green'], [2, 'amber'], [5, 'red']] })),
+    n.cell(3, n.bignum({ title: 'Maintenance margin', description: 'Cross maintenance margin used, USDC — the floor account value may not cross.', unit: 'currencyUSD', target: n.target(`navier_maintenance_margin_usdc${s}`, 'maint'), steps: [[null, 'amber']] })),
+    n.cell(3, n.bignum({ title: 'Margin posture', description: 'Guard verdict: 0 Normal · 1 Widen · 2 Halt · 3 Kill.', unit: 'short', target: n.target(`navier_margin_posture${s}`, 'posture'), steps: [[null, 'green'], [1, 'amber'], [2, '#FF6D00'], [3, 'red']], colorMode: 'background' })),
+    n.cell(3, n.bignum({ title: 'Poll errors', description: 'Failed clearinghouseState polls — a run of these makes account gauges go stale.', unit: 'short', target: n.target(`navier_account_poll_errors_total${s}`, 'errs'), steps: [[null, 'green'], [1, 'red']] })),
+  ]),
+  n.lane(6, [
+    n.cell(6, n.timeseries_({ title: 'Margin ratio', description: 'Maintenance ÷ account value over time. The 0.5/0.7/0.85 guard bands.', unit: 'percentunit', targets: [n.target(`navier_margin_ratio${s}`, 'ratio')], style: n.band })),
+    n.cell(6, n.timeseries_({ title: 'Distance to liquidation (by coin)', description: 'Fractional mark→liquidation gap per coin; smaller = closer to the wall.', unit: 'percentunit', targets: [n.target(`navier_liquidation_distance${sc}`, '{{coin}}')], style: n.glow })),
+    n.cell(6, n.timeseries_({ title: 'Liquidation price (by coin)', description: 'Venue-reported liquidation price per coin.', unit: n.pxunit, decimals: n.pxdecimals, targets: [n.target(`navier_liquidation_px${sc}`, '{{coin}}')], style: n.band })),
+    n.cell(6, n.timeseries_({ title: 'Effective leverage', description: 'Total notional ÷ account value, over time.', unit: 'short', targets: [n.target(`navier_effective_leverage${s}`, 'lev')], style: n.band })),
+  ]),
+
   // ═══ EXECUTION (personal ∩ public): my actions on the market. Two columns, gap-free.
   n.section('Execution'),
   n.lane(13, [

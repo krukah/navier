@@ -29,8 +29,14 @@ window_secs = 10
 /// BTC at index 0, SOL at index 5 (mirroring the real HL meta gaps); no ETH/DOGE.
 fn universe() -> Universe {
     Universe::new(vec![
-        Instrument::new(AssetId::new(0), "BTC", 5, 50),
-        Instrument::new(AssetId::new(5), "SOL", 2, 20),
+        Instrument::builder(AssetId::new(0), "BTC")
+            .sz_decimals(5)
+            .max_leverage(50)
+            .build(),
+        Instrument::builder(AssetId::new(5), "SOL")
+            .sz_decimals(2)
+            .max_leverage(20)
+            .build(),
     ])
 }
 

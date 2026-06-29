@@ -2,7 +2,10 @@ use crate::{AssetId, Instrument, Notional};
 
 fn sol() -> Instrument {
     // SOL-like: szDecimals = 2.
-    Instrument::new(AssetId::new(2), "SOL", 2, 20)
+    Instrument::builder(AssetId::new(2), "SOL")
+        .sz_decimals(2)
+        .max_leverage(20)
+        .build()
 }
 
 #[test]

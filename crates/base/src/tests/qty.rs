@@ -13,11 +13,17 @@ mod quote {
     use crate::{AssetId, Instrument};
 
     fn btc() -> Instrument {
-        Instrument::new(AssetId::new(0), "BTC", 5, 50)
+        Instrument::builder(AssetId::new(0), "BTC")
+            .sz_decimals(5)
+            .max_leverage(50)
+            .build()
     }
 
     fn sol() -> Instrument {
-        Instrument::new(AssetId::new(2), "SOL", 2, 20)
+        Instrument::builder(AssetId::new(2), "SOL")
+            .sz_decimals(2)
+            .max_leverage(20)
+            .build()
     }
 
     #[test]

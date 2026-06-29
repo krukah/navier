@@ -1,7 +1,7 @@
 //! The quote-currency notional newtype and the venue min-notional floor.
 
 use crate::error::CoreError;
-use crate::fixed::SCALE_I128;
+use crate::fixed::{SCALE_DECIMALS, SCALE_I128, parse_scaled};
 use crate::pxx::Pxx;
 use crate::qty::Qty;
 
@@ -47,6 +47,12 @@ impl Notional {
     /// notional budget/bucket), mirroring [`Pxx::from_mantissa`](crate::Pxx::from_mantissa).
     pub const fn from_mantissa(mantissa: i128) -> Self {
         Notional(mantissa)
+    }
+
+    /// Parse a venue USD decimal string (e.g. a margin-tier `lowerBound`) into a notional,
+    /// exactly (no float round-trip). Startup metadata only — never the hot path.
+    pub fn from_decimal(s: &str) -> Result<Self, CoreError> {
+        parse_scaled(s, SCALE_DECIMALS).map(|m| Notional(m as i128))
     }
 
     /// The raw mantissa (scaled by `10^SCALE_DECIMALS`).

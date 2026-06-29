@@ -12,19 +12,22 @@ let d = n.dashboard('navier-cockpit', 'Cockpit', 'now-30m').variables([n.coinVar
 for (const p of n.stack([
   // ═══ ACCOUNT (personal): money & position.
   n.section('Account'),
+  // Scalars only (no sparklines — the curves live in the lane below). L→R: account · withdrawable ·
+  // traded · fees · inventory · uPnL.
   n.lane(4, [
-    n.cell(4, n.bignum({ title: 'Account value', description: 'Margin + uPnL, USDC — the headline.', unit: 'currencyUSD', target: n.target(`navier_account_value_usdc${s}`, 'acct'), steps: [[null, 'amber']] })),
-    n.cell(4, n.bignum({ title: 'Unrealized PnL', description: 'Net open uPnL across $coin. Green profit / red loss.', unit: 'currencyUSD', target: n.target(`sum(navier_unrealized_pnl_usdc${sc})`, 'uPnL'), steps: [[null, 'red'], [0, 'green']], colorMode: 'background' })),
-    n.cell(4, n.bignum({ title: 'Fees paid', description: 'Cumulative fees, USDC. Negative = net rebate (green).', unit: 'currencyUSD', target: n.target(`navier_fees_paid_usdc${s}`, 'fees'), steps: [[null, 'green'], [0, 'amber']] })),
-    n.cell(4, n.bignum({ title: 'Net inventory (Σ)', description: 'Signed inventory summed across $coin (szi). Hover near flat.', unit: 'short', target: n.target(`sum(navier_position_szi${sc})`, 'net szi'), steps: [[null, 'red'], [-0.05, 'amber'], [-0.001, 'green'], [0.05, 'amber']] })),
-    n.cell(4, n.bignum({ title: 'Traded volume', description: 'Cumulative fill notional, USDC.', unit: 'currencyUSD', target: n.target(`navier_fill_notional_usdc_total${s}`, 'traded'), steps: [[null, 'amber']] })),
-    n.cell(4, n.bignum({ title: 'Withdrawable', description: 'Free margin, USDC.', unit: 'currencyUSD', target: n.target(`navier_withdrawable_usdc${s}`, 'free'), steps: [[null, 'amber']] })),
+    n.cell(4, n.bignum({ title: 'Account value', description: 'Margin + uPnL, USDC — the headline.', unit: 'currencyUSD', target: n.target(`navier_account_value_usdc${s}`, 'acct'), steps: [[null, 'amber']], graph: false })),
+    n.cell(4, n.bignum({ title: 'Withdrawable', description: 'Free margin, USDC.', unit: 'currencyUSD', target: n.target(`navier_withdrawable_usdc${s}`, 'free'), steps: [[null, 'amber']], graph: false })),
+    n.cell(4, n.bignum({ title: 'Traded volume', description: 'Cumulative fill notional, USDC.', unit: 'currencyUSD', target: n.target(`navier_fill_notional_usdc_total${s}`, 'traded'), steps: [[null, 'amber']], graph: false })),
+    n.cell(4, n.bignum({ title: 'Fees paid', description: 'Cumulative fees, USDC. Negative = net rebate (green).', unit: 'currencyUSD', target: n.target(`navier_fees_paid_usdc${s}`, 'fees'), steps: [[null, 'green'], [0, 'amber']], graph: false })),
+    n.cell(4, n.bignum({ title: 'Net inventory (Σ)', description: 'Signed inventory summed across $coin (szi). Hover near flat.', unit: 'short', target: n.target(`sum(navier_position_szi${sc})`, 'net szi'), steps: [[null, 'red'], [-0.05, 'amber'], [-0.001, 'green'], [0.05, 'amber']], graph: false })),
+    n.cell(4, n.bignum({ title: 'Unrealized PnL', description: 'Net open uPnL across $coin. Green profit / red loss.', unit: 'currencyUSD', target: n.target(`sum(navier_unrealized_pnl_usdc${sc})`, 'uPnL'), steps: [[null, 'red'], [0, 'green']], graph: false })),
   ]),
+  // Curves, ordered to track the scalars above: account · fees · inventory · uPnL.
   n.lane(6, [
     n.cell(6, n.timeseries_({ title: 'Account value', description: 'Margin + uPnL, USDC — the P&L curve with scale.', unit: 'currencyUSD', targets: [n.target(`navier_account_value_usdc${s}`, 'acct')], style: n.band })),
-    n.cell(6, n.timeseries_({ title: 'Unrealized PnL (by coin)', description: 'Open-position uPnL per coin, USDC.', unit: 'currencyUSD', targets: [n.target(`navier_unrealized_pnl_usdc${sc}`, '{{coin}}')], style: n.glow })),
     n.cell(6, n.timeseries_({ title: 'Fees paid (cumulative)', description: 'Running fee total, USDC.', unit: 'currencyUSD', targets: [n.target(`navier_fees_paid_usdc${s}`, 'fees')], style: n.band })),
     n.cell(6, n.timeseries_({ title: 'Net inventory (Σ szi)', description: 'Signed inventory summed across $coin, over time.', unit: 'short', targets: [n.target(`sum(navier_position_szi${sc})`, 'net szi')], style: n.band })),
+    n.cell(6, n.timeseries_({ title: 'Unrealized PnL (by coin)', description: 'Open-position uPnL per coin, USDC.', unit: 'currencyUSD', targets: [n.target(`navier_unrealized_pnl_usdc${sc}`, '{{coin}}')], style: n.glow })),
   ]),
 
   // ═══ EXECUTION (personal ∩ public): my actions on the market. Two columns, gap-free.

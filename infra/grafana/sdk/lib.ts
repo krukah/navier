@@ -71,13 +71,13 @@ export const timeseries_ = (o: { title: string; description: string; unit: strin
   return b;
 };
 
-export const bignum = (o: { title: string; description: string; unit: string; target: any; steps?: Step[]; colorMode?: string }): PanelB =>
+export const bignum = (o: { title: string; description: string; unit: string; target: any; steps?: Step[]; colorMode?: string; graph?: boolean }): PanelB =>
   new stat.PanelBuilder().title(o.title).description(o.description).datasource(PROM).unit(o.unit)
     .withTarget(o.target)
     .colorScheme(new FieldColorBuilder().mode(FieldColorModeId.Thresholds))
     .thresholds(thresholds(o.steps ?? [[null, 'amber']]))
     .colorMode((o.colorMode ?? 'value') as any)
-    .graphMode('area' as any).textMode('value_and_name' as any).justifyMode('auto' as any)
+    .graphMode(((o.graph ?? true) ? 'area' : 'none') as any).textMode('value' as any).justifyMode('auto' as any)
     .reduceOptions(new ReduceDataOptionsBuilder().calcs(['lastNotNull']));
 
 export const stat_ = (o: { title: string; description: string; unit: string; target: any }): PanelB =>

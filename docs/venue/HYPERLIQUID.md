@@ -34,8 +34,8 @@ Mainnet vs testnet is **not just a URL swap**: it changes the EIP-712 phantom-ag
 We separate **market-data channels** (per-coin, public) from **user channels** (per-address, our own orders/fills) and **action emission** (signed, outbound). Everything ingressing is normalized into `base` `MarketEvent`s and pushed onto the ingress ring; nothing venue-shaped reaches the engine.
 
 | Channel           | Type        | Plane role                                       | Normalized to                            |
-| ----------------- | ----------- | ------------------------------------------------ | ---------------------------------------- | -------------------- |
-| `l2Book`          | WS sub      | depth → book reconstruction                      | `MarketEvent::Book{snapshot              | diff}`→`book` |
+| ----------------- | ----------- | ------------------------------------------------ | ---------------------------------------- |
+| `l2Book`          | WS sub      | depth → book reconstruction                      | `MarketEvent::Book{snapshot \| diff}` → `book` |
 | `bbo`             | WS sub      | cheap top-of-book (fires only on BBO change)     | `MarketEvent::Bbo`                       |
 | `trades`          | WS sub      | signed trade flow / CVD                          | `MarketEvent::Trade`                     |
 | `activeAssetCtx`  | WS sub      | mark/oracle/funding/OI per asset                 | `MarketEvent::AssetCtx`                  |

@@ -116,10 +116,10 @@
         }
       ],
       "options": {
-        "graphMode": "area",
+        "graphMode": "none",
         "colorMode": "value",
         "justifyMode": "auto",
-        "textMode": "value_and_name",
+        "textMode": "value",
         "wideLayout": true,
         "showPercentChange": false,
         "reduceOptions": {
@@ -141,8 +141,8 @@
       "type": "stat",
       "transparent": false,
       "repeatDirection": "h",
-      "title": "Unrealized PnL",
-      "description": "Net open uPnL across $coin. Green profit / red loss.",
+      "title": "Withdrawable",
+      "description": "Free margin, USDC.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -158,11 +158,7 @@
             "steps": [
               {
                 "value": null,
-                "color": "#FF1744"
-              },
-              {
-                "value": 0,
-                "color": "#00E676"
+                "color": "#FFB000"
               }
             ]
           }
@@ -171,20 +167,20 @@
       },
       "targets": [
         {
-          "expr": "sum(navier_unrealized_pnl_usdc{service=\"navier\",coin=~\"$coin\"})",
+          "expr": "navier_withdrawable_usdc{service=\"navier\"}",
           "refId": "A",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "legendFormat": "uPnL"
+          "legendFormat": "free"
         }
       ],
       "options": {
-        "graphMode": "area",
-        "colorMode": "background",
+        "graphMode": "none",
+        "colorMode": "value",
         "justifyMode": "auto",
-        "textMode": "value_and_name",
+        "textMode": "value",
         "wideLayout": true,
         "showPercentChange": false,
         "reduceOptions": {
@@ -199,6 +195,67 @@
         "h": 4,
         "w": 4,
         "x": 4,
+        "y": 2
+      }
+    },
+    {
+      "type": "stat",
+      "transparent": false,
+      "repeatDirection": "h",
+      "title": "Traded volume",
+      "description": "Cumulative fill notional, USDC.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "#FFB000"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "navier_fill_notional_usdc_total{service=\"navier\"}",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "traded"
+        }
+      ],
+      "options": {
+        "graphMode": "none",
+        "colorMode": "value",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "percentChangeColorMode": "standard",
+        "orientation": "auto"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
         "y": 2
       }
     },
@@ -246,10 +303,10 @@
         }
       ],
       "options": {
-        "graphMode": "area",
+        "graphMode": "none",
         "colorMode": "value",
         "justifyMode": "auto",
-        "textMode": "value_and_name",
+        "textMode": "value",
         "wideLayout": true,
         "showPercentChange": false,
         "reduceOptions": {
@@ -263,7 +320,7 @@
       "gridPos": {
         "h": 4,
         "w": 4,
-        "x": 8,
+        "x": 12,
         "y": 2
       }
     },
@@ -319,71 +376,10 @@
         }
       ],
       "options": {
-        "graphMode": "area",
+        "graphMode": "none",
         "colorMode": "value",
         "justifyMode": "auto",
-        "textMode": "value_and_name",
-        "wideLayout": true,
-        "showPercentChange": false,
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
-        },
-        "percentChangeColorMode": "standard",
-        "orientation": "auto"
-      },
-      "gridPos": {
-        "h": 4,
-        "w": 4,
-        "x": 12,
-        "y": 2
-      }
-    },
-    {
-      "type": "stat",
-      "transparent": false,
-      "repeatDirection": "h",
-      "title": "Traded volume",
-      "description": "Cumulative fill notional, USDC.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "currencyUSD",
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "value": null,
-                "color": "#FFB000"
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "expr": "navier_fill_notional_usdc_total{service=\"navier\"}",
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "legendFormat": "traded"
-        }
-      ],
-      "options": {
-        "graphMode": "area",
-        "colorMode": "value",
-        "justifyMode": "auto",
-        "textMode": "value_and_name",
+        "textMode": "value",
         "wideLayout": true,
         "showPercentChange": false,
         "reduceOptions": {
@@ -405,8 +401,8 @@
       "type": "stat",
       "transparent": false,
       "repeatDirection": "h",
-      "title": "Withdrawable",
-      "description": "Free margin, USDC.",
+      "title": "Unrealized PnL",
+      "description": "Net open uPnL across $coin. Green profit / red loss.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -422,7 +418,11 @@
             "steps": [
               {
                 "value": null,
-                "color": "#FFB000"
+                "color": "#FF1744"
+              },
+              {
+                "value": 0,
+                "color": "#00E676"
               }
             ]
           }
@@ -431,20 +431,20 @@
       },
       "targets": [
         {
-          "expr": "navier_withdrawable_usdc{service=\"navier\"}",
+          "expr": "sum(navier_unrealized_pnl_usdc{service=\"navier\",coin=~\"$coin\"})",
           "refId": "A",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "legendFormat": "free"
+          "legendFormat": "uPnL"
         }
       ],
       "options": {
-        "graphMode": "area",
+        "graphMode": "none",
         "colorMode": "value",
         "justifyMode": "auto",
-        "textMode": "value_and_name",
+        "textMode": "value",
         "wideLayout": true,
         "showPercentChange": false,
         "reduceOptions": {
@@ -508,48 +508,6 @@
       "type": "timeseries",
       "transparent": false,
       "repeatDirection": "h",
-      "title": "Unrealized PnL (by coin)",
-      "description": "Open-position uPnL per coin, USDC.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "currencyUSD",
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 2,
-            "fillOpacity": 14,
-            "gradientMode": "opacity",
-            "showPoints": "never",
-            "spanNulls": false
-          }
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "expr": "navier_unrealized_pnl_usdc{service=\"navier\",coin=~\"$coin\"}",
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "legendFormat": "{{coin}}"
-        }
-      ],
-      "gridPos": {
-        "h": 6,
-        "w": 6,
-        "x": 6,
-        "y": 6
-      }
-    },
-    {
-      "type": "timeseries",
-      "transparent": false,
-      "repeatDirection": "h",
       "title": "Fees paid (cumulative)",
       "description": "Running fee total, USDC.",
       "datasource": {
@@ -584,7 +542,7 @@
       "gridPos": {
         "h": 6,
         "w": 6,
-        "x": 12,
+        "x": 6,
         "y": 6
       }
     },
@@ -621,6 +579,48 @@
             "uid": "prometheus"
           },
           "legendFormat": "net szi"
+        }
+      ],
+      "gridPos": {
+        "h": 6,
+        "w": 6,
+        "x": 12,
+        "y": 6
+      }
+    },
+    {
+      "type": "timeseries",
+      "transparent": false,
+      "repeatDirection": "h",
+      "title": "Unrealized PnL (by coin)",
+      "description": "Open-position uPnL per coin, USDC.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 14,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "navier_unrealized_pnl_usdc{service=\"navier\",coin=~\"$coin\"}",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "{{coin}}"
         }
       ],
       "gridPos": {

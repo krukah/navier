@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use base::{AssetId, MonoInstant, Notional, Pxx, Qty, SCALE_DECIMALS, Side, SignedQty};
 
-use crate::model::Funding;
+use crate::model::{Funding, MarginModel};
 use crate::report::{AssetReport, Report};
 
 const HOUR_NS: u64 = 3_600_000_000_000;
@@ -70,12 +70,23 @@ pub struct Ledger {
     accounts: BTreeMap<AssetId, Account>,
     equity_series: Vec<(MonoInstant, f64)>,
     last_funding_hour: BTreeMap<AssetId, u64>,
+    starting_collateral: f64,
+    liquidated: bool,
 }
 
 impl Ledger {
-    /// A fresh ledger.
+    /// A fresh ledger with no starting collateral (PnL-only accounting).
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// A ledger seeded with `usd` starting collateral — the deposit against which cross-margin
+    /// account value and the forced-liquidation check are measured.
+    pub fn with_collateral(usd: f64) -> Self {
+        Self {
+            starting_collateral: usd,
+            ..Self::default()
+        }
     }
 
     /// Fold one own fill: signed average-cost accounting. Same-direction adds blend the entry;
@@ -134,6 +145,68 @@ impl Ledger {
         self.accounts.values().map(Account::pnl).sum()
     }
 
+    /// Cross-margin account value: starting collateral + mark-to-market equity (CONVENTIONS §5.5,
+    /// mark drives this — never oracle). The collateral the liquidation check measures against.
+    pub fn account_value(&self) -> f64 {
+        self.starting_collateral + self.equity()
+    }
+
+    /// Total maintenance margin required across open positions (USD), each at its mark notional and
+    /// tier-reduced max leverage (per `model`). The floor `account_value` may not cross.
+    pub fn maintenance_margin(&self, model: &MarginModel) -> f64 {
+        self.accounts
+            .iter()
+            .filter_map(|(asset, a)| {
+                let mark = a.mark?;
+                let units = a.position.mantissa() as f64 / scale();
+                (units != 0.0).then(|| model.maintenance_margin(*asset, units * mark.as_f64()))
+            })
+            .sum()
+    }
+
+    /// Whether the account is in liquidation territory: `account_value < Σ maintenance_margin` while
+    /// holding open positions (HYPERLIQUID.md §12.4). A flat account is never liquidatable.
+    pub fn is_liquidatable(&self, model: &MarginModel) -> bool {
+        let maintenance = self.maintenance_margin(model);
+        maintenance > 0.0 && self.account_value() < maintenance
+    }
+
+    /// Whether a forced liquidation has occurred this run.
+    pub fn liquidated(&self) -> bool {
+        self.liquidated
+    }
+
+    /// Force-liquidate: flatten every open position at its last mark (realizing the loss), marking
+    /// the account liquidated. Returns `true` if anything was closed. The caller stops trading after
+    /// — a liquidated backtest's downstream PnL is meaningless.
+    pub fn liquidate(&mut self) -> bool {
+        let closes: Vec<(AssetId, Side, Pxx, Qty)> = self
+            .accounts
+            .iter()
+            .filter_map(|(asset, a)| {
+                let mark = a.mark?;
+                let pos = a.position.mantissa();
+                let side = if pos > 0 { Side::Ask } else { Side::Bid };
+                (pos != 0).then(|| {
+                    (
+                        *asset,
+                        side,
+                        mark,
+                        Qty::from_mantissa(pos.unsigned_abs() as i64),
+                    )
+                })
+            })
+            .collect();
+        if closes.is_empty() {
+            return false;
+        }
+        for (asset, side, mark, qty) in closes {
+            self.on_fill(asset, side, mark, qty, 0.0);
+        }
+        self.liquidated = true;
+        true
+    }
+
     /// The sampled equity series (monotonic time, mark-to-market equity) — for CSV export.
     pub fn equity_curve(&self) -> &[(MonoInstant, f64)] {
         &self.equity_series
@@ -171,6 +244,7 @@ impl Ledger {
             maker_rate,
             &self.equity_series,
             per_asset,
+            self.liquidated,
         )
     }
 }
@@ -203,5 +277,39 @@ mod tests {
         let twice = l.report(0, 0.0).funding;
         assert!((twice - 2.0 * once).abs() <= 1e-9);
         assert!(once < 0.0); // long pays when F > 0
+    }
+
+    fn model() -> MarginModel {
+        use base::{Instrument, Universe};
+        MarginModel::new(&Universe::new(vec![
+            Instrument::builder(BTC, "BTC")
+                .sz_decimals(5)
+                .max_leverage(50)
+                .build(),
+        ]))
+    }
+
+    #[test]
+    fn liquidates_when_mark_blows_through_the_floor() {
+        // Long 1 BTC @ 100k on $2500 collateral (≈40x). MMF(50)=0.01 → maintenance = 0.01·notional.
+        let mut l = Ledger::with_collateral(2_500.0);
+        l.on_fill(BTC, Side::Bid, px(100_000.0), qty(1.0), 0.0);
+        l.mark(BTC, px(100_000.0));
+        // Healthy at entry: account_value 2500 ≫ maintenance 1000.
+        assert!(!l.is_liquidatable(&model()));
+        // Mark drops 3% → uPnL −3000, account_value −500 < maintenance (0.01·97k≈970): liquidatable.
+        l.mark(BTC, px(97_000.0));
+        assert!(l.is_liquidatable(&model()));
+        assert!(l.liquidate());
+        assert!(l.liquidated());
+        // Flattened: no open position, loss realized, nothing left to liquidate.
+        assert_eq!(l.report(0, 0.0).per_asset[0].position, 0.0);
+        assert!(!l.liquidate());
+    }
+
+    #[test]
+    fn flat_account_is_never_liquidatable() {
+        let l = Ledger::with_collateral(1.0);
+        assert!(!l.is_liquidatable(&model()));
     }
 }

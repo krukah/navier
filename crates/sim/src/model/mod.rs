@@ -10,6 +10,7 @@ mod immediate_fill;
 mod latency;
 mod latency_model;
 mod maker_fill;
+mod margin;
 
 pub use fee_model::*;
 pub use fees::*;
@@ -19,3 +20,4 @@ pub use immediate_fill::*;
 pub use latency::*;
 pub use latency_model::*;
 pub use maker_fill::*;
+pub use margin::*;

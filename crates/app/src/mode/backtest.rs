@@ -11,7 +11,7 @@ use base::{AssetId, Exec, MonoInstant, Notional, Pxx, Qty, StrategyId};
 use engine::Pipeline;
 use oms::Oms;
 use risk::Limits;
-use sim::{FeeModel, Fees, FillKind, JournalSource, Latency, Ledger, SimVenue};
+use sim::{FeeModel, Fees, FillKind, JournalSource, Latency, Ledger, MarginModel, SimVenue};
 use strategy::{Budget, MicroPricer, MmParams};
 use venue::{MarketDataSource, MarketEvent};
 
@@ -31,6 +31,7 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
     )?;
     let mut fill = FillKind::Maker;
     let mut out: Option<String> = None;
+    let mut collateral = 10_000.0;
     while let Some(flag) = rest.next() {
         match flag.as_str() {
             "--fills" => {
@@ -41,6 +42,13 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
                 }
             }
             "--out" => out = rest.next(),
+            "--collateral" => {
+                collateral = rest
+                    .next()
+                    .as_deref()
+                    .and_then(|s| s.parse().ok())
+                    .context("--collateral expects a USD number")?
+            }
             other => bail!("unknown backtest flag {other:?}"),
         }
     }
@@ -64,10 +72,18 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
     let maker_rate = 0.0001;
     let fees = Fees::new(maker_rate, 0.000_35);
     let mut venue = SimVenue::new(fill, Latency::new(5_000_000, 5_000_000));
-    let mut ledger = Ledger::new();
+    let mut ledger = Ledger::with_collateral(collateral);
+    let margin = MarginModel::new(&universe);
 
     let mut source = JournalSource::open(BufReader::new(std::fs::File::open(&path)?))?;
-    let events = run_backtest(&mut pipeline, &mut venue, &mut ledger, &fees, &mut source);
+    let events = run_backtest(
+        &mut pipeline,
+        &mut venue,
+        &mut ledger,
+        &fees,
+        &margin,
+        &mut source,
+    );
 
     println!(
         "backtest {path} — {events} events, fills {fill:?}, universe {:?}",
@@ -107,6 +123,7 @@ fn run_backtest<S>(
     venue: &mut SimVenue<Latency>,
     ledger: &mut Ledger,
     fees: &Fees,
+    margin: &MarginModel,
     source: &mut S,
 ) -> u64
 where
@@ -149,6 +166,14 @@ where
             ledger.mark(*asset, *mark);
         }
         ledger.sample_equity(t);
+        // Forced liquidation: marks just moved, so check the cross-margin floor. A blown-up account
+        // is flattened and the run stops — PnL past the wall would poison config comparisons.
+        if ledger.is_liquidatable(margin) {
+            ledger.liquidate();
+            ledger.sample_equity(t);
+            events += 1;
+            break;
+        }
         pending = fills;
         events += 1;
     }
@@ -174,6 +199,15 @@ mod tests {
 
     fn lvl(price: f64, size: f64) -> Level {
         Level::new(p(price), q(size))
+    }
+
+    fn configured() -> base::Universe {
+        base::Universe::new(vec![
+            base::Instrument::builder(BTC, "BTC")
+                .sz_decimals(5)
+                .max_leverage(50)
+                .build(),
+        ])
     }
 
     fn stamps(mono: u64) -> Stamps {
@@ -221,10 +255,19 @@ mod tests {
         );
         // Zero latency: an order placed at t=2 is live for the t=3 trade (strict > gate still holds).
         let mut venue = SimVenue::new(FillKind::Maker, Latency::zero());
-        let mut ledger = Ledger::new();
+        // Seed collateral so the small test position doesn't trip the cross-margin floor.
+        let mut ledger = Ledger::with_collateral(10_000.0);
         let fees = Fees::new(0.0001, 0.000_35);
+        let margin = MarginModel::new(&configured());
 
-        let events = run_backtest(&mut pipeline, &mut venue, &mut ledger, &fees, &mut source);
+        let events = run_backtest(
+            &mut pipeline,
+            &mut venue,
+            &mut ledger,
+            &fees,
+            &margin,
+            &mut source,
+        );
 
         assert_eq!(events, 3);
         let report = ledger.report(venue.placed(), 0.0001);

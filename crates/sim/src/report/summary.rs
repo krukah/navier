@@ -36,6 +36,9 @@ pub struct Report {
     pub sharpe: Option<f64>,
     /// Number of 1s return periods behind `sharpe` (small ⇒ indicative only).
     pub sharpe_n: usize,
+    /// Whether the account was force-liquidated during the run — if so, PnL after the blow-up is
+    /// meaningless and the run should not be compared against survivors.
+    pub liquidated: bool,
     /// Per-instrument attribution.
     pub per_asset: Vec<AssetReport>,
 }
@@ -54,6 +57,7 @@ impl Report {
         maker_rate: f64,
         equity: &[(MonoInstant, f64)],
         per_asset: Vec<AssetReport>,
+        liquidated: bool,
     ) -> Self {
         let (sharpe, sharpe_n) = sharpe(equity);
         Self {
@@ -68,6 +72,7 @@ impl Report {
             max_drawdown: max_drawdown(equity),
             sharpe,
             sharpe_n,
+            liquidated,
             per_asset,
         }
     }
@@ -143,6 +148,12 @@ impl fmt::Display for Report {
             self.fill_ratio()
         )?;
         writeln!(f, "  max drawdown   {:>14.2}", self.max_drawdown)?;
+        if self.liquidated {
+            writeln!(
+                f,
+                "  ⚠ LIQUIDATED — account blew up; PnL past the wall is meaningless"
+            )?;
+        }
         match self.sharpe {
             Some(s) => writeln!(
                 f,

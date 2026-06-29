@@ -23,4 +23,13 @@ impl Side {
             Side::Ask => Side::Bid,
         }
     }
+
+    /// Position-direction sign: `+1.0` for [`Side::Bid`] (long), `−1.0` for [`Side::Ask`] (short).
+    /// For margin/PnL math off the order path (CONVENTIONS §5.2).
+    pub fn sign(self) -> f64 {
+        match self {
+            Side::Bid => 1.0,
+            Side::Ask => -1.0,
+        }
+    }
 }

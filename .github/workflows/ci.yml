@@ -30,6 +30,45 @@ jobs:
       - name: just ci
         run: just ci
 
+  docs:
+    name: rustdoc (whole workspace · warnings denied)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Drives `just doc` so the workflow and the local recipe share ONE definition. Unlike the
+      # `check` job's doc step, this covers the WHOLE workspace (research included) so a broken
+      # intra-doc link anywhere fails the build. RUSTDOCFLAGS=-D warnings lives in the recipe.
+      - uses: Swatinem/rust-cache@v2
+      - uses: extractions/setup-just@v2
+      - name: just doc
+        run: just doc
+      # Land the root URL on the crate index: target/doc/index.html → navier/index.html.
+      - name: Redirect root → crate index
+        run: |
+          echo '<!doctype html><meta http-equiv="refresh" content="0;url=navier/index.html">' \
+            > target/doc/index.html
+      - name: Upload rustdoc artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: target/doc
+
+  # Deploy the rendered docs to GitHub Pages — only on a push to main (PRs just build + upload
+  # the artifact above). Needs Pages enabled for the repo (Settings → Pages → Source: Actions).
+  pages:
+    name: deploy docs to GitHub Pages
+    needs: docs
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
+
   research:
     name: research crate (offline calibration · polars + duckdb)
     runs-on: ubuntu-latest

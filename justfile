@@ -111,17 +111,17 @@ iac-check:
 # the CI `check` job locally — fmt · clippy · build · test · doc · layout audit
 ci:
     cargo fmt --all --check
-    RUSTFLAGS="-D warnings" cargo clippy --workspace --exclude research --all-targets -- -D warnings
-    RUSTFLAGS="-D warnings" cargo build --workspace --exclude research --all-targets
-    RUSTFLAGS="-D warnings" cargo test --workspace --exclude research
-    RUSTDOCFLAGS="-D warnings" cargo doc --workspace --exclude research --no-deps
+    RUSTFLAGS="-D warnings" cargo clippy --locked --workspace --exclude research --all-targets -- -D warnings
+    RUSTFLAGS="-D warnings" cargo build --locked --workspace --exclude research --all-targets
+    RUSTFLAGS="-D warnings" cargo test --locked --workspace --exclude research
+    RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --exclude research --no-deps
     @just lint-layout
 
 # the CI `research` job (offline calibration crate — polars + duckdb, slow first build)
 ci-research:
-    RUSTFLAGS="-D warnings" cargo clippy -p research --all-targets -- -D warnings
-    cargo test -p research
-    RUSTDOCFLAGS="-D warnings" cargo doc -p research --no-deps
+    RUSTFLAGS="-D warnings" cargo clippy --locked -p research --all-targets -- -D warnings
+    cargo test --locked -p research
+    RUSTDOCFLAGS="-D warnings" cargo doc --locked -p research --no-deps
 
 # the CI `deny` job (licenses · advisories · bans) — needs `cargo install cargo-deny`
 ci-deny:

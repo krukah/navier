@@ -45,9 +45,14 @@ for (const p of n.stack([
         { name: 'bid', props: [{ id: 'color', value: { mode: 'fixed', fixedColor: n.c.green } }, { id: 'custom.lineWidth', value: 2 }] },
         { name: 'ask', props: [{ id: 'color', value: { mode: 'fixed', fixedColor: n.c.red } }, { id: 'custom.lineWidth', value: 2 }] },
       ] })),
-    n.cell(12, n.timeseries_({ title: 'Order outcomes', description: 'Accepted-to-rest vs rejected /sec. Rejections flat at zero is healthy.', unit: 'hertz',
-      targets: [n.target(`rate(navier_orders_resting_total${s}[1m])`, 'accepted', 'A'), n.target(`rate(navier_orders_rejected_total${s}[1m])`, 'rejected', 'B')],
-      style: n.hairline, overrides: [n.fixColor('accepted', 'green'), n.fixColor('rejected', 'red')] })),
+    n.cell(12, n.timeseries_({ title: 'Order outcomes (accepted · rejected · total)', description: 'Accepted-to-rest (green) vs rejected (red) /sec, with total (amber, behind). Rejections flat at zero is healthy.', unit: 'hertz',
+      targets: [n.target(`sum(rate(navier_orders_resting_total${s}[1m])) + sum(rate(navier_orders_rejected_total${s}[1m]))`, 'total', 'A'), n.target(`rate(navier_orders_resting_total${s}[1m])`, 'accepted', 'B'), n.target(`rate(navier_orders_rejected_total${s}[1m])`, 'rejected', 'C')],
+      style: n.hairline,
+      overrides: [
+        { name: 'total', props: [{ id: 'color', value: { mode: 'fixed', fixedColor: n.c.amber } }, { id: 'custom.fillOpacity', value: 18 }, { id: 'custom.lineWidth', value: 0 }] },
+        { name: 'accepted', props: [{ id: 'color', value: { mode: 'fixed', fixedColor: n.c.green } }, { id: 'custom.lineWidth', value: 2 }] },
+        { name: 'rejected', props: [{ id: 'color', value: { mode: 'fixed', fixedColor: n.c.red } }, { id: 'custom.lineWidth', value: 2 }] },
+      ] })),
   ]),
 
   // ═══ MARKET (public): no P&L — shareable.

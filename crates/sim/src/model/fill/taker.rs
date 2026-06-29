@@ -1,8 +1,8 @@
-//! Optimistic immediate-fill model — an upper bound (RESEARCH §3.1).
+//! Optimistic taker-fill model — an upper bound (RESEARCH §3.1).
 
 use base::{Exec, Pxx, Qty, Side};
 
-use crate::model::{FillModel, reaches};
+use super::{FillModel, reaches};
 
 /// An optimistic [`FillModel`] that fills the **entire** remaining order on the first trade
 /// that reaches the level, ignoring queue position — the **upper bound** on fill probability,
@@ -10,13 +10,13 @@ use crate::model::{FillModel, reaches};
 /// for bracketing PnL and stress scenarios; **not** for edge estimation (it fills for free,
 /// the backtest lie §3.1 warns against). It exists to demonstrate the [`FillModel`] seam: an
 /// alternate model drops in with no change to the execution loop.
-pub struct ImmediateFill {
+pub struct TakerFill {
     side: Side,
     price: Pxx,
     remaining: i64,
 }
 
-impl ImmediateFill {
+impl TakerFill {
     /// A resting order on `side` at `price` for `size`.
     pub fn new(side: Side, price: Pxx, size: Qty) -> Self {
         Self {
@@ -27,7 +27,7 @@ impl ImmediateFill {
     }
 }
 
-impl FillModel for ImmediateFill {
+impl FillModel for TakerFill {
     fn on_trade(&mut self, aggressor: Side, exec: Exec) -> Qty {
         if self.remaining == 0 || !reaches(self.side, self.price, aggressor, exec.price()) {
             return Qty::from_mantissa(0);

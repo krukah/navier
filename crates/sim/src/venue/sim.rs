@@ -277,7 +277,7 @@ mod tests {
 
     #[test]
     fn batch_modify_reuses_the_cloid_and_cancel_removes() {
-        let mut venue = SimVenue::new(FillKind::Immediate, Latency::zero());
+        let mut venue = SimVenue::new(FillKind::Taker, Latency::zero());
         venue.on_event(&snapshot(), MonoInstant::new(1));
         venue.apply_plan(&place(1, Side::Bid, 99.0, 1.0), MonoInstant::new(2));
         // BatchModify cloid 1 to a new price 100.0.

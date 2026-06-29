@@ -27,7 +27,7 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
     let (network, rest) = take_network(args);
     let mut rest = rest.into_iter();
     let path = rest.next().context(
-        "usage: navier backtest [testnet|mainnet] <journal> [--fills maker|immediate] [--out csv]",
+        "usage: navier backtest [testnet|mainnet] <journal> [--fills maker|taker] [--out csv]",
     )?;
     let mut fill = FillKind::Maker;
     let mut out: Option<String> = None;
@@ -35,9 +35,9 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
         match flag.as_str() {
             "--fills" => {
                 fill = match rest.next().as_deref() {
-                    Some("immediate") => FillKind::Immediate,
+                    Some("taker") => FillKind::Taker,
                     Some("maker") | None => FillKind::Maker,
-                    Some(other) => bail!("unknown --fills {other:?} (maker|immediate)"),
+                    Some(other) => bail!("unknown --fills {other:?} (maker|taker)"),
                 }
             }
             "--out" => out = rest.next(),

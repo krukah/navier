@@ -26,7 +26,11 @@ fn margin_section_parses_with_cross_defaulting_true() {
         [oms]\nprice_tol=0.5\nqty_tol=0.001\n\
         [dead_man]\nlead_ms=15000\nrefresh_secs=6\n";
     let config: TradeConfig = toml::from_str(with).expect("parses");
-    assert_eq!(config.margin(), Some((true, 10)), "cross defaults true; leverage read");
+    assert_eq!(
+        config.margin(),
+        Some((true, 10)),
+        "cross defaults true; leverage read"
+    );
 }
 
 /// Omitting `[margin]` entirely leaves leverage untouched (None), so existing configs still load.

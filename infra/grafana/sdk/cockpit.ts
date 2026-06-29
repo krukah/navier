@@ -78,7 +78,7 @@ for (const p of n.stack([
   // ═══ MARKET (public): no P&L — shareable.
   n.section('Market'),
   n.lane(7, [
-    n.cell(12, n.timeseries_({ title: 'Spread (bps, by coin)', description: 'Relative top-of-book spread per coin; red glow = wide.', unit: 'none', targets: [n.target(`navier_bbo_spread_bps${sc}`, '{{coin}}')], style: n.glow, overrides: [n.fixColor('BTC', 'amber'), n.fixColor('ETH', 'cyan'), n.fixColor('SOL', 'magenta')] })),
+    n.cell(12, n.timeseries_({ title: 'Spread (bps, by coin)', description: 'Relative top-of-book spread per coin; red glow = wide. Y-axis capped at 20 bps — spikes clip.', unit: 'none', max: 20, targets: [n.target(`navier_bbo_spread_bps${sc}`, '{{coin}}')], style: n.glow, overrides: [n.fixColor('BTC', 'amber'), n.fixColor('ETH', 'cyan'), n.fixColor('SOL', 'magenta')] })),
     n.cell(12, n.timeseries_({ title: 'Bid / Ask touch', description: 'Per-side top-of-book price.', unit: n.pxunit, decimals: n.pxdecimals, targets: [n.target(`navier_bbo_bid_px${sc}`, 'bid {{coin}}', 'A'), n.target(`navier_bbo_ask_px${sc}`, 'ask {{coin}}', 'B')], style: n.band })),
   ]),
 

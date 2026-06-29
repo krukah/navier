@@ -1785,7 +1785,7 @@
       "transparent": false,
       "repeatDirection": "h",
       "title": "Spread (bps, by coin)",
-      "description": "Relative top-of-book spread per coin; red glow = wide.",
+      "description": "Relative top-of-book spread per coin; red glow = wide. Y-axis capped at 20 bps — spikes clip.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1800,7 +1800,8 @@
             "gradientMode": "opacity",
             "showPoints": "never",
             "spanNulls": false
-          }
+          },
+          "max": 20
         },
         "overrides": [
           {

@@ -62,11 +62,13 @@ const applyOverrides = <T extends { overrideByName(n: string, p: DynamicConfigVa
   ovs.reduce((acc, o) => acc.overrideByName(o.name, o.props), b);
 
 // ── Panels. Each returns a builder WITHOUT gridPos — the layout assigns it.
-export const timeseries_ = (o: { title: string; description: string; unit: string; targets: any[]; style?: Style; overrides?: { name: string; props: DynamicConfigValue[] }[]; decimals?: number }): PanelB => {
+export const timeseries_ = (o: { title: string; description: string; unit: string; targets: any[]; style?: Style; overrides?: { name: string; props: DynamicConfigValue[] }[]; decimals?: number; min?: number; max?: number }): PanelB => {
   let b = new timeseries.PanelBuilder().title(o.title).description(o.description).datasource(PROM).unit(o.unit);
   for (const t of o.targets) b = b.withTarget(t);
   if (o.style) b = o.style(b);
   if (o.decimals !== undefined) b = b.decimals(o.decimals);
+  if (o.min !== undefined) b = b.min(o.min);
+  if (o.max !== undefined) b = b.max(o.max);
   if (o.overrides) b = applyOverrides(b, o.overrides);
   return b;
 };

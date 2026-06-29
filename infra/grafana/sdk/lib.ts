@@ -107,7 +107,10 @@ export const executions = (o: { title: string; description: string; unit: string
     .overrideByName('mid', [
       { id: 'color', value: { mode: 'fixed', fixedColor: c.amber } },
       { id: 'custom.drawStyle', value: 'line' }, { id: 'custom.lineWidth', value: 1 },
-      { id: 'custom.fillOpacity', value: 0 }, { id: 'custom.showPoints', value: 'never' }, { id: 'custom.spanNulls', value: true },
+      // Bridge normal 5s scrape jitter, but break the line across real downtime gaps (> 30s)
+      // so an outage reads as empty space, not an extrapolated diagonal.
+      { id: 'custom.fillOpacity', value: 0 }, { id: 'custom.showPoints', value: 'never' },
+      { id: 'custom.spanNulls', value: 30000 }, { id: 'custom.insertNulls', value: 30000 },
     ])
     .overrideByName('buys', [{ id: 'color', value: { mode: 'fixed', fixedColor: c.green } }])
     .overrideByName('sells', [{ id: 'color', value: { mode: 'fixed', fixedColor: c.red } }]);

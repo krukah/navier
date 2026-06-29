@@ -81,7 +81,7 @@ Funding and going live are terminal-native. A `cast` (Foundry) keystore holds th
 
 Start with the [Design canon](./docs/DECISIONS.md) — the single source of truth — and the [Glossary](./docs/GLOSSARY.md).
 
-API docs: `just doc` renders the whole-workspace rustdoc to `target/doc/navier/index.html` (`just doc-open` opens it); CI publishes the same to GitHub Pages.
+API docs: `just doc-open` renders the whole-workspace rustdoc and opens `target/doc/navier/index.html` in a browser (`just doc` builds without opening; CI gates it under `-D warnings`).
 
 | Doc                                                                | Description                                                                                                                                                                                                                                                                                                                |
 | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

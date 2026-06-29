@@ -48,6 +48,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # The bundled DuckDB C++ amalgamation + polars/arrow overflows the stock runner disk
+      # (~14 GB free). Reclaim ~20-30 GB by dropping preinstalled bloat we never use.
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          swap-storage: false
       # Separate cached job: the bundled DuckDB C++ build is heavy; isolating it keeps the
       # core `check` gate fast. Caches across runs so only first build pays the cost.
       - uses: Swatinem/rust-cache@v2

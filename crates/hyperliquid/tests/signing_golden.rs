@@ -8,7 +8,8 @@
 use alloy_primitives::Address;
 use hyperliquid::{
     AgentWallet, BatchModifyAction, CancelAction, CancelByCloidAction, L1Action, ModifyTarget,
-    Network, OrderAction, OrderWire, ScheduleCancelAction, Tif, action_hash,
+    Network, OrderAction, OrderWire, ScheduleCancelAction, Tif, UpdateIsolatedMarginAction,
+    UpdateLeverageAction, action_hash,
 };
 use serde::Serialize;
 
@@ -116,6 +117,20 @@ fn every_vector_matches_the_sdk_byte_for_byte() {
                 vector,
                 &fixture.key,
                 &L1Action::ScheduleCancel(ScheduleCancelAction::new(Some(123_456_789))),
+            ),
+            "update_leverage" => check(
+                vector,
+                &fixture.key,
+                &L1Action::UpdateLeverage(UpdateLeverageAction::new(0, true, 5)),
+            ),
+            "update_isolated_margin" => check(
+                vector,
+                &fixture.key,
+                &L1Action::UpdateIsolatedMargin(UpdateIsolatedMarginAction::new(
+                    4,
+                    true,
+                    100_000_000,
+                )),
             ),
             other => panic!("unhandled golden vector: {other}"),
         }

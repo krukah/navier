@@ -7,6 +7,8 @@ use crate::CancelAction;
 use crate::CancelByCloidAction;
 use crate::OrderAction;
 use crate::ScheduleCancelAction;
+use crate::UpdateIsolatedMarginAction;
+use crate::UpdateLeverageAction;
 
 /// One L1 action, signed via the phantom-agent scheme (HYPERLIQUID §4.1, §5). Serializes
 /// **untagged** — exactly as the inner action's wire map — so the msgpack hashing preimage is the
@@ -25,4 +27,8 @@ pub enum L1Action {
     BatchModify(BatchModifyAction),
     /// Dead-man's switch.
     ScheduleCancel(ScheduleCancelAction),
+    /// Set an asset's leverage / margin mode.
+    UpdateLeverage(UpdateLeverageAction),
+    /// Add/remove margin on an isolated position.
+    UpdateIsolatedMargin(UpdateIsolatedMarginAction),
 }

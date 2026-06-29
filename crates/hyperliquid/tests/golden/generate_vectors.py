@@ -106,6 +106,14 @@ def main():
     vault_action = order_wires_to_order_action([order_wire(0, True, 50000, 0.001, False, "Alo")])
     vectors.append(vec("order_alo_vault", vault_action, 1700000000004, "0x1719884eb866cb12b2287399b15f7db5e7d775ea", None))
 
+    # 10. updateLeverage — set BTC (asset 0) to 5x cross (field order: type, asset, isCross, leverage).
+    update_leverage = {"type": "updateLeverage", "asset": 0, "isCross": True, "leverage": 5}
+    vectors.append(vec("update_leverage", update_leverage, 1700000000006, None, None))
+
+    # 11. updateIsolatedMargin — add $100 (ntli = usd*1e6) to ETH (asset 4) isolated position.
+    update_isolated_margin = {"type": "updateIsolatedMargin", "asset": 4, "isBuy": True, "ntli": 100000000}
+    vectors.append(vec("update_isolated_margin", update_isolated_margin, 1700000000007, None, None))
+
     print(json.dumps({"key": KEY, "vectors": vectors}, indent=2))
 
 

@@ -331,6 +331,52 @@
         "s": "0x1ffcfefc44900c537f97ff49020859cea9e5e261bab4ca61356b3f13303a948c",
         "v": 28
       }
+    },
+    {
+      "name": "update_leverage",
+      "action": {
+        "type": "updateLeverage",
+        "asset": 0,
+        "isCross": true,
+        "leverage": 5
+      },
+      "nonce": 1700000000006,
+      "vault_address": null,
+      "expires_after": null,
+      "connection_id": "0x115f0ea3f82bcd787d1f3f26b9aebc42aa2c5316dda5af2cb7a581e2eabf53aa",
+      "mainnet": {
+        "r": "0xddac64b51e80a0fc5c3bcf3eabde957440fa634a68cad73f27dce3ac5e649c56",
+        "s": "0x1c8a64cecc14d8bcccf101ffe2581e0079d2cdefc7c0f08d8587c9f174127d98",
+        "v": 27
+      },
+      "testnet": {
+        "r": "0xbd6fcf518dfbe9bdeab217a97e641b39b228853ce548306cace99ca58b051eea",
+        "s": "0x679f9470095db58ac3945e6727206d573467576e423a71042ff5bfb1ac84ba6",
+        "v": 28
+      }
+    },
+    {
+      "name": "update_isolated_margin",
+      "action": {
+        "type": "updateIsolatedMargin",
+        "asset": 4,
+        "isBuy": true,
+        "ntli": 100000000
+      },
+      "nonce": 1700000000007,
+      "vault_address": null,
+      "expires_after": null,
+      "connection_id": "0x68c2b05b95515f3fd944f24c80eb4908067673eb327075349376139d33a10bbd",
+      "mainnet": {
+        "r": "0xfb4937179f7cac7b1a6e04e85f5b67d8fc083181476855597ec37d8339d518f9",
+        "s": "0x4f2cea9057809f14a17da76e44ead6f4e95379934a5dea6cf956e1dbdae0e7bd",
+        "v": 28
+      },
+      "testnet": {
+        "r": "0x28dada5a051a1d42de21e5f8e69d7a0d62af1ce7e8f1bb428e52b483da593746",
+        "s": "0x5cb798671c94a1d1b6fcad2bb0441004f562e2202fba7bb3669c96e0a93bcd32",
+        "v": 27
+      }
     }
   ]
 }

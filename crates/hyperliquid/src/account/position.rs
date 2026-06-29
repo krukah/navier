@@ -1,4 +1,4 @@
-/// One open perp position from `clearinghouseState`. Built via [`AccountPosition::builder`]; the
+/// One open perp position from `clearinghouseState`. Built via `AccountPosition::builder`; the
 /// public surface is accessors.
 pub struct AccountPosition {
     coin: String,

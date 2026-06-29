@@ -333,9 +333,15 @@ async fn set_leverage(
     let base = SystemWall.now_unix_ms().millis();
     for (i, instrument) in universe.instruments().iter().enumerate() {
         let lev = leverage.clamp(1, instrument.max_leverage() as u32);
-        let response =
-            hyperliquid::update_leverage(&wallet, network, instrument.asset().index(), cross, lev, base + i as u64)
-                .await?;
+        let response = hyperliquid::update_leverage(
+            &wallet,
+            network,
+            instrument.asset().index(),
+            cross,
+            lev,
+            base + i as u64,
+        )
+        .await?;
         tracing::info!(coin = instrument.coin(), lev, cross, %response, "set leverage");
     }
     Ok(())

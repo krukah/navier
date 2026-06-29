@@ -34,14 +34,16 @@ leverage = 10     # desired leverage, clamped per-coin to maxLeverage
 # Per-instrument composition budget (the Allocator).
 [budget]
 max_levels   = 6        # most rungs it composes per instrument
-max_notional = 700.0    # notional cap per instrument (USDC) — aggressive vs ~$983 account
+max_notional = 3000.0   # notional cap per instrument (USDC) — 3 rungs × 0.5 ETH ≈ $2.4k/side
 
-# Pre-trade risk limits (the RiskGate).
+# Pre-trade risk limits (the RiskGate). Testnet experiment at ETH ≈ $1577, size = 0.5 ETH/rung. The
+# fat-finger check CLAMPS each level to min(max_level_qty, max_level_notional/px), so these caps must
+# stay above `size` or the strategy's size is silently clipped.
 [risk]
 price_band_bps     = 500       # reject quotes outside ±this around the mark
-max_level_qty      = 0.08      # per-level size cap (ETH) — above the 0.05 per-rung size
-max_level_notional = 150.0     # per-level notional cap (USDC)
-inventory_cap      = 0.4       # |position| cap per instrument (ETH) ≈ $625 — the key risk knob
+max_level_qty      = 0.6       # per-level size cap (ETH) — headroom above the 0.5 per-rung size
+max_level_notional = 1000.0    # per-level notional cap (USDC) — 0.5 ETH ≈ $789
+inventory_cap      = 2.0       # |position| cap per instrument (ETH) ≈ $3.2k — the key risk knob
 
 # Believed-vs-target no-churn band (the OMS) — drift under this is left resting (conserves queue).
 [oms]

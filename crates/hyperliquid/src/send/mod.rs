@@ -10,6 +10,7 @@ mod dead_mans_switch;
 mod exchange;
 mod execution;
 mod faucet;
+mod leverage;
 mod nonce;
 mod post_request;
 
@@ -20,5 +21,6 @@ pub use dead_mans_switch::*;
 pub use exchange::*;
 pub use execution::*;
 pub use faucet::*;
+pub use leverage::*;
 pub use nonce::*;
 pub use post_request::*;

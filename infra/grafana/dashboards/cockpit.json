@@ -141,67 +141,6 @@
       "type": "stat",
       "transparent": false,
       "repeatDirection": "h",
-      "title": "Withdrawable",
-      "description": "Free margin, USDC.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "currencyUSD",
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "value": null,
-                "color": "#FFB000"
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "expr": "navier_withdrawable_usdc{service=\"navier\"}",
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "legendFormat": "free"
-        }
-      ],
-      "options": {
-        "graphMode": "none",
-        "colorMode": "value",
-        "justifyMode": "auto",
-        "textMode": "value",
-        "wideLayout": true,
-        "showPercentChange": false,
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
-        },
-        "percentChangeColorMode": "standard",
-        "orientation": "auto"
-      },
-      "gridPos": {
-        "h": 4,
-        "w": 4,
-        "x": 4,
-        "y": 2
-      }
-    },
-    {
-      "type": "stat",
-      "transparent": false,
-      "repeatDirection": "h",
       "title": "Traded volume",
       "description": "Cumulative fill notional, USDC — venue-derived (userFills), restart-proof.",
       "datasource": {
@@ -255,7 +194,7 @@
       "gridPos": {
         "h": 4,
         "w": 4,
-        "x": 8,
+        "x": 4,
         "y": 2
       }
     },
@@ -320,7 +259,7 @@
       "gridPos": {
         "h": 4,
         "w": 4,
-        "x": 12,
+        "x": 8,
         "y": 2
       }
     },
@@ -385,7 +324,7 @@
       "gridPos": {
         "h": 4,
         "w": 4,
-        "x": 16,
+        "x": 12,
         "y": 2
       }
     },
@@ -450,7 +389,7 @@
       "gridPos": {
         "h": 4,
         "w": 4,
-        "x": 20,
+        "x": 16,
         "y": 2
       }
     },
@@ -523,7 +462,7 @@
       "gridPos": {
         "h": 4,
         "w": 4,
-        "x": 24,
+        "x": 20,
         "y": 2
       }
     },
@@ -893,7 +832,7 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 3,
+        "w": 6,
         "x": 6,
         "y": 14
       }
@@ -954,8 +893,8 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 3,
-        "x": 9,
+        "w": 4,
+        "x": 12,
         "y": 14
       }
     },
@@ -1027,8 +966,8 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 3,
-        "x": 12,
+        "w": 4,
+        "x": 16,
         "y": 14
       }
     },
@@ -1092,8 +1031,8 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 3,
-        "x": 15,
+        "w": 4,
+        "x": 20,
         "y": 14
       }
     },
@@ -1143,6 +1082,48 @@
       "type": "timeseries",
       "transparent": false,
       "repeatDirection": "h",
+      "title": "Effective leverage",
+      "description": "Total notional ÷ account value, over time.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": true
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "navier_effective_leverage{service=\"navier\"}",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "lev"
+        }
+      ],
+      "gridPos": {
+        "h": 6,
+        "w": 6,
+        "x": 6,
+        "y": 18
+      }
+    },
+    {
+      "type": "timeseries",
+      "transparent": false,
+      "repeatDirection": "h",
       "title": "Distance to liquidation (by coin)",
       "description": "Fractional mark→liquidation gap per coin; smaller = closer to the wall.",
       "datasource": {
@@ -1177,7 +1158,7 @@
       "gridPos": {
         "h": 6,
         "w": 6,
-        "x": 6,
+        "x": 12,
         "y": 18
       }
     },
@@ -1215,48 +1196,6 @@
             "uid": "prometheus"
           },
           "legendFormat": "{{coin}}"
-        }
-      ],
-      "gridPos": {
-        "h": 6,
-        "w": 6,
-        "x": 12,
-        "y": 18
-      }
-    },
-    {
-      "type": "timeseries",
-      "transparent": false,
-      "repeatDirection": "h",
-      "title": "Effective leverage",
-      "description": "Total notional ÷ account value, over time.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 2,
-            "fillOpacity": 8,
-            "gradientMode": "opacity",
-            "showPoints": "never",
-            "spanNulls": true
-          }
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "expr": "navier_effective_leverage{service=\"navier\"}",
-          "refId": "A",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "legendFormat": "lev"
         }
       ],
       "gridPos": {

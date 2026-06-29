@@ -1,12 +1,18 @@
-//! The maker-fill seam (RESEARCH §3, §3.1).
+//! The maker-fill seam and its impls (RESEARCH §3, §3.1).
 
 use base::{Exec, Pxx, Side};
 
+mod maker;
+mod taker;
+
+pub use maker::*;
+pub use taker::*;
+
 /// One resting maker order's fill behavior against the replayed public trade stream — the
-/// seam the simulator's fill modeling plugs into (RESEARCH §3). [`MakerFill`](crate::MakerFill)
-/// (FIFO-back queue, the conservative default) is one impl; an optimistic upper bound
-/// ([`ImmediateFill`](crate::ImmediateFill)) or a future L4-aware model are drop-ins behind
-/// this trait, so the execution loop programs against the model, not a fixed assumption.
+/// seam the simulator's fill modeling plugs into (RESEARCH §3). [`MakerFill`] (FIFO-back
+/// queue, the conservative default) is one impl; an optimistic upper bound ([`TakerFill`])
+/// or a future L4-aware model are drop-ins behind this trait, so the execution loop programs
+/// against the model, not a fixed assumption.
 ///
 /// Event-driven (`on_trade` per recorded print) rather than the batch `resolve` sketched in
 /// RESEARCH §3 — driving fills from the actual trade tape is what reproduces adverse selection

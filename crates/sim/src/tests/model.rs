@@ -49,10 +49,10 @@ mod funding {
     }
 }
 
-mod immediate_fill {
+mod taker_fill {
     use base::{Exec, Pxx, Qty, Side};
 
-    use crate::{FillModel, ImmediateFill};
+    use crate::{FillModel, TakerFill};
 
     fn px(v: f64) -> Pxx {
         Pxx::from_mantissa((v * 1e8) as i64)
@@ -64,7 +64,7 @@ mod immediate_fill {
 
     #[test]
     fn fills_the_whole_order_on_the_first_reaching_trade() {
-        let mut order = ImmediateFill::new(Side::Bid, px(100.0), qty(3.0));
+        let mut order = TakerFill::new(Side::Bid, px(100.0), qty(3.0));
         // A tiny sell of 0.1 at our bid fills the entire 3.0 (optimistic — ignores queue/size).
         assert_eq!(
             order.on_trade(Side::Ask, Exec::new(px(100.0), qty(0.1))),
@@ -75,7 +75,7 @@ mod immediate_fill {
 
     #[test]
     fn ignores_trades_that_do_not_reach() {
-        let mut order = ImmediateFill::new(Side::Bid, px(100.0), qty(1.0));
+        let mut order = TakerFill::new(Side::Bid, px(100.0), qty(1.0));
         assert_eq!(
             order.on_trade(Side::Bid, Exec::new(px(100.0), qty(5.0))),
             qty(0.0)

@@ -2,7 +2,7 @@
 
 use base::{Exec, Pxx, Qty, Side};
 
-use crate::model::{FillModel, reaches};
+use super::{FillModel, reaches};
 
 /// Tracks the fill state of one resting maker (`Alo`) order against the replayed public
 /// trade stream (RESEARCH §3.1). The model is deliberately a **lower bound** on fill

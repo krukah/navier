@@ -86,7 +86,11 @@
               },
               {
                 "id": "custom.spanNulls",
-                "value": true
+                "value": 30000
+              },
+              {
+                "id": "custom.insertNulls",
+                "value": 30000
               }
             ]
           },

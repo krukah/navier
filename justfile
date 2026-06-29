@@ -87,6 +87,14 @@ position network="testnet":
 lint-layout:
     @python3 scripts/one_type_per_file.py
 
+# render the whole-workspace rustdoc (warnings denied, mirrors the `docs` CI job) → target/doc/navier/index.html
+doc:
+    RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --workspace
+
+# same, then open the crate index in a browser
+doc-open:
+    RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --workspace --open
+
 # compile the TypeScript dashboards (Grafana Foundation SDK) → infra/grafana/dashboards/*.json
 dash:
     cd infra/grafana/sdk && npm ci && npm run build

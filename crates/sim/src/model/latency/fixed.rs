@@ -1,8 +1,8 @@
-//! Injected replay latency (RESEARCH §3.1).
+//! Injected fixed replay latency (RESEARCH §3.1).
 
 use base::MonoInstant;
 
-use crate::model::LatencyModel;
+use super::LatencyModel;
 
 /// Fixed per-side latency offsets (nanoseconds) — the default [`LatencyModel`] (RESEARCH
 /// §3.1): `action` delays an `OrderPlan` reaching the venue, `feed` delays a venue event

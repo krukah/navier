@@ -59,7 +59,7 @@ fn sell(price: f64, size: f64, t: u64) -> MarketEvent {
 
 #[test]
 fn an_order_cannot_fill_the_trade_it_reacted_to_even_at_zero_latency() {
-    let mut venue = SimVenue::new(FillKind::Immediate, Latency::zero());
+    let mut venue = SimVenue::new(FillKind::Taker, Latency::zero());
     venue.on_event(&snapshot(), MonoInstant::new(1));
     // Place at t=10 (reacting to that tick), then a trade at the SAME t=10.
     venue.apply_plan(&place(1, Side::Bid, 100.0, 1.0), MonoInstant::new(10));

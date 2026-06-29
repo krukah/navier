@@ -30,6 +30,19 @@ jobs:
       - name: just ci
         run: just ci
 
+  docs:
+    name: rustdoc (whole workspace · warnings denied)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Drives `just doc` so the workflow and the local recipe share ONE definition. Unlike the
+      # `check` job's doc step, this covers the WHOLE workspace (research included) so a broken
+      # intra-doc link anywhere fails the build. RUSTDOCFLAGS=-D warnings lives in the recipe.
+      - uses: Swatinem/rust-cache@v2
+      - uses: extractions/setup-just@v2
+      - name: just doc
+        run: just doc
+
   research:
     name: research crate (offline calibration · polars + duckdb)
     runs-on: ubuntu-latest

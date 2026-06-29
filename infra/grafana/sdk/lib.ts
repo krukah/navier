@@ -71,13 +71,13 @@ export const timeseries_ = (o: { title: string; description: string; unit: strin
   return b;
 };
 
-export const bignum = (o: { title: string; description: string; unit: string; target: any; steps?: Step[]; colorMode?: string }): PanelB =>
+export const bignum = (o: { title: string; description: string; unit: string; target: any; steps?: Step[]; colorMode?: string; graph?: boolean }): PanelB =>
   new stat.PanelBuilder().title(o.title).description(o.description).datasource(PROM).unit(o.unit)
     .withTarget(o.target)
     .colorScheme(new FieldColorBuilder().mode(FieldColorModeId.Thresholds))
     .thresholds(thresholds(o.steps ?? [[null, 'amber']]))
     .colorMode((o.colorMode ?? 'value') as any)
-    .graphMode('area' as any).textMode('value_and_name' as any).justifyMode('auto' as any)
+    .graphMode(((o.graph ?? true) ? 'area' : 'none') as any).textMode('value' as any).justifyMode('auto' as any)
     .reduceOptions(new ReduceDataOptionsBuilder().calcs(['lastNotNull']));
 
 export const stat_ = (o: { title: string; description: string; unit: string; target: any }): PanelB =>
@@ -107,7 +107,10 @@ export const executions = (o: { title: string; description: string; unit: string
     .overrideByName('mid', [
       { id: 'color', value: { mode: 'fixed', fixedColor: c.amber } },
       { id: 'custom.drawStyle', value: 'line' }, { id: 'custom.lineWidth', value: 1 },
-      { id: 'custom.fillOpacity', value: 0 }, { id: 'custom.showPoints', value: 'never' }, { id: 'custom.spanNulls', value: true },
+      // Bridge normal 5s scrape jitter, but break the line across real downtime gaps (> 30s)
+      // so an outage reads as empty space, not an extrapolated diagonal.
+      { id: 'custom.fillOpacity', value: 0 }, { id: 'custom.showPoints', value: 'never' },
+      { id: 'custom.spanNulls', value: 30000 }, { id: 'custom.insertNulls', value: 30000 },
     ])
     .overrideByName('buys', [{ id: 'color', value: { mode: 'fixed', fixedColor: c.green } }])
     .overrideByName('sells', [{ id: 'color', value: { mode: 'fixed', fixedColor: c.red } }]);

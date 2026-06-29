@@ -182,6 +182,24 @@ pub fn unrealized_pnl(coin: &str, usdc: f64) {
     gauge!("navier_unrealized_pnl_usdc", "coin" => coin.to_string()).set(usdc);
 }
 
+/// Set cumulative realized (closed) PnL (USDC), summed from the venue's `userFills`. Venue-derived,
+/// so it survives a process restart (unlike a process-local counter).
+pub fn realized_pnl(usdc: f64) {
+    gauge!("navier_realized_pnl_usdc").set(usdc);
+}
+
+/// Set cumulative fees paid (USDC, signed: negative = net rebate), summed from the venue's
+/// `userFills`. Venue-derived and restart-proof.
+pub fn fees(usdc: f64) {
+    gauge!("navier_fees_usdc").set(usdc);
+}
+
+/// Set cumulative traded notional (USDC), summed from the venue's `userFills`. Venue-derived and
+/// restart-proof.
+pub fn traded_volume(usdc: f64) {
+    gauge!("navier_traded_volume_usdc").set(usdc);
+}
+
 /// Set maintenance-margin health `maintenance_margin / account_value`. Liquidation at `1.0`; the
 /// single account-level number to watch (see RISK.md §3.3).
 pub fn margin_ratio(ratio: f64) {

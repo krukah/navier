@@ -186,6 +186,31 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
         });
     }
 
+    // Venue-derived P&L poll (slower — userFills is a heavier query). Sums realized PnL, fees, and
+    // traded volume from the venue each cycle, so the figures are restart-proof (a process-local
+    // counter would zero on restart). Cumulative within the venue's most-recent-2000-fills window.
+    {
+        let user = account.clone();
+        let info_url = format!("{}/info", network.rest_url());
+        tokio::spawn(async move {
+            let mut tick = tokio::time::interval(Duration::from_secs(15));
+            loop {
+                tick.tick().await;
+                match hyperliquid::fill_totals(&info_url, &user).await {
+                    Ok(totals) => {
+                        vitals::metrics::realized_pnl(totals.realized_pnl());
+                        vitals::metrics::fees(totals.fees());
+                        vitals::metrics::traded_volume(totals.notional());
+                    }
+                    Err(error) => {
+                        vitals::metrics::account_poll_error();
+                        tracing::warn!(%error, "trade: userFills poll failed");
+                    }
+                }
+            }
+        });
+    }
+
     // Read path: WS reader (market data + our own order/fill loopback) → ingress ring.
     let reader_universe = universe.clone();
     tokio::spawn(async move {

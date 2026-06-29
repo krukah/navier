@@ -203,7 +203,7 @@
       "transparent": false,
       "repeatDirection": "h",
       "title": "Traded volume",
-      "description": "Cumulative fill notional, USDC.",
+      "description": "Cumulative fill notional, USDC — venue-derived (userFills), restart-proof.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -228,7 +228,7 @@
       },
       "targets": [
         {
-          "expr": "navier_fill_notional_usdc_total{service=\"navier\"}",
+          "expr": "navier_traded_volume_usdc{service=\"navier\"}",
           "refId": "A",
           "datasource": {
             "type": "prometheus",
@@ -264,7 +264,7 @@
       "transparent": false,
       "repeatDirection": "h",
       "title": "Fees paid",
-      "description": "Cumulative fees, USDC. Negative = net rebate (green).",
+      "description": "Cumulative fees, USDC — venue-derived, restart-proof. Negative = net rebate (green).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -293,7 +293,7 @@
       },
       "targets": [
         {
-          "expr": "navier_fees_paid_usdc{service=\"navier\"}",
+          "expr": "navier_fees_usdc{service=\"navier\"}",
           "refId": "A",
           "datasource": {
             "type": "prometheus",
@@ -328,15 +328,15 @@
       "type": "stat",
       "transparent": false,
       "repeatDirection": "h",
-      "title": "Net inventory (Σ)",
-      "description": "Signed inventory summed across $coin (szi). Hover near flat.",
+      "title": "Realized PnL",
+      "description": "Cumulative closed PnL, USDC — venue-derived (userFills closedPnl), restart-proof.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
+          "unit": "currencyUSD",
           "color": {
             "mode": "thresholds"
           },
@@ -348,16 +348,8 @@
                 "color": "#FF1744"
               },
               {
-                "value": -0.05,
-                "color": "#FFB000"
-              },
-              {
-                "value": -0.001,
+                "value": 0,
                 "color": "#00E676"
-              },
-              {
-                "value": 0.05,
-                "color": "#FFB000"
               }
             ]
           }
@@ -366,13 +358,13 @@
       },
       "targets": [
         {
-          "expr": "sum(navier_position_szi{service=\"navier\",coin=~\"$coin\"})",
+          "expr": "navier_realized_pnl_usdc{service=\"navier\"}",
           "refId": "A",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "legendFormat": "net szi"
+          "legendFormat": "realized"
         }
       ],
       "options": {
@@ -463,6 +455,79 @@
       }
     },
     {
+      "type": "stat",
+      "transparent": false,
+      "repeatDirection": "h",
+      "title": "Net inventory (Σ)",
+      "description": "Signed inventory summed across $coin (szi). Hover near flat.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "#FF1744"
+              },
+              {
+                "value": -0.05,
+                "color": "#FFB000"
+              },
+              {
+                "value": -0.001,
+                "color": "#00E676"
+              },
+              {
+                "value": 0.05,
+                "color": "#FFB000"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "sum(navier_position_szi{service=\"navier\",coin=~\"$coin\"})",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "net szi"
+        }
+      ],
+      "options": {
+        "graphMode": "none",
+        "colorMode": "value",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "wideLayout": true,
+        "showPercentChange": false,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "percentChangeColorMode": "standard",
+        "orientation": "auto"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 24,
+        "y": 2
+      }
+    },
+    {
       "type": "timeseries",
       "transparent": false,
       "repeatDirection": "h",
@@ -508,8 +573,8 @@
       "type": "timeseries",
       "transparent": false,
       "repeatDirection": "h",
-      "title": "Fees paid (cumulative)",
-      "description": "Running fee total, USDC.",
+      "title": "Realized + fees (cumulative)",
+      "description": "Venue-derived closed PnL (green) and fees (amber), USDC — restart-proof.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -526,12 +591,52 @@
             "spanNulls": true
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "realized"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#00E676"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "fees"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FFB000"
+                }
+              }
+            ]
+          }
+        ]
       },
       "targets": [
         {
-          "expr": "navier_fees_paid_usdc{service=\"navier\"}",
+          "expr": "navier_realized_pnl_usdc{service=\"navier\"}",
           "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "legendFormat": "realized"
+        },
+        {
+          "expr": "navier_fees_usdc{service=\"navier\"}",
+          "refId": "B",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"

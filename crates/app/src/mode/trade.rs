@@ -22,6 +22,7 @@ use anyhow::{Context, Result};
 use base::{AssetId, SignedQty, StrategyId, WallClock};
 use engine::{Pipeline, Spinner, egress, feedback, ingress};
 use hyperliquid::{ActionSender, AgentWallet, DeadMansSwitch, Execution, Network};
+use risk::{AccountMargin, MarginGuard, Posture};
 use signal::SubstrateConfig;
 use strategy::MicroPricer;
 use venue::{EngineFeedback, ExecutionSink, MarketEvent};
@@ -123,6 +124,10 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
         // (MM_SKEW_HANDOFF Feature A).
         let poll_universe = universe.clone();
         let poll_feedback = Arc::clone(&feedback_tx);
+        // Account-global liquidation guard (RISK §3.3): each poll, map the venue's margin summary
+        // to a posture. Observability now (posture isn't yet consumed by the live quoting loop —
+        // wiring it into the engine is the follow-up); a non-Normal posture is logged loudly.
+        let margin_guard: MarginGuard = MarginGuard::default();
         tokio::spawn(async move {
             let mut tick = tokio::time::interval(Duration::from_secs(3));
             loop {
@@ -142,6 +147,18 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
                 vitals::metrics::maintenance_margin(state.maintenance_margin());
                 vitals::metrics::margin_ratio(state.margin_ratio());
                 vitals::metrics::effective_leverage(state.effective_leverage());
+                let margin = AccountMargin::new(state.account_value(), state.maintenance_margin());
+                let posture = margin_guard.assess(margin);
+                vitals::metrics::margin_posture(posture.severity());
+                if posture != Posture::Normal {
+                    tracing::warn!(
+                        ?posture,
+                        ratio = margin.ratio(),
+                        account_value = state.account_value(),
+                        maintenance = state.maintenance_margin(),
+                        "trade: margin guard escalated — approaching liquidation"
+                    );
+                }
                 for p in state.positions() {
                     vitals::metrics::position(p.coin(), p.szi());
                     vitals::metrics::unrealized_pnl(p.coin(), p.unrealized_pnl());

@@ -64,4 +64,14 @@ impl Posture {
     pub fn cancelling(self) -> bool {
         self == Self::Kill
     }
+
+    /// Severity level for telemetry: 0 `Normal`, 1 `Widen`, 2 `Halt`, 3 `Kill`.
+    pub fn severity(self) -> u8 {
+        match self {
+            Self::Normal => 0,
+            Self::Widen => 1,
+            Self::Halt => 2,
+            Self::Kill => 3,
+        }
+    }
 }

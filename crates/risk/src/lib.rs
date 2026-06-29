@@ -22,6 +22,7 @@ mod checks;
 mod context;
 mod gate;
 mod limits;
+mod margin;
 mod posture;
 mod verdict;
 
@@ -33,5 +34,6 @@ pub use checks::*;
 pub use context::*;
 pub use gate::*;
 pub use limits::*;
+pub use margin::*;
 pub use posture::*;
 pub use verdict::*;

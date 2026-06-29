@@ -220,6 +220,12 @@ pub fn account_poll_error() {
     counter!("navier_account_poll_errors_total").increment(1);
 }
 
+/// Set the margin-guard posture as a severity level (0 Normal, 1 Widen, 2 Halt, 3 Kill) — the
+/// account-global liquidation guard's verdict from the latest margin summary (RISK §3.3).
+pub fn margin_posture(severity: u8) {
+    gauge!("navier_margin_posture").set(severity as f64);
+}
+
 /// Set the engine's believed signed inventory (`szi`) for `coin` — the value pushed onto the
 /// feedback ring from the `clearinghouseState` poll. Grafana plots it against `navier_position_szi`
 /// (the venue gauge) so engine-vs-venue inventory agreement is visible (MM_SKEW_HANDOFF Feature A).

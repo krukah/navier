@@ -127,24 +127,42 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
             let mut tick = tokio::time::interval(Duration::from_secs(3));
             loop {
                 tick.tick().await;
-                if let Ok(state) = hyperliquid::account_state(&info_url, &user).await {
-                    vitals::metrics::account_value(state.account_value());
-                    vitals::metrics::withdrawable(state.withdrawable());
-                    for p in state.positions() {
-                        vitals::metrics::position(p.coin(), p.szi());
-                        vitals::metrics::unrealized_pnl(p.coin(), p.unrealized_pnl());
+                let state = match hyperliquid::account_state(&info_url, &user).await {
+                    Ok(state) => state,
+                    Err(error) => {
+                        // Account gauges go stale on a failed poll; a run of these is what makes
+                        // uPnL/value snap to zero on the dashboard. Make it observable, then retry.
+                        vitals::metrics::account_poll_error();
+                        tracing::warn!(%error, "trade: clearinghouseState poll failed");
+                        continue;
                     }
-                    for instrument in poll_universe.instruments() {
-                        let szi = state
-                            .positions()
-                            .iter()
-                            .find(|p| p.coin() == instrument.coin())
-                            .map_or(0.0, |p| p.szi());
-                        vitals::metrics::engine_inventory(instrument.coin(), szi);
-                        let position = SignedQty::from_mantissa((szi * 1e8) as i64);
-                        if let Ok(mut tx) = poll_feedback.lock() {
-                            let _ = tx.push(EngineFeedback::Assign(instrument.asset(), position));
-                        }
+                };
+                vitals::metrics::account_value(state.account_value());
+                vitals::metrics::withdrawable(state.withdrawable());
+                vitals::metrics::maintenance_margin(state.maintenance_margin());
+                vitals::metrics::margin_ratio(state.margin_ratio());
+                vitals::metrics::effective_leverage(state.effective_leverage());
+                for p in state.positions() {
+                    vitals::metrics::position(p.coin(), p.szi());
+                    vitals::metrics::unrealized_pnl(p.coin(), p.unrealized_pnl());
+                    vitals::metrics::position_notional(p.coin(), p.position_value());
+                    if let Some(liq) = p.liquidation_px() {
+                        vitals::metrics::liquidation_px(p.coin(), liq);
+                    }
+                    if let Some(d) = p.liquidation_distance() {
+                        vitals::metrics::liquidation_distance(p.coin(), d);
+                    }
+                }
+                for instrument in poll_universe.instruments() {
+                    let szi = state
+                        .positions()
+                        .iter()
+                        .find(|p| p.coin() == instrument.coin())
+                        .map_or(0.0, |p| p.szi());
+                    vitals::metrics::engine_inventory(instrument.coin(), szi);
+                    let position = SignedQty::from_mantissa((szi * 1e8) as i64);
+                    if let Ok(mut tx) = poll_feedback.lock() {
+                        let _ = tx.push(EngineFeedback::Assign(instrument.asset(), position));
                     }
                 }
             }

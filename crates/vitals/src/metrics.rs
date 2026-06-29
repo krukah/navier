@@ -182,6 +182,44 @@ pub fn unrealized_pnl(coin: &str, usdc: f64) {
     gauge!("navier_unrealized_pnl_usdc", "coin" => coin.to_string()).set(usdc);
 }
 
+/// Set maintenance-margin health `maintenance_margin / account_value`. Liquidation at `1.0`; the
+/// single account-level number to watch (see RISK.md §3.3).
+pub fn margin_ratio(ratio: f64) {
+    gauge!("navier_margin_ratio").set(ratio);
+}
+
+/// Set effective account leverage `total_ntl_pos / account_value` — what actually governs
+/// liquidation distance on a cross account, distinct from the per-asset leverage *setting*.
+pub fn effective_leverage(x: f64) {
+    gauge!("navier_effective_leverage").set(x);
+}
+
+/// Set cross maintenance margin used (USDC).
+pub fn maintenance_margin(usdc: f64) {
+    gauge!("navier_maintenance_margin_usdc").set(usdc);
+}
+
+/// Set the venue-computed liquidation price for `coin`.
+pub fn liquidation_px(coin: &str, px: f64) {
+    gauge!("navier_liquidation_px", "coin" => coin.to_string()).set(px);
+}
+
+/// Set fractional mark→liquidation distance (`|liq − mark| / mark`) for `coin`.
+pub fn liquidation_distance(coin: &str, frac: f64) {
+    gauge!("navier_liquidation_distance", "coin" => coin.to_string()).set(frac);
+}
+
+/// Set position notional at mark (USDC) for `coin`.
+pub fn position_notional(coin: &str, usdc: f64) {
+    gauge!("navier_position_notional_usdc", "coin" => coin.to_string()).set(usdc);
+}
+
+/// Count one failed `clearinghouseState` poll — the account gauges go stale on these (a run of them
+/// is what makes uPnL/value snap to zero on the dashboard).
+pub fn account_poll_error() {
+    counter!("navier_account_poll_errors_total").increment(1);
+}
+
 /// Set the engine's believed signed inventory (`szi`) for `coin` — the value pushed onto the
 /// feedback ring from the `clearinghouseState` poll. Grafana plots it against `navier_position_szi`
 /// (the venue gauge) so engine-vs-venue inventory agreement is visible (MM_SKEW_HANDOFF Feature A).

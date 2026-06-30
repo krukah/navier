@@ -8,6 +8,8 @@ pub(crate) mod agent;
 pub(crate) mod backtest;
 pub(crate) mod config;
 pub(crate) mod faucet;
+pub(crate) mod flatten;
+pub(crate) mod order;
 pub(crate) mod probe;
 pub(crate) mod record;
 pub(crate) mod replay;

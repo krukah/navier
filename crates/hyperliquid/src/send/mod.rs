@@ -12,6 +12,7 @@ mod execution;
 mod faucet;
 mod leverage;
 mod nonce;
+mod order;
 mod post_request;
 
 pub use action_sender::*;
@@ -23,4 +24,5 @@ pub use execution::*;
 pub use faucet::*;
 pub use leverage::*;
 pub use nonce::*;
+pub use order::*;
 pub use post_request::*;

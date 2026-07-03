@@ -6,8 +6,11 @@
 
 mod app;
 mod error;
+mod screens;
 mod terminal;
+mod traits;
 mod venue;
+mod widgets;
 
 pub use error::TuiError;
 pub use venue::{

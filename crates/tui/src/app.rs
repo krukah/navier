@@ -1,41 +1,61 @@
 //! Application state and the main loop.
 //!
 //! The loop is Elm-shaped: draw → poll(100ms) → drain all pending events → handle. Venue reads are
-//! on-demand REST snapshots cached on `App` and refreshed explicitly (startup + `r`), so `render`
-//! stays synchronous while the async fetches happen between frames.
+//! on-demand REST snapshots cached on `App` and refreshed explicitly (startup, `r`, and after every
+//! live action), so `render` stays synchronous while the async fetches happen between frames. Input
+//! handlers are pure; anything needing the network returns a [`Step`] the loop runs afterward.
 
+use crate::screens::trading::{self, Mode, Panel, Pending, TradingState, render_trading};
 use crate::terminal::{Terminal, restore_terminal, setup_panic_handler, setup_terminal};
 use crate::venue::{AccountSnapshot, RestingOrder, Venue};
+use crate::widgets::order_form::{self, FormSubmitResult};
+use base::Universe;
 use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, poll, read};
 use ratatui::Frame;
 use ratatui::layout::{Constraint, Direction, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, Borders, Paragraph, Row, Table};
+use ratatui::widgets::{Block, Borders, Paragraph};
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
-/// The cockpit application: the venue seam plus cached read state and UI status.
+/// What the sync input handler asks the (async) loop to do after handling a key.
+enum Step {
+    /// Nothing further.
+    None,
+    /// Re-pull venue reads.
+    Refresh,
+    /// Execute the staged confirm action, then refresh.
+    Execute,
+}
+
+/// The cockpit application: the venue seam, cached reads, and the trading screen.
 pub(crate) struct App {
     venue: Arc<dyn Venue>,
+    universe: Universe,
     running: bool,
     status: Option<String>,
     snapshot: AccountSnapshot,
     mids: HashMap<String, f64>,
     resting: Vec<RestingOrder>,
+    trading: TradingState,
 }
 
 impl App {
     /// Build the app around a venue, with empty caches (populated by the first refresh).
     pub(crate) fn new(venue: Arc<dyn Venue>) -> Self {
+        let universe = venue.universe().clone();
+        let trading = TradingState::new(&universe);
         Self {
             venue,
+            universe,
             running: true,
             status: None,
             snapshot: AccountSnapshot::default(),
             mids: HashMap::new(),
             resting: Vec::new(),
+            trading,
         }
     }
 
@@ -53,38 +73,135 @@ impl App {
         while self.running {
             terminal.draw(|frame| self.render(frame))?;
             if poll(Duration::from_millis(100))? {
-                let mut refresh = false;
+                let mut step = Step::None;
                 loop {
                     if let Event::Key(key) = read()?
                         && key.kind == KeyEventKind::Press
                     {
-                        refresh |= self.handle_key(key);
+                        step = self.handle_key(key);
                     }
                     if !poll(Duration::ZERO)? {
                         break;
                     }
                 }
-                if refresh {
-                    self.refresh().await;
+                match step {
+                    Step::None => {}
+                    Step::Refresh => self.refresh().await,
+                    Step::Execute => self.execute().await,
                 }
             }
         }
         Ok(())
     }
 
-    /// Handle one keypress. Returns true when the caller should refresh venue reads afterward
-    /// (kept out of the sync handler so `render`/input stay non-async).
-    fn handle_key(&mut self, key: KeyEvent) -> bool {
+    fn handle_key(&mut self, key: KeyEvent) -> Step {
         if key.code == KeyCode::Char('c') && key.modifiers.contains(KeyModifiers::CONTROL) {
             self.running = false;
-            return false;
+            return Step::None;
+        }
+        if self.trading.mode() == Mode::Confirm {
+            match key.code {
+                KeyCode::Enter => return Step::Execute,
+                KeyCode::Esc => trading::cancel_confirm(&mut self.trading),
+                _ => {}
+            }
+            return Step::None;
         }
         match key.code {
-            KeyCode::Char('q') | KeyCode::Esc => self.running = false,
-            KeyCode::Char('r') => return true,
+            KeyCode::Char('q') | KeyCode::Esc => {
+                self.running = false;
+                Step::None
+            }
+            KeyCode::Char('r') => Step::Refresh,
+            KeyCode::Tab => {
+                trading::next_panel(&mut self.trading);
+                Step::None
+            }
+            KeyCode::BackTab => {
+                trading::previous_panel(&mut self.trading);
+                Step::None
+            }
+            _ => self.handle_panel_key(key),
+        }
+    }
+
+    fn handle_panel_key(&mut self, key: KeyEvent) -> Step {
+        match self.trading.panel() {
+            Panel::Order => self.handle_order_key(key),
+            Panel::Positions => {
+                let n = self.snapshot.positions().len();
+                match key.code {
+                    KeyCode::Up => trading::positions_prev(&mut self.trading, n),
+                    KeyCode::Down => trading::positions_next(&mut self.trading, n),
+                    _ => {}
+                }
+                Step::None
+            }
+            Panel::Resting => {
+                let n = self.resting.len();
+                match key.code {
+                    KeyCode::Up => trading::resting_prev(&mut self.trading, n),
+                    KeyCode::Down => trading::resting_next(&mut self.trading, n),
+                    KeyCode::Char('c') | KeyCode::Enter => {
+                        trading::stage_cancel(&mut self.trading, &self.resting);
+                    }
+                    _ => {}
+                }
+                Step::None
+            }
+        }
+    }
+
+    fn handle_order_key(&mut self, key: KeyEvent) -> Step {
+        let form = self.trading.order_form();
+        match key.code {
+            KeyCode::Up => order_form::previous_field(self.form_mut()),
+            KeyCode::Down => order_form::next_field(self.form_mut()),
+            KeyCode::Enter if form.is_on_last_field() => {
+                // Validate + stage; the confirm dialog is the actual fire trigger.
+                trading::stage_submit(&mut self.trading, &self.universe);
+            }
+            KeyCode::Enter => order_form::next_field(self.form_mut()),
+            KeyCode::Backspace if has_modifier(&key) => order_form::clear_field(self.form_mut()),
+            KeyCode::Backspace => order_form::backspace(self.form_mut()),
+            KeyCode::Delete => order_form::delete(self.form_mut()),
+            KeyCode::Left => order_form::move_left(self.form_mut()),
+            KeyCode::Right => order_form::move_right(self.form_mut()),
+            KeyCode::Char(c)
+                if !key
+                    .modifiers
+                    .intersects(KeyModifiers::CONTROL | KeyModifiers::SUPER) =>
+            {
+                order_form::input_char(self.form_mut(), c)
+            }
             _ => {}
         }
-        false
+        Step::None
+    }
+
+    fn form_mut(&mut self) -> &mut crate::widgets::order_form::OrderFormState {
+        self.trading.order_form_mut()
+    }
+
+    /// Execute the staged submit/cancel, record the outcome, and re-pull reads.
+    async fn execute(&mut self) {
+        match trading::take_pending(&mut self.trading) {
+            Some(Pending::Submit(order)) => {
+                let result = match self.venue.submit(&order).await {
+                    Ok(ack) => FormSubmitResult::Ack(ack),
+                    Err(e) => FormSubmitResult::Error(e.to_string()),
+                };
+                trading::set_submit_result(&mut self.trading, result);
+            }
+            Some(Pending::Cancel { coin, oid }) => {
+                self.status = Some(match self.venue.cancel(&coin, oid).await {
+                    Ok(ack) => ack,
+                    Err(e) => e.to_string(),
+                });
+            }
+            None => {}
+        }
+        self.refresh().await;
     }
 
     /// Re-pull mids, account snapshot, and resting orders, recording any failure in the status line.
@@ -113,7 +230,14 @@ impl App {
             ])
             .split(frame.area());
         self.render_header(frame, chunks[0]);
-        self.render_body(frame, chunks[1]);
+        render_trading(
+            frame,
+            chunks[1],
+            &self.trading,
+            &self.snapshot,
+            &self.mids,
+            &self.resting,
+        );
         self.render_footer(frame, chunks[2]);
     }
 
@@ -140,70 +264,23 @@ impl App {
         );
     }
 
-    fn render_body(&self, frame: &mut Frame, area: Rect) {
-        let cols = Layout::default()
-            .direction(Direction::Horizontal)
-            .constraints([Constraint::Percentage(60), Constraint::Percentage(40)])
-            .split(area);
-        self.render_positions(frame, cols[0]);
-        self.render_resting(frame, cols[1]);
-    }
-
-    fn render_positions(&self, frame: &mut Frame, area: Rect) {
-        let rows = self.snapshot.positions().iter().map(|p| {
-            let mark = self.mids.get(p.coin()).copied().unwrap_or(p.entry_px());
-            let pnl_color = if p.upnl() >= 0.0 {
-                Color::Green
-            } else {
-                Color::Red
-            };
-            Row::new(vec![
-                Span::raw(p.coin().to_string()),
-                Span::raw(format!("{:+.4}", p.szi())),
-                Span::raw(format!("{:.2}", p.entry_px())),
-                Span::raw(format!("{mark:.2}")),
-                Span::styled(format!("{:+.2}", p.upnl()), Style::default().fg(pnl_color)),
-            ])
-        });
-        let table = Table::new(
-            rows,
-            [
-                Constraint::Length(6),
-                Constraint::Length(12),
-                Constraint::Length(11),
-                Constraint::Length(11),
-                Constraint::Length(11),
-            ],
-        )
-        .header(
-            Row::new(["coin", "size", "entry", "mark", "uPnL"])
-                .style(Style::default().add_modifier(Modifier::BOLD)),
-        )
-        .block(Block::default().borders(Borders::ALL).title(" positions "));
-        frame.render_widget(table, area);
-    }
-
-    fn render_resting(&self, frame: &mut Frame, area: Rect) {
-        let rows = self
-            .resting
-            .iter()
-            .map(|o| Row::new(vec![o.coin().to_string(), format!("#{}", o.oid())]));
-        let table = Table::new(rows, [Constraint::Length(6), Constraint::Min(8)])
-            .header(
-                Row::new(["coin", "oid"]).style(Style::default().add_modifier(Modifier::BOLD)),
-            )
-            .block(Block::default().borders(Borders::ALL).title(" resting "));
-        frame.render_widget(table, area);
-    }
-
     fn render_footer(&self, frame: &mut Frame, area: Rect) {
+        let hint = match self.trading.mode() {
+            Mode::Confirm => "Enter confirm   Esc cancel",
+            Mode::Edit => "Tab panel   ↑↓ move   Enter submit/next   c cancel order   r refresh   q quit",
+        };
         let text = match &self.status {
-            Some(s) => s.clone(),
-            None => "r refresh   q quit".to_string(),
+            Some(s) => format!("{s}    {hint}"),
+            None => hint.to_string(),
         };
         frame.render_widget(
             Paragraph::new(text).style(Style::default().fg(Color::DarkGray)),
             area,
         );
     }
+}
+
+fn has_modifier(key: &KeyEvent) -> bool {
+    key.modifiers
+        .intersects(KeyModifiers::CONTROL | KeyModifiers::SUPER | KeyModifiers::ALT)
 }

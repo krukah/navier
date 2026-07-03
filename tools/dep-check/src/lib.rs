@@ -41,6 +41,10 @@ pub fn allowed_internal_deps(crate_name: &str) -> Option<&'static [&'static str]
         // by `app` — so the DAG stays acyclic and the live binary never pulls in research's
         // heavy columnar/DB deps.
         "research" => &["base", "record"],
+        // Interactive cockpit UI. Generic over the `Venue` seam it defines; the hyperliquid-backed
+        // impl lives in `app`, so `tui` itself never depends on `hyperliquid` (CONVENTIONS §2). Uses
+        // only `base` vocabulary + `venue` error/seam types.
+        "tui" => &["base", "venue"],
         "app" => &[
             "base",
             "venue",
@@ -54,6 +58,7 @@ pub fn allowed_internal_deps(crate_name: &str) -> Option<&'static [&'static str]
             "vitals",
             "sim",
             "hyperliquid",
+            "tui",
         ],
         _ => return None,
     })

@@ -16,3 +16,4 @@ pub(crate) mod replay;
 pub(crate) mod signals;
 pub(crate) mod tape;
 pub(crate) mod trade;
+pub(crate) mod tui;

@@ -25,7 +25,9 @@ engine = { workspace = true }
 vitals = { workspace = true }
 sim = { workspace = true }
 hyperliquid = { workspace = true }
+tui = { workspace = true }
 anyhow = { workspace = true }
+async-trait = { workspace = true }
 tokio = { workspace = true }
 tracing = { workspace = true }
 lz4_flex = { workspace = true }

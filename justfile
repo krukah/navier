@@ -125,7 +125,7 @@ ci-research:
 
 # the CI `deny` job (licenses · advisories · bans) — needs `cargo install cargo-deny`
 ci-deny:
-    cargo deny check
+    cargo deny check -c .github/deny.toml
 
 # everything CI runs (core + research + deny)
 ci-all: ci ci-research ci-deny

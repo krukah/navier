@@ -71,7 +71,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: EmbarkStudios/cargo-deny-action@v2
+      # Drives `just ci-deny` so the workflow and the local recipe share ONE definition;
+      # the config now lives at .github/deny.toml (kept out of the repo root).
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny
+      - uses: extractions/setup-just@v2
+      - name: just ci-deny
+        run: just ci-deny
 
   infra:
     name: infra (compose · dashboards · prometheus config)

@@ -1,9 +1,9 @@
-//! The account-level margin summary the [`MarginGuard`](crate::MarginGuard) reads (RISK §3.3).
+//! The account-level margin summary the [`MarginGuard`](crate::MarginGuard) reads.
 
 /// Cross-margin health, summarized once per tick across the whole account (cross liquidation is
-/// account-global, not per-instrument — RISK §3.3, HYPERLIQUID.md §12.4). Built live from the
+/// account-global, not per-instrument). Built live from the
 /// venue's `clearinghouseState` fields (`accountValue`, `crossMaintenanceMarginUsed`) or, in sim,
-/// from the ledger. Mark drives these — never oracle (§8).
+/// from the ledger. Mark drives these — never oracle.
 #[derive(Clone, Copy, Debug)]
 pub struct AccountMargin {
     account_value: f64,

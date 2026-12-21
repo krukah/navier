@@ -3,6 +3,8 @@
 //! never a module's leaf-private items — so the standalone layout costs no visibility.
 
 mod engine;
+mod fixture;
+mod pair_quoter;
 mod pipeline;
 mod ring;
 mod spinner;

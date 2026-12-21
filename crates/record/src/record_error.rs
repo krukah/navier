@@ -11,6 +11,10 @@ pub enum RecordError {
     #[error("not a navier journal segment (bad magic)")]
     BadMagic,
 
+    /// A frame payload exceeds the `u32` length prefix.
+    #[error("frame payload of {0} bytes exceeds the u32 length prefix")]
+    FrameTooLarge(usize),
+
     /// The segment declares a format version this build does not understand.
     #[error("unsupported journal format version {0}")]
     UnsupportedVersion(u16),

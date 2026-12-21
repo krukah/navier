@@ -1,4 +1,4 @@
-//! Authoritative account-state trait, queried on (re)connect. SKETCH (ADR-0004).
+//! Authoritative account-state trait, queried on (re)connect. A sketch.
 
 use crate::dto::AccountSnapshot;
 

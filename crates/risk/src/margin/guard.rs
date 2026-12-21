@@ -1,4 +1,4 @@
-//! The account-global liquidation guard (RISK §3.3).
+//! The account-global liquidation guard.
 
 use crate::posture::Posture;
 
@@ -6,12 +6,9 @@ use super::account::AccountMargin;
 use super::policy::{MarginBands, MarginPolicy};
 
 /// The account-level guard that throttles quoting *before* the venue's liquidation wall: it reads
-/// the once-per-tick [`AccountMargin`] summary and escalates the trading [`Posture`]
-/// (widen → halt-new-risk → kill) per its [`MarginPolicy`]. Distinct from the per-instrument
-/// [`RiskGate`](crate::RiskGate) — cross-margin liquidation is account-global (RISK §3.3).
-///
-/// Generic over the policy (default [`MarginBands`]) so the engine stays generic over the seam
-/// without naming the default impl (CONVENTIONS §11).
+/// the once-per-tick [`AccountMargin`] and escalates the [`Posture`] per its [`MarginPolicy`]
+/// (default [`MarginBands`]). Distinct from the per-instrument [`RiskGate`](crate::RiskGate),
+/// since cross-margin liquidation is account-global.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct MarginGuard<P = MarginBands> {
     policy: P,

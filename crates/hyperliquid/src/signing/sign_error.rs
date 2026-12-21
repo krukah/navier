@@ -8,25 +8,14 @@ use thiserror::Error;
 pub enum SignError {
     /// msgpack encoding of the action failed.
     #[error("msgpack encode: {0}")]
-    Msgpack(String),
-    /// The agent key could not sign the digest.
+    Msgpack(#[from] rmp_serde::encode::Error),
+    /// The key could not sign the digest.
     #[error("sign: {0}")]
-    Sign(String),
-    /// An agent key or address could not be parsed.
-    #[error("key/address parse: {0}")]
-    Parse(String),
-}
-
-impl SignError {
-    pub(crate) fn msgpack(e: rmp_serde::encode::Error) -> Self {
-        Self::Msgpack(e.to_string())
-    }
-
-    pub(crate) fn sign(e: impl ToString) -> Self {
-        Self::Sign(e.to_string())
-    }
-
-    pub(crate) fn parse(e: impl ToString) -> Self {
-        Self::Parse(e.to_string())
-    }
+    Sign(#[from] alloy_signer::Error),
+    /// A private key could not be parsed.
+    #[error("key parse: {0}")]
+    Key(#[from] alloy_signer_local::LocalSignerError),
+    /// An address could not be parsed.
+    #[error("address parse: {0}")]
+    Address(#[from] alloy_primitives::hex::FromHexError),
 }

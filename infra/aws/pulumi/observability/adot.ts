@@ -1,12 +1,11 @@
 import * as aws from "@pulumi/aws";
 import * as pulumi from "@pulumi/pulumi";
 
-// The AWS Distro for OpenTelemetry collector, run as a SIDECAR in the navier task.
-// Data flow: navier emits OTLP (vitals `otlp` feature) → this sidecar → AMP remote-write
-// + CloudWatch Logs. The trader talks only to localhost:4317; the collector owns egress.
-//
-// Returns a container definition (the shape ecs.ts splices into `containerDefinitions`),
-// not a resource — it has no standalone lifecycle.
+/**
+ * The AWS Distro for OpenTelemetry collector, a sidecar in the navier task: navier emits OTLP to
+ * localhost:4317 and the collector owns egress to AMP remote-write and CloudWatch Logs. Yields a
+ * container definition for ecs.ts, not a resource, so it has no standalone lifecycle.
+ */
 export interface AdotArgs {
   ampRemoteWriteEndpoint: pulumi.Input<string>;
   region: pulumi.Input<string>;

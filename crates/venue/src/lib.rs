@@ -1,14 +1,8 @@
-//! `venue` — the venue abstraction.
+//! `venue` — the venue abstraction: pure traits and normalized DTOs in `base` vocabulary.
 //!
-//! Pure traits + normalized DTOs, all in `base` vocabulary. The engine and the
-//! simulator program against *these* (`MarketDataSource`, `ExecutionSink`,
-//! `AccountState`) and never against a concrete exchange; `hyperliquid` and
-//! `sim` implement them, and only `app` selects which (ADR-0001,
-//! ARCHITECTURE "Venue abstraction"). Nothing here knows Hyperliquid exists.
-//!
-//! Everything below is a **SKETCH** (ADR-0004): the shapes are illustrative, not
-//! field-level binding, and will be refined when the read/write paths land in Phases
-//! 1 and 3.
+//! The engine and the simulator program against these traits, never a concrete exchange;
+//! `hyperliquid` and `sim` implement them and only `app` selects which. The shapes are a sketch,
+//! refined as the read/write paths land.
 
 mod dto;
 mod error;

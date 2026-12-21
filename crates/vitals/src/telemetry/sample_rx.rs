@@ -1,4 +1,4 @@
-//! Consumer half of the telemetry ring (RUNTIME §10).
+//! Consumer half of the telemetry ring.
 
 use super::iter_sample::*;
 use rtrb::Consumer;

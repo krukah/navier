@@ -2,6 +2,8 @@
 
 use serde::Serialize;
 
+use crate::CancelByCloid;
+
 /// A `cancelByCloid` action (HYPERLIQUID §5): `{type:"cancelByCloid", cancels:[{asset, cloid}]}`.
 /// Preferred on reconcile — it survives the oid-discovery race on `orderUpdates`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -18,14 +20,8 @@ impl CancelByCloidAction {
             kind: "cancelByCloid",
             cancels: cancels
                 .into_iter()
-                .map(|(asset, cloid)| CancelByCloid { asset, cloid })
+                .map(|(asset, cloid)| CancelByCloid::new(asset, cloid))
                 .collect(),
         }
     }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-struct CancelByCloid {
-    asset: u32,
-    cloid: String,
 }

@@ -1,4 +1,4 @@
-//! Price-sanity band check (RISK §2.1).
+//! Price-sanity band check.
 
 use base::*;
 
@@ -6,9 +6,9 @@ use crate::check::RiskCheck;
 use crate::context::RiskContext;
 use crate::verdict::Verdict;
 
-/// Clamps each quote inward to the mark-relative sanity band (RISK §2.1): a bid above the band
+/// Clamps each quote inward to the mark-relative sanity band: a bid above the band
 /// top or an ask below the band bottom is pulled to the edge; deep quotes on the safe side
-/// pass (an inventory question, §3, not a price hazard).
+/// pass (an inventory question, not a price hazard).
 pub struct PriceBand;
 
 impl RiskCheck for PriceBand {
@@ -22,11 +22,7 @@ impl RiskCheck for PriceBand {
                 _ => None,
             };
             if let Some(edge) = edge {
-                *level = TargetLevel::new(
-                    Pxx::from_mantissa(edge),
-                    level.qty(),
-                    level.is_reduce_only(),
-                );
+                *level = TargetLevel::new(Pxx::from_mantissa(edge), level.qty(), level.is_reduce_only());
                 verdict.bump(Verdict::Clamped);
             }
         }

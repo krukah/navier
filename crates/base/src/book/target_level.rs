@@ -5,13 +5,9 @@ use crate::notional::Notional;
 use crate::pxx::Pxx;
 use crate::qty::Qty;
 
-/// One resting maker (`Alo`) level of a [`TargetBook`](crate::TargetBook): an order line
-/// ([`Exec`]) plus whether it may only reduce the position. Shared `base` vocabulary because it is
-/// the contract that crosses `strategy` (Allocator output) → `risk` (gate) → `oms` (diff) — the one
-/// type all three speak (ARCHITECTURE: those crates share only `base`). Wraps the same [`Exec`]
-/// line that the OMS `RestingOrder` holds, so the diff matches target against belief over one inner
-/// type. All target-book levels are maker-only by construction (taker intents take a separate
-/// path), so maker-ness is not a per-level flag.
+/// One resting maker (`Alo`) level of a [`TargetBook`](crate::TargetBook): an [`Exec`] plus whether
+/// it may only reduce the position. The OMS `RestingOrder` wraps the same [`Exec`], so the diff
+/// matches target against belief over one inner type.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TargetLevel {
     exec: Exec,
@@ -19,7 +15,7 @@ pub struct TargetLevel {
 }
 
 impl TargetLevel {
-    /// A level at `price` for `qty`, reduce-only iff `reduce_only`.
+    /// A level at `price` for `qty`.
     pub fn new(price: Pxx, qty: Qty, reduce_only: bool) -> Self {
         Self {
             exec: Exec::new(price, qty),
@@ -37,7 +33,7 @@ impl TargetLevel {
         self.exec().qty()
     }
 
-    /// The level's price and size as an [`Exec`].
+    /// The level as an [`Exec`].
     pub fn exec(self) -> Exec {
         self.exec
     }
@@ -47,7 +43,7 @@ impl TargetLevel {
         self.reduce_only
     }
 
-    /// The level's quote-currency notional `price · qty`.
+    /// The level's notional.
     pub fn notional(self) -> Notional {
         self.exec().notional()
     }

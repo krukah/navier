@@ -1,16 +1,7 @@
-//! `engine` — the hybrid runtime.
-//!
-//! Owns the SPSC ring boundary and the engine-side consumer. Programs against `venue`
-//! traits — never `hyperliquid` (ADR-0001).
-//!
-//! Phase-3: [`Pipeline`] wires the full spin loop `book → signal → strategy → allocator →
-//! risk → oms → plan` (RUNTIME §3) — folding a `MarketEvent` batch through every stage into
-//! per-instrument `OrderPlan`s. [`Spinner`] drives it over both rings: one `tick` drains
-//! [`ingress`] (control plane → engine) and pushes the emitted plans onto [`egress`] (engine →
-//! control plane). [`Engine`] remains the book-only consumer the live tape uses. The pinned
-//! busy-spin thread that calls `tick` in a hot loop and the tokio control-plane wiring (venue
-//! tasks, liveness/scheduleCancel, reconnect/resync, rate-limit governor, telemetry, shutdown)
-//! are composed in `app`. See `docs/RUNTIME.md`.
+//! `engine` — the hybrid runtime. Owns the SPSC ring boundary and programs against `venue`
+//! traits, never `hyperliquid`. [`Pipeline`] folds `book → signal → strategy → allocator → risk →
+//! oms → plan`; [`Spinner`] drives it from ingress to egress; [`Engine`] is the book-only consumer
+//! the live tape uses. The pinned spin thread and tokio wiring live in `app`.
 
 mod engine;
 mod pipeline;

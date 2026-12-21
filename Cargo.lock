@@ -475,7 +475,6 @@ checksum = "2cb931c189b85683d69a5cfad41d4d418671e1ac413dd209f3f2fc31e3cfd902"
 name = "app"
 version = "0.1.0"
 dependencies = [
- "anyhow",
  "async-trait",
  "base",
  "book",
@@ -490,6 +489,7 @@ dependencies = [
  "signal",
  "sim",
  "strategy",
+ "thiserror 2.0.21",
  "tokio",
  "tokio-tungstenite",
  "toml",
@@ -5237,7 +5237,6 @@ dependencies = [
 name = "research"
 version = "0.1.0"
 dependencies = [
- "anyhow",
  "base",
  "csv",
  "duckdb",
@@ -5246,6 +5245,7 @@ dependencies = [
  "record",
  "resvg",
  "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -5303,7 +5303,6 @@ name = "risk"
 version = "0.1.0"
 dependencies = [
  "base",
- "signal",
 ]
 
 [[package]]
@@ -5912,12 +5911,9 @@ version = "0.1.0"
 dependencies = [
  "base",
  "book",
- "oms",
  "record",
- "risk",
  "serde_json",
  "signal",
- "strategy",
  "venue",
 ]
 

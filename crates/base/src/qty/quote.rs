@@ -1,5 +1,5 @@
 //! The size builder minted by an instrument: [`Instrument::qty`] → [`QtyQuote`] → a
-//! rounding terminal. Encapsulates `(instrument, rounding)` (CONVENTIONS §1, §10).
+//! rounding terminal. Encapsulates `(instrument, rounding)`.
 
 use crate::error::CoreError;
 use crate::fixed::Rounding;

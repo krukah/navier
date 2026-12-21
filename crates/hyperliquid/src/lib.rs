@@ -1,36 +1,14 @@
-//! `hyperliquid` — the Hyperliquid venue implementation.
-//!
-//! Implements the `venue` traits against live HL: WS feeds (`l2Book`/`bbo`/
-//! `trades`/`activeAssetCtx`/user channels), REST `info`/`exchange`, WS `post` action
-//! send, msgpack action hashing + phantom-agent EIP-712 signing with agent wallets,
-//! nonce management, `scheduleCancel`, asset-index/price-rounding, and normalization to
-//! `base` types. The one crate where wire correctness lives, encoded once
-//! (CONVENTIONS §9); verified against the live Python SDK before each
-//! action is implemented.
-//!
-//! Read path (`ws`/`errors` facades): subscription messages, market-data frame parsing,
-//! normalization into venue-agnostic `MarketEvent`s, and the live tokio WS [`Reader`] (connect,
-//! subscribe, ~50s ping, reconnect, push to a sink). Golden-tested; connect/reconnect
-//! integration-verified.
-//!
-//! Write path (the `write` facade, signature-critical): the [`L1Action`] catalog with msgpack
-//! action-hashing ([`action_hash`]) and phantom-agent EIP-712 signing ([`AgentWallet`]), the
-//! per-agent [`Nonce`], [`translate`] (`OrderPlan` to actions), the [`ExchangeRequest`] and
-//! [`PostRequest`] envelopes with the sync [`Execution`] sink, the [`DeadMansSwitch`], and the
-//! user-signed `approveAgent` scheme ([`MasterWallet`]). Every signed action is proven
-//! byte-for-byte against the Python SDK; the async transport send (WS `post`/REST) is the
-//! remaining piece — it needs a live endpoint.
-//!
-//! Parsing uses `serde_json` for now; the hot-path target is `sonic-rs` with borrowed/
-//! zero-copy fields (CONVENTIONS §9, TODO-VERIFY) — the serde structs port directly.
-//!
-//! The **only** crate `app` may depend on for a concrete venue. See
-//! `docs/venue/HYPERLIQUID.md`.
+//! `hyperliquid` — the Hyperliquid venue implementation, and the one crate where wire correctness
+//! lives. Read path: WS frame parsing, normalization into `MarketEvent`s, and the live [`Reader`].
+//! Write path: the [`L1Action`] catalog, msgpack action hashing and EIP712 signing with agent
+//! wallets, nonces, the [`Execution`] sink and [`ActionSender`]. Every signed action is proven
+//! byte-for-byte against the Python SDK. See `docs/venue/HYPERLIQUID.md`.
 
 mod account;
 mod action;
 mod archive;
 mod errors;
+mod info;
 mod meta;
 mod normalize;
 mod probe;
@@ -48,12 +26,9 @@ pub use account::*;
 pub use action::*;
 pub use archive::*;
 pub use errors::*;
-pub use meta::*;
-pub use normalize::*;
-pub use probe::*;
+pub use info::*;
 pub use reader::*;
 pub use send::*;
 pub use signing::*;
-pub use translate::*;
 pub use wire::*;
 pub use ws::*;

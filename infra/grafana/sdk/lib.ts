@@ -1,6 +1,5 @@
-// Shared dashboard helpers — the DRY layer, ported from navier.libsonnet to the Grafana Foundation
-// SDK (TypeScript). Same house language: true-black, semantic-neon, density over chrome, and a
-// gap-free layout combinator (stack/lane/cell/section). One toolchain with the Pulumi/AWS IaC.
+// Shared dashboard helpers on the Grafana Foundation SDK: true-black, semantic-neon, density over
+// chrome, and a gap-free layout combinator (stack/lane/cell/section).
 import { DashboardBuilder, DashboardLinkBuilder, ThresholdsConfigBuilder, QueryVariableBuilder, FieldColorBuilder, ThresholdsMode, FieldColorModeId, DashboardCursorSync } from '@grafana/grafana-foundation-sdk/dashboard';
 import type { DynamicConfigValue, Panel } from '@grafana/grafana-foundation-sdk/dashboard';
 import type { Builder } from '@grafana/grafana-foundation-sdk/cog';
@@ -148,9 +147,8 @@ export const tape = (o: { title: string; description: string; lokiExpr: string }
     .overrideByName('Size', [{ id: 'decimals', value: 4 }])
     .overrideByName('Fee', [{ id: 'unit', value: 'currencyUSD' }, { id: 'decimals', value: 6 }]);
 
-// ── Layout combinator: gap-free by construction. Cells' widths sum to 24; lane heights stack;
-// the combinator assigns every gridPos. Sections are transparent text panels (NOT Grafana `row`
-// panels, which reflow siblings by proximity and scramble the grid).
+// Layout combinator, gap-free by construction: cell widths sum to 24 and it assigns every gridPos.
+// Sections are text panels, not Grafana `row` panels, which reflow siblings and scramble the grid.
 type Cell = { w: number; panel: PanelB };
 type Lane = { lane: true; h: number; cells: Cell[] };
 type Section = { section: true; title: string; h: number };

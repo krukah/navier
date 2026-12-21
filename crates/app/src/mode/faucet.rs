@@ -1,39 +1,28 @@
-//! The `faucet` subcommand (operator, testnet): claim the testnet drip — 1,000 mock USDC to the
-//! account address. An unsigned `claimDrip` info POST (HYPERLIQUID onboarding), gated by a prior
-//! **mainnet** deposit on the same address. The address comes from `--address 0x..` or
-//! `$NAVIER_ACCOUNT_ADDRESS`. No key is read; nothing is signed.
+//! The `faucet` subcommand (operator, testnet): claim the testnet drip of 1,000 mock USDC. An
+//! unsigned `claimDrip` info POST, gated by a prior mainnet deposit on the same address. No key is
+//! read; nothing is signed.
 
-use anyhow::{Context, Result, bail};
-use hyperliquid::{Network, claim_drip};
+use std::io::Write;
 
-/// `navier faucet [testnet|mainnet] [--address 0x..]`. Defaults to testnet (mainnet has no faucet).
-pub(crate) async fn run(args: Vec<String>) -> Result<()> {
-    let network = match args
-        .iter()
-        .find(|a| !a.starts_with("--"))
-        .map(String::as_str)
-    {
-        Some("mainnet") => Network::Mainnet,
-        Some("testnet") | None => Network::Testnet,
-        Some(other) => bail!("unknown network {other:?} — expected testnet|mainnet"),
-    };
-    let address = flag_value(&args, "--address")
-        .map(Ok)
-        .unwrap_or_else(|| std::env::var("NAVIER_ACCOUNT_ADDRESS"))
-        .context("pass --address 0x.. or set NAVIER_ACCOUNT_ADDRESS to the account to fund")?;
+use hyperliquid::Info;
 
-    println!(
-        "claiming testnet drip for {address} via {}/info …",
-        network.rest_url()
-    );
-    println!("response: {}", claim_drip(network, &address).await?);
-    Ok(())
-}
+use crate::app_error::AppError;
+use crate::cli_args::CliArgs;
+use crate::env::Env;
 
-/// The value following `flag` in `args`, if present.
-fn flag_value(args: &[String], flag: &str) -> Option<String> {
-    args.iter()
-        .position(|a| a == flag)
-        .and_then(|i| args.get(i + 1))
-        .cloned()
+/// `navier faucet [testnet|mainnet] [--address 0x..]`; the address defaults to the environment's.
+pub(crate) struct Faucet;
+
+impl Faucet {
+    pub(crate) async fn run(mut args: CliArgs) -> Result<(), AppError> {
+        let network = args.network();
+        let address = match args.flag("--address") {
+            Some(address) => address.to_owned(),
+            None => Env::AccountAddress.read()?,
+        };
+        let mut out = std::io::stdout().lock();
+        writeln!(out, "claiming testnet drip for {address} via {}/info …", network.rest_url())?;
+        writeln!(out, "response: {}", Info::new(network).claim_drip(&address).await?)?;
+        Ok(())
+    }
 }

@@ -1,28 +1,11 @@
-//! `sim` — the event-driven simulator.
-//!
-//! Replays recorded (or synthetic) data through the **same** `signal` /
-//! `strategy` / `risk` / `oms` code paths used live, via an
-//! in-memory `venue` implementation and a virtual `Clock`. Models fills, fees
-//! (maker rebate/taker), funding accrual on the oracle price, and latency. Hosts the
-//! replay-parity test harness — the first-class artifact that makes every backtest
-//! trustworthy (ADR-0003).
-//!
-//! Phase-2: the in-memory replay venue and the fill/cost model.
-//!
-//! [`JournalSource`] replays a recorded journal as a `MarketDataSource`, driving a
-//! [`VirtualClock`] from the recorded monotonic stream so the engine sees the exact tick
-//! boundaries it saw live (RESEARCH §2–3). The cost model (RESEARCH §3.1) is deliberately
-//! conservative: [`MakerFill`] is a FIFO-back maker queue driven by recorded flow (so adverse
-//! selection is reproduced, not assumed), [`Fees`] applies signed maker/taker rates,
-//! [`Funding`] accrues hourly on the oracle price, and [`Latency`] injects action/feed delays.
-//! Magnitudes (fee rates, latency offsets) and the empirical latency distributions are
-//! injected/calibration; the maker-fee **sign** is TODO-VERIFY (RESEARCH §3.1).
-//!
-//! [`Replay`] is the parity harness: it drives a recorded session through the **same**
-//! `book`/`signal` paths the live engine uses and emits a [`FeatureRow`] trajectory, the
-//! artifact two runs (or live vs sim) must agree on bit-for-bit / within `ε_sig` (RESEARCH §4).
-//! See `docs/RESEARCH.md`.
+//! `sim`: the event-driven simulator. Replays recorded data through the same `signal` /
+//! `strategy` / `risk` / `oms` paths used live, via an in-memory venue and a virtual clock.
+//! [`JournalSource`] replays a journal, [`SimVenue`] fills against the recorded tape under the
+//! cost models ([`MakerFill`], [`Fees`], [`Funding`], [`Latency`]), and [`Replay`] is the
+//! parity harness whose [`FeatureRow`] trajectory live and sim runs must agree on.
 
+mod account;
+mod float;
 mod ledger;
 mod model;
 mod replay;

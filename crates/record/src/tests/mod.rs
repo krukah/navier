@@ -3,5 +3,6 @@
 //! never a module's leaf-private items — so the standalone layout costs no visibility.
 
 mod control;
+mod fixture;
 mod journal;
 mod records;

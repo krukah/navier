@@ -1,15 +1,14 @@
-//! The normalized inbound event crossing the ingress ring. SKETCH (ADR-0004).
+//! The normalized inbound event crossing the ingress ring. A sketch.
 
 use base::{AssetId, Cloid, Level, MonoInstant, Notional, Oid, Pxx, Qty, Side, WallMs};
 
 use crate::dto::Trade;
 
-/// A normalized, `base`-typed event crossing the ingress ring: market data, or
-/// our own order/fill activity looped back from the control plane (see ARCHITECTURE
-/// "One quote cycle"). Venue-agnostic — the unit the engine drains each iteration.
+/// A normalized, `base`-typed event crossing the ingress ring: market data, or our own order/fill
+/// activity looped back from the control plane. The unit the engine drains each iteration.
 ///
 /// Every event carries a monotonic engine timestamp and a wall timestamp; the recorder
-/// additionally keeps the venue-supplied time (CONVENTIONS §3, ADR-0003).
+/// additionally keeps the venue-supplied time.
 #[derive(Clone, Debug, PartialEq)]
 pub enum MarketEvent {
     /// A full L2 snapshot (the `isSnapshot` seed) for one instrument.
@@ -44,7 +43,7 @@ pub enum MarketEvent {
         t_mono: MonoInstant,
     },
     /// Funding / asset-context update. Mark, oracle, and funding kept distinct — never
-    /// conflated (HYPERLIQUID §8). Funding is the hourly rate on the oracle price.
+    /// conflated. Funding is the hourly rate on the oracle price.
     FundingCtx {
         /// Instrument.
         asset: AssetId,
@@ -81,8 +80,8 @@ pub enum MarketEvent {
         price: Pxx,
         /// Fill size.
         qty: Qty,
-        /// Fee charged for this fill (USDC, signed — a maker rebate is negative). Sign convention
-        /// is TODO-VERIFY (HYPERLIQUID §7). Zero for venues/sims that don't report a per-fill fee.
+        /// Fee charged for this fill (USDC, signed — a maker rebate is negative; the venue's sign
+        /// convention is unverified). Zero for venues/sims that don't report a per-fill fee.
         fee: Notional,
         /// Engine monotonic receive time.
         t_mono: MonoInstant,

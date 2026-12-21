@@ -1,16 +1,15 @@
-//! Fitting the SIGNALS §10 priors from recorded data: the [`calibrate`] driver and its OFI
-//! price-impact regression (the [`Fit`] OLS over [`Sample`] rows), the Stoikov microprice `g(I)`
-//! table fit ([`microprice`]/[`Micro`]), plus the reservoir VPIN volume-bucket refit
-//! ([`fit`]/[`bucket_usd`]).
+//! Fitting the SIGNALS §10 priors from recorded data: the [`Session`] report, the OFI
+//! price-impact [`Fit`] over [`Sample`] rows, the Stoikov microprice `g(I)` table ([`Micro`]),
+//! and the [`Reservoir`] VPIN volume-bucket refit.
 
-mod calibrate;
 mod fit;
 mod microprice;
 mod reservoir;
 mod sample;
+mod session;
 
-pub use calibrate::*;
 pub use fit::*;
 pub use microprice::*;
 pub use reservoir::*;
 pub use sample::*;
+pub use session::*;

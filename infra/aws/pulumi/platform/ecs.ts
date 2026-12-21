@@ -21,9 +21,10 @@ export interface EcsService {
   taskDefinition: aws.ecs.TaskDefinition;
 }
 
-// ECS cluster + a Fargate service running the navier trader alongside the ADOT sidecar.
-// The trader exports OTLP to localhost:4317 (the sidecar); the sidecar remote-writes to AMP.
-// The agent-wallet key is injected by the ECS agent from Secrets Manager — never baked in.
+/**
+ * ECS cluster plus a Fargate service running the navier trader beside the ADOT sidecar, which
+ * remote-writes its OTLP to AMP. The ECS agent injects the agent-wallet key from Secrets Manager.
+ */
 export function ecs(args: EcsArgs): EcsService {
   const name = args.name ?? "navier";
 
@@ -75,8 +76,7 @@ export function ecs(args: EcsArgs): EcsService {
     memory: "2048",
     networkMode: "awsvpc",
     requiresCompatibilities: ["FARGATE"],
-    // arm64 / Graviton everywhere (ADR-0008): same ISA as the Apple-Silicon dev box, one image
-    // built `--platform linux/arm64` (Dockerfile). The ADOT sidecar image is multi-arch.
+    // arm64 / Graviton everywhere: the dev box's ISA, one `linux/arm64` image; ADOT is multi-arch.
     runtimePlatform: {
       cpuArchitecture: "ARM64",
       operatingSystemFamily: "LINUX",

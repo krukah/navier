@@ -1,9 +1,8 @@
-//! The market-identity newtype. Deliberately distinct from other id integers: mixing an
-//! [`AssetId`] with an `Oid` is a class of bug deleted at compile time (CONVENTIONS §1).
+//! The market-identity newtype, distinct from other id integers so mixing an [`AssetId`] with an
+//! `Oid` fails to compile.
 
-/// Identifies a tradable market. On Hyperliquid this equals the position of the asset in
-/// the `meta` universe (BTC = 0 on mainnet) and is the order-wire `a` field. Per-
-/// instrument params and strategy enablement are keyed by `AssetId` (ADR-0005).
+/// Identifies a tradable market: the asset's position in the venue `meta` universe (BTC = 0 on
+/// mainnet) and the order-wire `a` field. Per-instrument params are keyed by it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct AssetId(u32);
 

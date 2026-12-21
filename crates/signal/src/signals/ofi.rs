@@ -1,49 +1,19 @@
-//! Best-level Order-Flow Imbalance (SIGNALS §4.1).
+//! Best-level Order-Flow Imbalance.
 
 use std::collections::VecDeque;
 
-use base::{Level, MonoInstant, SCALE_DECIMALS};
+use base::{Level, MonoInstant};
 
-fn units(mantissa: i128) -> f64 {
-    mantissa as f64 / 10f64.powi(SCALE_DECIMALS as i32)
-}
+use crate::units::Units;
 
-/// Best-level OFI contribution from one touch transition `(prior → cur)` (SIGNALS §4.1):
-/// queue increments add, decrements subtract; the ask is symmetric with opposite sign. A
-/// seed or one-sided transition (a missing touch on either end) contributes 0 — the
-/// degraded case is handled by the book's `degraded` flag, and OFI's None-touch behavior is
-/// deliberately neutral rather than guessed (SIGNALS §9.1; the multi-level reallocation of
-/// §4.2–4.3 is deferred to its pinned reference impl).
-fn contribution(prior: Option<Level>, cur: Option<Level>, bid: bool) -> i128 {
-    let (Some(p), Some(c)) = (prior, cur) else {
-        return 0;
-    };
-    let (pp, pq) = (p.price(), p.qty().mantissa() as i128);
-    let (cp, cq) = (c.price(), c.qty().mantissa() as i128);
-    let magnitude = if cp == pp {
-        cq - pq // size change at the same price
-    } else if (cp > pp) == bid {
-        cq // touch moved in the aggressive direction → new queue (use new size)
-    } else {
-        -pq // touch moved away → queue pulled (use old size)
-    };
-    // The bid contributes with its natural sign; the ask is mirrored (SIGNALS §4.1).
-    if bid { magnitude } else { -magnitude }
-}
-
-/// Best-level Order-Flow Imbalance (Cont–Kukanov–Stoikov, SIGNALS §4.1): net flow at the
-/// best-bid/ask **queues** (not executions — that is CVD, §5). It folds one contribution per
-/// touch transition and exposes `OFI_k = Σ_{n in window k} e_n` over a trailing window.
-///
-/// Best-level only (`L = 1`) — the multi-level depth-weighted aggregation (§4.3) and its
-/// queue-reallocation rule (§4.2) are an open item (SIGNALS Open questions: "needs a precise
-/// reference implementation shared by `book` and the Python fold before going live") and are
-/// not implemented here. The window `k` is an injected parameter, never baked in.
+/// Best-level Order-Flow Imbalance (Cont–Kukanov–Stoikov): net flow at the best-bid/ask
+/// **queues**, not executions (that is CVD). Folds one contribution `e_n` per touch transition
+/// into `history` (oldest first) and exposes `OFI_k = Σ e_n` over an injected trailing window.
+/// [`MultiOfi`](crate::MultiOfi) is the depth-weighted extension.
 pub struct Ofi {
     bid: Option<Level>,
     ask: Option<Level>,
     seeded: bool,
-    // (event time, e_n contribution), oldest first.
     history: VecDeque<(MonoInstant, i128)>,
 }
 
@@ -77,7 +47,7 @@ impl Ofi {
     /// the prior touch (contributes 0), since OFI is a difference and has no prior yet.
     pub fn update(&mut self, bid: Option<Level>, ask: Option<Level>, t: MonoInstant) {
         let e_n = if self.seeded {
-            contribution(self.bid, bid, true) + contribution(self.ask, ask, false)
+            Self::contribution(self.bid, bid, true) + Self::contribution(self.ask, ask, false)
         } else {
             self.seeded = true;
             0
@@ -95,15 +65,33 @@ impl Ofi {
         while matches!(self.history.front(), Some(&(t, _)) if t.nanos() <= cutoff) {
             self.history.pop_front();
         }
-        units(self.history.iter().map(|&(_, e)| e).sum())
+        self.history.iter().map(|&(_, e)| e).sum::<i128>().units()
     }
 
-    /// Re-seed after a gap/resync (SIGNALS §9.1): adopt the next snapshot's touch as the new
+    /// Re-seed after a gap/resync: adopt the next snapshot's touch as the new
     /// prior (the following update contributes a difference), and drop the pre-gap window.
     pub fn reseed(&mut self, bid: Option<Level>, ask: Option<Level>) {
         self.bid = bid;
         self.ask = ask;
         self.seeded = true;
         self.history.clear();
+    }
+
+    /// One touch transition's contribution: queue growth adds, shrinkage subtracts, the ask is
+    /// mirrored. A seed or one-sided transition contributes 0, deliberately neutral, not guessed.
+    fn contribution(prior: Option<Level>, cur: Option<Level>, bid: bool) -> i128 {
+        let (Some(p), Some(c)) = (prior, cur) else {
+            return 0;
+        };
+        let (pp, pq) = (p.price(), i128::from(p.qty().mantissa()));
+        let (cp, cq) = (c.price(), i128::from(c.qty().mantissa()));
+        let magnitude = if cp == pp {
+            cq - pq // size change at the same price
+        } else if (cp > pp) == bid {
+            cq // touch moved aggressive → new queue (use new size)
+        } else {
+            -pq // touch moved away → queue pulled (use old size)
+        };
+        if bid { magnitude } else { -magnitude }
     }
 }

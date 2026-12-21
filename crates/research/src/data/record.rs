@@ -5,11 +5,9 @@ use std::fs::File;
 use std::io::BufReader;
 use std::path::Path;
 
-use anyhow::{Context, Result};
+use crate::ResearchError;
 use base::AssetId;
-use record::{
-    AssetCtxRecord, BboRecord, Frame, JournalReader, L2SnapshotRecord, TradeRecord, kind,
-};
+use record::{AssetCtxRecord, BboRecord, Frame, JournalReader, L2SnapshotRecord, TradeRecord, kind};
 
 /// A decoded journal record — the market-data kinds calibration and transcode consume. Own
 /// order/fill and control frames are skipped (calibration does not read them).
@@ -58,19 +56,22 @@ impl Record {
             _ => None,
         }
     }
-}
 
-/// Decode every market-data frame in a journal into a flat list (a session fits in memory). A
-/// truncated trailing frame reads as a clean end-of-stream, per the journal format.
-pub fn load(path: impl AsRef<Path>) -> Result<Vec<Record>> {
-    let path = path.as_ref();
-    let file = File::open(path).with_context(|| format!("open {}", path.display()))?;
-    let (_header, mut reader) = JournalReader::open(BufReader::new(file))?;
-    let mut out = Vec::new();
-    while let Some(frame) = reader.next_frame()? {
-        if let Some(rec) = Record::decode(&frame) {
-            out.push(rec);
+    /// Decode every market-data frame in a journal into a flat list (a session fits in memory). A
+    /// truncated trailing frame reads as a clean end-of-stream, per the journal format.
+    pub fn load(path: impl AsRef<Path>) -> Result<Vec<Self>, ResearchError> {
+        let path = path.as_ref();
+        let file = File::open(path).map_err(|source| ResearchError::Open {
+            path: path.to_path_buf(),
+            source,
+        })?;
+        let (_header, mut reader) = JournalReader::open(BufReader::new(file))?;
+        let mut out = Vec::new();
+        while let Some(frame) = reader.next_frame()? {
+            if let Some(rec) = Self::decode(&frame) {
+                out.push(rec);
+            }
         }
+        Ok(out)
     }
-    Ok(out)
 }

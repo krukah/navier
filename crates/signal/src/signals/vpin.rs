@@ -1,4 +1,4 @@
-//! VPIN volume-clock toxicity (SIGNALS §5.3).
+//! VPIN volume-clock toxicity.
 
 use std::collections::VecDeque;
 
@@ -6,21 +6,14 @@ use base::{Notional, Pxx, Qty};
 
 use crate::stats::CDF;
 
-/// VPIN (Volume-synchronized Probability of Informed Trading, Easley–López de Prado–O'Hara):
-/// the volume-clock toxicity gauge (SIGNALS §5.3). The trade tape is partitioned into
-/// equal-volume buckets of `V` notional; each closed bucket is split into buy/sell by bulk
-/// classification `V_buy = V·Φ(ΔP/σ_ΔP)` (the [`CDF`] seam), and
-/// `VPIN = (1/n) Σ_τ |1 − 2·Φ(ΔP_τ/σ_ΔP)|` over the trailing `n` buckets — note `V` cancels in
-/// the ratio, so it bounds toxicity to `[0, 1]`. A defensive trigger (rising on one-sided
-/// flow), **not** a directional predictor.
-///
-/// `V`, `n`, and the `σ_ΔP` window are injected priors (calibrated later). The partial
-/// trailing bucket is excluded until it closes; `vpin` is `None` until `n` buckets have
-/// closed. Consecutive buckets are contiguous on the volume clock, so a bucket opens at the
-/// price that closed the previous one.
+/// VPIN, the volume-clock toxicity gauge: trades fill equal-notional buckets of `V`, each split
+/// by bulk classification through the [`CDF`] seam, and `VPIN = (1/n) Σ |1 − 2·Φ(ΔP_τ/σ_ΔP)|`
+/// over the last `n` closed buckets, bounded to `[0, 1]`. A defensive trigger, not a directional
+/// predictor. `V` and `n` are injected; `None` until `n` buckets close, and each bucket opens at
+/// the price that closed the previous one.
 pub struct Vpin<C> {
     bucket: f64,
-    window: usize,
+    window: u8,
     cdf: C,
     open: Option<f64>,
     filled: f64,
@@ -36,7 +29,7 @@ where
     pub fn new(bucket: Notional, window: u8, cdf: C) -> Self {
         Self {
             bucket: bucket.as_f64(),
-            window: window as usize,
+            window,
             cdf,
             open: None,
             filled: 0.0,
@@ -65,10 +58,10 @@ where
     /// `VPIN` over the trailing `n` closed buckets, or `None` until `n` have closed. `0` when
     /// the buckets show no price dispersion (`σ_ΔP = 0` ⇒ balanced).
     pub fn vpin(&self) -> Option<f64> {
-        if self.deltas.len() < self.window {
+        if self.deltas.len() < usize::from(self.window) {
             return None;
         }
-        let n = self.window as f64;
+        let n = f64::from(self.window);
         let mean = self.deltas.iter().sum::<f64>() / n;
         let var = self.deltas.iter().map(|d| (d - mean).powi(2)).sum::<f64>() / n;
         let sigma = var.sqrt();
@@ -83,7 +76,7 @@ where
         Some(imbalance / n)
     }
 
-    /// Re-seed after a gap/resync (SIGNALS §9.1): drop the in-progress bucket and the window;
+    /// Re-seed after a gap/resync: drop the in-progress bucket and the window;
     /// the volume clock restarts at the next trade.
     pub fn reseed(&mut self) {
         self.open = None;
@@ -92,7 +85,7 @@ where
     }
 
     fn push_delta(&mut self, delta: f64) {
-        if self.deltas.len() == self.window {
+        if self.deltas.len() == usize::from(self.window) {
             self.deltas.pop_front();
         }
         self.deltas.push_back(delta);

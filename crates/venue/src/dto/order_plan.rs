@@ -1,5 +1,4 @@
-//! The minimal set of venue primitives to reach the target book — the OMS egress unit.
-//! SKETCH (ADR-0004).
+//! The minimal set of venue primitives to reach the target book — the OMS egress unit. A sketch.
 
 use crate::dto::OrderAction;
 
@@ -7,18 +6,33 @@ use crate::dto::OrderAction;
 /// target book. Produced by the OMS, consumed by the venue implementation.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct OrderPlan {
-    /// The ordered actions to apply this cycle.
-    pub actions: Vec<OrderAction>,
+    actions: Vec<OrderAction>,
 }
 
 impl OrderPlan {
+    /// A plan applying `actions` in order.
+    pub fn new(actions: Vec<OrderAction>) -> Self {
+        Self { actions }
+    }
+
     /// An empty plan (nothing to do this cycle).
     pub fn empty() -> Self {
         Self::default()
     }
 
+    /// The ordered actions to apply this cycle.
+    pub fn actions(&self) -> &[OrderAction] {
+        &self.actions
+    }
+
     /// Whether the plan has no actions.
     pub fn is_empty(&self) -> bool {
         self.actions.is_empty()
+    }
+}
+
+impl From<Vec<OrderAction>> for OrderPlan {
+    fn from(actions: Vec<OrderAction>) -> Self {
+        Self::new(actions)
     }
 }

@@ -2,6 +2,7 @@
 
 use serde::Serialize;
 
+use crate::Modify;
 use crate::ModifyTarget;
 use crate::OrderWire;
 
@@ -23,14 +24,8 @@ impl BatchModifyAction {
             kind: "batchModify",
             modifies: modifies
                 .into_iter()
-                .map(|(oid, order)| Modify { oid, order })
+                .map(|(oid, order)| Modify::new(oid, order))
                 .collect(),
         }
     }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-struct Modify {
-    oid: ModifyTarget,
-    order: OrderWire,
 }

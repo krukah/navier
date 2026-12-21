@@ -1,12 +1,11 @@
-//! Shared fixed-point machinery: the mantissa [`SCALE_DECIMALS`]/parsing and the
-//! [`Rounding`] policy the `Pxx`/`Qty`/`Notional` constructors apply. Internal to `base`;
-//! only [`Rounding`] and [`SCALE_DECIMALS`] are public vocabulary.
+//! Shared fixed-point machinery: the mantissa scale, parsing and `f64` views, and the
+//! [`Rounding`] policy. Only [`Rounding`] and [`SCALE_DECIMALS`] are public vocabulary.
 
+mod mantissa;
 mod rounding;
 mod scale;
 
 pub use rounding::*;
 pub use scale::*;
 
-pub(crate) use rounding::{round_to_decimals, round_to_sig_figs};
-pub(crate) use scale::{SCALE, SCALE_I128, parse_scaled};
+pub(crate) use mantissa::Mantissa;

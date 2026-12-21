@@ -1,11 +1,11 @@
-//! The composable pre-trade check seam (RISK §2–3).
+//! The composable pre-trade check seam.
 
 use base::{Side, TargetLevel};
 
 use crate::context::RiskContext;
 use crate::verdict::Verdict;
 
-/// One pre-trade check, applied to one side of the composed target in place (RISK §2–3). The
+/// One pre-trade check, applied to one side of the composed target in place. The
 /// gate folds a pipeline of these — `PriceBand`, `FatFinger`, `ReduceOnly`, `InventoryCap`,
 /// `MinNotional` today — so a new check (drawdown, leverage, toxicity widening) composes by
 /// adding an impl, never by editing the gate. Each check mutates `levels` (clamp / scale /

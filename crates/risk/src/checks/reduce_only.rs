@@ -1,4 +1,4 @@
-//! Reduce-only enforcement (RISK §2.4 rule 1).
+//! Reduce-only enforcement.
 
 use base::{Side, TargetLevel};
 
@@ -7,7 +7,7 @@ use crate::context::RiskContext;
 use crate::verdict::Verdict;
 
 /// Vetoes a reduce-only level on the **risk-increasing** side — it would grow `|position|`,
-/// which is a stale sign in a strategy or the Allocator (RISK §2.4 rule 1). Reduce-only levels
+/// which is a stale sign in a strategy or the Allocator. Reduce-only levels
 /// on the reducing side (legitimately shedding inventory) are kept.
 pub struct ReduceOnly;
 
@@ -18,10 +18,6 @@ impl RiskCheck for ReduceOnly {
         }
         let before = levels.len();
         levels.retain(|level| !level.is_reduce_only());
-        if levels.len() < before {
-            Verdict::Vetoed
-        } else {
-            Verdict::Passed
-        }
+        if levels.len() < before { Verdict::Vetoed } else { Verdict::Passed }
     }
 }

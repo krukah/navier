@@ -1,10 +1,9 @@
 import * as aws from "@pulumi/aws";
 import * as pulumi from "@pulumi/pulumi";
 
+/** The ECS agent's `execution` role (image pull, logs) and the container's `task` role. */
 export interface Roles {
-  // Assumed by the ECS agent to pull the image + write logs (the "execution" role).
   execution: aws.iam.Role;
-  // Assumed by the running container (the "task" role) — app-level AWS access only.
   task: aws.iam.Role;
 }
 
@@ -19,13 +18,11 @@ const assumeByEcsTasks: aws.iam.PolicyDocument = {
   ],
 };
 
-// Two least-privilege roles for the Fargate task.
-//
-// execution: AWS-managed AmazonECSTaskExecutionRolePolicy (ECR pull + CloudWatch Logs),
-//   plus the explicit Secrets Manager read needed to inject the agent-wallet secret as an
-//   env var at task start. Threaded in as ARNs so iam.ts owns no other module's resources.
-// task: the in-container identity. ADOT remote-writes to AMP under this role, so it gets
-//   aps:RemoteWrite scoped to the workspace ARN. Nothing else by default.
+/**
+ * Two least-privilege roles for the Fargate task. `execution` gets the managed task-execution
+ * policy plus a Secrets Manager read to inject the agent-wallet secret; `task` gets only
+ * aps:RemoteWrite on the AMP workspace, for ADOT. ARNs are threaded in, so iam.ts owns nothing else.
+ */
 export function iam(args: {
   secretArns: pulumi.Input<string>[];
   ampWorkspaceArn: pulumi.Input<string>;

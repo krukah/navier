@@ -15,12 +15,25 @@ env:
 jobs:
   # check and research drive the `just` recipes (ci / ci-research) so the workflow and the
   # local command share ONE definition and cannot drift. The recipes (./justfile) hold the
-  # rationale: fmt covers every crate; the compiling/test steps exclude `research` (heavy
-  # offline-only polars + bundled-duckdb deps, never on the live path) which gets its own
-  # cached job; the layout audit is advisory (exits 0). deny/infra stay native below — the
+  # rationale: the compiling/test steps exclude `research` (heavy offline-only polars +
+  # bundled-duckdb deps, never on the live path) which gets its own cached job; formatting
+  # and House Lint run in the Nix `lint` job. deny/infra stay native below — the
   # cargo-deny action manages its own binary and infra runs no cargo.
+  lint:
+    name: Format & Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # The shared house style (github:krukah/lint, pinned by flake.lock): treefmt, the
+      # flake.lock hygiene check, and the Cargo.toml lint-table drift check.
+      - uses: cachix/install-nix-action@v31
+      - name: Check Flake
+        run: nix flake check -L
+      - name: Run House Lint
+        run: nix run .#lints -- --all
+
   check:
-    name: Format, Lint, Test
+    name: Clippy, Build & Test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

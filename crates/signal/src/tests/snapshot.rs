@@ -1,26 +1,22 @@
 use book::Book;
 
-use base::{AssetId, Level, MonoInstant, Pxx, Qty};
+use base::{AssetId, MonoInstant};
 
+use crate::tests::fixture::Fixture;
 use crate::{Fair, Features, Horizon, Snapshot};
 
-fn lvl(px: f64, sz: f64) -> Level {
-    Level::new(
-        Pxx::from_mantissa((px * 1e8) as i64),
-        Qty::from_mantissa((sz * 1e8) as i64),
-    )
-}
-
-fn fairs() -> Vec<Fair> {
-    // AssetId 0: a healthy two-sided book; AssetId 1: empty (degraded).
-    let mut book = Book::new();
-    book.apply_snapshot(&[lvl(100.0, 3.0)], &[lvl(100.5, 2.0)]);
-    vec![Fair::from_book(&book), Fair::from_book(&Book::new())]
+impl Fair {
+    /// `AssetId` 0 is a healthy two-sided book; `AssetId` 1 is empty (degraded).
+    fn pair() -> Vec<Fair> {
+        let mut book = Book::new();
+        book.apply_snapshot(&[Fixture::lvl(100.0, 3.0)], &[Fixture::lvl(100.5, 2.0)]);
+        vec![Fair::from_book(&book), Fair::from_book(&Book::new())]
+    }
 }
 
 #[test]
 fn projects_features_keyed_by_asset() {
-    let fairs = fairs();
+    let fairs = Fair::pair();
     let snap = Snapshot::new(&fairs, MonoInstant::new(7));
     assert_eq!(snap.t_engine(), MonoInstant::new(7));
     assert_eq!(snap.mid(AssetId::new(0)), Some(100.25));
@@ -31,7 +27,7 @@ fn projects_features_keyed_by_asset() {
 
 #[test]
 fn degraded_and_out_of_range_assets_have_no_fair_value() {
-    let fairs = fairs();
+    let fairs = Fair::pair();
     let snap = Snapshot::new(&fairs, MonoInstant::new(0));
     // AssetId 1 is empty; AssetId 9 is outside the buffer. Both read as degraded.
     assert!(snap.is_degraded(AssetId::new(1)));
@@ -42,7 +38,7 @@ fn degraded_and_out_of_range_assets_have_no_fair_value() {
 
 #[test]
 fn derived_signals_read_neutral_until_attached_then_project() {
-    let fairs = fairs();
+    let fairs = Fair::pair();
     let bare = Snapshot::new(&fairs, MonoInstant::new(0));
     // Closed-form-only view: derived accessors are neutral.
     assert_eq!(bare.ofi(AssetId::new(0)), 0.0);

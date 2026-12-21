@@ -11,10 +11,7 @@ fn flat_is_zero_with_no_entry() {
 
 #[test]
 fn carries_a_signed_position_and_entry() {
-    let i = Inventory::new(
-        SignedQty::new(Side::Ask, Qty::from_mantissa(500)),
-        Some(Pxx::from_mantissa(100)),
-    );
+    let i = Inventory::new(SignedQty::new(Side::Ask, Qty::from_mantissa(500)), Some(Pxx::from_mantissa(100)));
     assert_eq!(i.position().side(), Some(Side::Ask));
     assert_eq!(i.basis(), Some(Pxx::from_mantissa(100)));
 }

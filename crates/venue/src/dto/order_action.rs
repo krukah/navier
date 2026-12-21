@@ -1,4 +1,4 @@
-//! One primitive venue action composed into an `OrderPlan`. SKETCH (ADR-0004).
+//! One primitive venue action composed into an `OrderPlan`. A sketch.
 
 use base::{Cloid, Oid};
 

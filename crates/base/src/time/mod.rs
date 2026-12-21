@@ -1,5 +1,5 @@
 //! Injectable time: the monotonic [`Clock`]/[`MonoInstant`] read on the hot path and the
-//! edge-only [`WallClock`]/[`WallMs`], plus the test/sim [`ManualClock`] (CONVENTIONS §3).
+//! edge-only [`WallClock`]/[`WallMs`], plus the test/sim [`ManualClock`].
 
 mod clock;
 mod manual;

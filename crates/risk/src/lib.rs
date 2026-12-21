@@ -1,21 +1,9 @@
-//! `risk` — pre-trade risk.
+//! `risk` — pre-trade risk on the composed target book, in the hot loop after composition and
+//! before OMS diffing: clamp, scale or veto levels, and escalate the trading posture.
 //!
-//! Checks and limits on the composed target book: position/inventory limits, notional
-//! and leverage caps, drawdown and kill switches, the connectivity-loss state machine,
-//! and rate-limit/open-order-cap awareness. Can clamp, scale, or veto, and trigger
-//! emergency shutdown. Runs in the hot loop after composition, before OMS diffing; reads
-//! `signal` for toxicity/volatility-driven defensive widening.
-//!
-//! [`RiskGate::admit`] is a **fold over a pipeline of composable [`RiskCheck`]s** on a
-//! `base::TargetBook` (RISK §2–3): the default pipeline is [`PriceBand`] → [`FatFinger`] →
-//! [`ReduceOnly`] → [`InventoryCap`] → [`MinNotional`], each clamping/scaling/vetoing in place
-//! and reporting a [`Verdict`]; a new check (drawdown, leverage, toxicity widening) is added by
-//! extending the pipeline, not editing the gate. Each check reads a [`RiskContext`] (position,
-//! mark, [`Limits`]). Position is a `SignedQty` and `mark` a `Pxx` supplied by the engine,
-//! since `risk` depends only on `base` + `signal`. Aggregate gross/net/leverage scaling
-//! (RISK §3.2–3.3 — a future check) and the posture/kill state machine (§5–6) land next. One
-//! type per module (CONVENTIONS §10), re-exported here. Depends on `base` and `signal`. See
-//! `docs/RISK.md`.
+//! [`RiskGate::admit`] folds a pipeline of composable [`RiskCheck`]s, each reading a
+//! [`RiskContext`] and reporting a [`Verdict`]; [`MarginGuard`] escalates the [`Posture`] from
+//! account-wide margin health. Aggregate gross/net/leverage scaling is a future check.
 
 mod check;
 mod checks;

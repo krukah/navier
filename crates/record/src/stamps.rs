@@ -1,4 +1,4 @@
-//! The three clocks every recorded event carries (RESEARCH §1.2): monotonic (intra-box
+//! The three clocks every recorded event carries: monotonic (intra-box
 //! ordering), wall (cross-source alignment, replay across restarts), and the optional
 //! venue-supplied time (feed-latency decomposition).
 

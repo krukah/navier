@@ -1,25 +1,17 @@
-//! An in-memory `venue` that replays a recorded journal (RESEARCH §2–3).
+//! An in-memory `venue` that replays a recorded journal.
 
 use std::io::Read;
 
-use base::MonoInstant;
-use record::{
-    AssetCtxRecord, BboRecord, Frame, JournalReader, L2SnapshotRecord, RecordError, TradeRecord,
-    kind,
-};
+use record::{AssetCtxRecord, BboRecord, Frame, JournalReader, L2SnapshotRecord, RecordError, TradeRecord, kind};
 use venue::{MarketDataSource, MarketEvent, Trade};
 
-use crate::replay::VirtualClock;
+use crate::replay::{Stamped, VirtualClock};
 
-/// A [`MarketDataSource`] backed by a recorded journal: it decodes each frame back into the
-/// same normalized [`MarketEvent`] the live feed produced and advances a [`VirtualClock`] to
-/// the event's recorded `t_mono`, so replaying a session reproduces the exact tick boundaries
-/// the engine saw live (RESEARCH §3). Swapping this for the live Hyperliquid venue is a
-/// composition-root choice in `app`, not a code change in the engine.
-///
-/// Market-data frames (L2 snapshot, BBO, trade, funding/asset-ctx) replay; own-order/fill and
-/// control frames are skipped here — own-state replay belongs to the OMS path, and control
-/// transitions drive the connectivity state machine, not the book.
+/// A [`MarketDataSource`] backed by a recorded journal: decodes each frame into the same
+/// [`MarketEvent`] the live feed produced and advances a [`VirtualClock`] to its recorded
+/// `t_mono`, reproducing live tick boundaries. Market-data frames replay; own-order/fill and
+/// control frames are skipped (own-state replay belongs to the OMS path, control frames drive
+/// the connectivity state machine, not the book).
 pub struct JournalSource<R> {
     reader: JournalReader<R>,
     clock: VirtualClock,
@@ -70,11 +62,7 @@ where
             kind::TRADE => {
                 let r = TradeRecord::decode(frame.payload())?;
                 Some(MarketEvent::Trade {
-                    trade: Trade {
-                        asset: r.asset(),
-                        aggressor: r.side(),
-                        exec: r.exec(),
-                    },
+                    trade: Trade::new(r.asset(), r.side(), r.exec()),
                     t_mono: r.stamps().mono(),
                 })
             }
@@ -93,18 +81,6 @@ where
     }
 }
 
-/// The engine receive time carried by every event (its replay ordering key).
-fn event_mono(event: &MarketEvent) -> MonoInstant {
-    match event {
-        MarketEvent::L2Snapshot { t_mono, .. }
-        | MarketEvent::Bbo { t_mono, .. }
-        | MarketEvent::Trade { t_mono, .. }
-        | MarketEvent::FundingCtx { t_mono, .. }
-        | MarketEvent::OwnOrderUpdate { t_mono, .. }
-        | MarketEvent::OwnFill { t_mono, .. } => *t_mono,
-    }
-}
-
 impl<R> MarketDataSource for JournalSource<R>
 where
     R: Read,
@@ -116,7 +92,7 @@ where
         loop {
             let frame = self.reader.next_frame().ok()??;
             if let Some(event) = Self::decode(&frame) {
-                self.clock.set(event_mono(&event));
+                self.clock.set(event.t_mono());
                 return Some(event);
             }
         }

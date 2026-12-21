@@ -1,4 +1,4 @@
-//! The composition-operator seam (ALLOCATOR §1).
+//! The composition-operator seam.
 
 use std::collections::BTreeMap;
 
@@ -7,14 +7,10 @@ use base::{AssetId, TargetBook};
 use crate::allocator::Budget;
 use crate::framework::IntentBuf;
 
-/// The composition operator: the deterministic fold from a tick's [`QuoteIntent`]s into one
-/// venue-facing [`TargetBook`] per instrument, before risk and the OMS (ALLOCATOR §1). A seam,
-/// not a fixed struct — [`Portfolio`](crate::Portfolio) (net-opposing + same-side-merge +
-/// size-under-budget) is the default impl; an alternate composition (e.g. a different netting
-/// or budgeting policy) is a drop-in behind this trait. Pure and deterministic: same inputs →
-/// same target book regardless of strategy evaluation order (ALLOCATOR §5).
-///
-/// [`QuoteIntent`]: crate::QuoteIntent
+/// The composition operator: the deterministic fold from a tick's
+/// [`QuoteIntent`](crate::QuoteIntent)s into one venue-facing [`TargetBook`] per instrument,
+/// before risk and the OMS. [`Portfolio`](crate::Portfolio) is the default; other netting or
+/// budgeting policies drop in behind this seam. Same inputs give the same book in any order.
 pub trait Allocator {
     /// Compose all of this tick's intents into one target book per instrument, sized under the
     /// per-instrument `budget`.

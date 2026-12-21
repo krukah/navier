@@ -1,18 +1,14 @@
-//! The off-loop telemetry drain (RUNTIME §10).
-//!
-//! Consumes [`IterSample`]s the engine pushes onto the SPSC ring, folds them into HDR
-//! histograms (so p99/p999 are *true* percentiles, not averages), and publishes the current
-//! quantiles + high-water marks through the [`crate::metrics`] facade. Runtime-agnostic: the
-//! caller drives it from a low-priority task — [`Drain::collect`] often (so the ring never
-//! overflows), [`Drain::publish`] once per scrape interval.
+//! The off-loop telemetry drain: folds [`IterSample`]s into HDR histograms, so p99/p999 are
+//! *true* percentiles, and publishes quantiles and high-water marks through [`Metrics`]. The
+//! caller drives [`Drain::collect`] often and [`Drain::publish`] once per scrape interval.
 
 use hdrhistogram::Histogram;
 
-use crate::metrics;
+use crate::metrics::Metrics;
 use crate::telemetry::IterSample;
 use crate::telemetry::SampleRx;
 
-/// The three quantiles published for hot-loop latency (the §9 jitter budget: p50/p99/p999).
+/// The quantiles published for hot-loop latency, the jitter budget.
 const QUANTILES: [f64; 3] = [0.5, 0.99, 0.999];
 
 /// Folds hot-path [`IterSample`]s into HDR histograms and publishes them as metrics.
@@ -26,7 +22,7 @@ pub struct Drain {
 }
 
 impl Drain {
-    /// Build a drain over the consumer half of a [`crate::telemetry_ring`]. The histograms are
+    /// Build a drain over the consumer half of a [`SampleTx::ring`](crate::SampleTx::ring). The histograms are
     /// auto-resizing with 3 significant figures of precision (sub-0.1% quantile error).
     pub fn new(rx: SampleRx) -> Self {
         let hist = || {
@@ -57,10 +53,10 @@ impl Drain {
 
     /// Fold a single sample — exposed for tests and for a caller that pops itself.
     pub fn fold(&mut self, s: IterSample) {
-        let _ = self.latency.record(s.dur_ns);
-        let _ = self.batch.record(u64::from(s.batch));
-        self.ingress_hwm = self.ingress_hwm.max(u64::from(s.ingress_occ));
-        self.egress_hwm = self.egress_hwm.max(u64::from(s.egress_occ));
+        let _ = self.latency.record(s.dur_ns());
+        let _ = self.batch.record(u64::from(s.batch()));
+        self.ingress_hwm = self.ingress_hwm.max(u64::from(s.ingress_occ()));
+        self.egress_hwm = self.egress_hwm.max(u64::from(s.egress_occ()));
     }
 
     /// Publish the current window's latency quantiles, batch mean, and ring high-water marks
@@ -68,18 +64,18 @@ impl Drain {
     /// reflect recent behavior rather than all-time (matches a Prometheus rate window).
     pub fn publish(&mut self) {
         for q in QUANTILES {
-            metrics::hot_loop_latency(q, self.latency.value_at_quantile(q));
+            Metrics::hot_loop_latency(q, self.latency.value_at_quantile(q));
         }
-        metrics::batch_size(self.batch.mean());
-        metrics::ring_occupancy("ingress", self.ingress_hwm);
-        metrics::ring_occupancy("egress", self.egress_hwm);
+        Metrics::batch_size(self.batch.mean());
+        Metrics::ring_occupancy("ingress", self.ingress_hwm);
+        Metrics::ring_occupancy("egress", self.egress_hwm);
         self.reset_window();
     }
 
     /// Note that the engine dropped a sample on a full ring (counted off the hot path).
     pub fn note_overflow(&mut self) {
         self.overflows += 1;
-        metrics::ring_overflow("telemetry");
+        Metrics::ring_overflow("telemetry");
     }
 
     fn reset_window(&mut self) {
@@ -94,26 +90,15 @@ impl Drain {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::telemetry::telemetry_ring;
-    use base::MonoInstant;
-
-    fn sample(dur_ns: u64, batch: u16, ing: u16, egr: u16) -> IterSample {
-        IterSample::new(
-            MonoInstant::new(0),
-            MonoInstant::new(dur_ns),
-            batch,
-            ing,
-            egr,
-        )
-    }
+    use crate::telemetry::SampleTx;
 
     #[test]
     fn quantiles_track_a_known_distribution() {
-        let (_tx, rx) = telemetry_ring(1);
+        let (_tx, rx) = SampleTx::ring(1);
         let mut drain = Drain::new(rx);
         // 1..=1000 ns; p50 ≈ 500, p99 ≈ 990 within HDR's 3-sigfig tolerance.
         for ns in 1..=1000u64 {
-            drain.fold(sample(ns, 1, 0, 0));
+            drain.fold(IterSample::lasting(ns, 1, 0, 0));
         }
         let p50 = drain.latency.value_at_quantile(0.5);
         let p99 = drain.latency.value_at_quantile(0.99);
@@ -123,20 +108,20 @@ mod tests {
 
     #[test]
     fn high_water_marks_are_the_running_max() {
-        let (_tx, rx) = telemetry_ring(1);
+        let (_tx, rx) = SampleTx::ring(1);
         let mut drain = Drain::new(rx);
-        drain.fold(sample(10, 1, 5, 2));
-        drain.fold(sample(10, 1, 3, 9));
-        drain.fold(sample(10, 1, 8, 1));
+        drain.fold(IterSample::lasting(10, 1, 5, 2));
+        drain.fold(IterSample::lasting(10, 1, 3, 9));
+        drain.fold(IterSample::lasting(10, 1, 8, 1));
         assert_eq!(drain.ingress_hwm, 8);
         assert_eq!(drain.egress_hwm, 9);
     }
 
     #[test]
     fn publish_resets_the_window() {
-        let (_tx, rx) = telemetry_ring(1);
+        let (_tx, rx) = SampleTx::ring(1);
         let mut drain = Drain::new(rx);
-        drain.fold(sample(500, 4, 7, 7));
+        drain.fold(IterSample::lasting(500, 4, 7, 7));
         drain.publish();
         assert_eq!(drain.ingress_hwm, 0);
         assert_eq!(drain.egress_hwm, 0);

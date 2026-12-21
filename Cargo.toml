@@ -40,11 +40,9 @@ engine = { path = "crates/engine" }
 vitals = { path = "crates/vitals" }
 hyperliquid = { path = "crates/hyperliquid" }
 sim = { path = "crates/sim" }
-research = { path = "crates/research" }
 tui = { path = "crates/tui" }
 # Third-party.
 thiserror = "2"
-anyhow = "1"
 toml = "0.8"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -94,18 +92,40 @@ opentelemetry_sdk = { version = "0.27", features = ["rt-tokio"] }
 opentelemetry-otlp = { version = "0.27", features = ["grpc-tonic", "trace"] }
 tracing-opentelemetry = "0.28"
 
-# Workspace-wide lints, inherited by every crate via `[lints] workspace = true`.
-# Rationale lives in docs/CONVENTIONS.md §2, §3, §7.
+# The compiler half of the Rust house style. Cargo can't inherit lints across
+# repos, so a repo pastes these tables into its root Cargo.toml (members take
+# `[lints] workspace = true`), and `lint.lib.rust.manifest` fails when they drift.
+# CI runs clippy with `-D warnings`, so every `warn` gates.
+#
+# The strictest union of the novig monorepo, robopoker, redex, navier and
+# noether-labs: pedantic on, every deny from any of them, and only the allows the
+# house style itself forces.
+
 [workspace.lints.rust]
-unsafe_code = "deny"          # crates needing unsafe opt in locally with a // SAFETY: note (CONVENTIONS §7)
-missing_docs = "warn"         # every public item carries a doc comment (CONVENTIONS §7)
-unreachable_pub = "warn"
+unsafe_code       = "deny" # a crate that needs it allows it where it's used
+async_fn_in_trait = "allow"
+
+[workspace.lints.clippy]
+pedantic                           = { level = "warn", priority = -1 }
+unused_self                        = "deny"
+redundant_closure_for_method_calls = "deny"
+match_bool                         = "deny"
+print_stdout                       = "deny"
+print_stderr                       = "deny"
+dbg_macro                          = "deny"
+undocumented_unsafe_blocks         = "deny" # every unsafe block says why it holds: // SAFETY: …
+toplevel_ref_arg                   = "allow"
+module_inception                   = "allow"
+too_many_arguments                 = "allow"
+option_map_unit_fn                 = "allow"
+wildcard_imports                   = "allow" # house style: glob the vocabulary
+enum_glob_use                      = "allow" # house style: glob the vocabulary
+module_name_repetitions            = "allow" # one type per file names the file after the type
+must_use_candidate                 = "allow"
+missing_errors_doc                 = "allow" # a /// is capped at five lines
+missing_panics_doc                 = "allow" # a /// is capped at five lines
+assert_is_empty                    = "allow" # house style: a bare assert!(x.is_empty()) over assert_eq!(x, [])
+similar_names                      = "allow" # house style: coupled names share a length (rows, cols)
 
 [workspace.lints.rustdoc]
 broken_intra_doc_links = "deny"
-
-[workspace.lints.clippy]
-# NOTE (CONVENTIONS §3/§7, open question): the full hot-path `disallowed-methods`
-# ban list (unwrap/expect/panic/f64-money/HashMap-order) is deliberately deferred —
-# it must be scoped to hot-path modules so it does not fire in test code. Tracked as
-# TODO-VERIFY in CONVENTIONS §7. The default clippy set runs under `-D warnings`.

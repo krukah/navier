@@ -1,11 +1,4 @@
-//! Journal framing constants and shared read helpers. Internal (`pub(crate)`) except the
-//! public format version and [`kind`] tags: the on-disk magic, version, per-kind tags, and
-//! the crash-tolerant fixed-width readers all live in one place so the framing layout is
-//! defined once.
-
-use std::io::Read;
-
-use crate::record_error::RecordError;
+//! Journal framing constants: the on-disk magic, format version and per-kind tags, defined once.
 
 pub(crate) const MAGIC: [u8; 4] = *b"NVJ1";
 
@@ -30,26 +23,4 @@ pub mod kind {
     pub const OWN_FILL: u8 = 5;
     /// A control-plane state transition (connect/disconnect/resync/...).
     pub const CONTROL: u8 = 6;
-}
-
-/// Fill `buf` exactly, mapping a short/empty read at end-of-stream to `Ok(false)` so the
-/// reader stays crash-tolerant.
-pub(crate) fn read_exact_opt<R>(r: &mut R, buf: &mut [u8]) -> Result<bool, RecordError>
-where
-    R: Read,
-{
-    match r.read_exact(buf) {
-        Ok(()) => Ok(true),
-        Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => Ok(false),
-        Err(e) => Err(RecordError::Io(e)),
-    }
-}
-
-pub(crate) fn read_array<R, const N: usize>(r: &mut R) -> Result<[u8; N], RecordError>
-where
-    R: Read,
-{
-    let mut buf = [0u8; N];
-    r.read_exact(&mut buf)?;
-    Ok(buf)
 }

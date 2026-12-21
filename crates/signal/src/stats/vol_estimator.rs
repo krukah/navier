@@ -1,6 +1,6 @@
-//! The volatility-estimator seam (SIGNALS §6.1, §10).
+//! The volatility-estimator seam.
 
-/// A volatility estimator: folds log-returns into a variance estimate (SIGNALS §6.1). A seam,
+/// A volatility estimator: folds log-returns into a variance estimate. A seam,
 /// not a fixed formula — [`EwmaVol`](crate::EwmaVol) (time-aware EWMA) is the default, but a
 /// realized-vol or range-based (Garman–Klass) estimator is a drop-in behind this interface.
 pub trait VolEstimator {

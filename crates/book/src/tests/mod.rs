@@ -3,3 +3,4 @@
 //! never a module's leaf-private items — so the standalone layout costs no visibility.
 
 mod book;
+mod fixture;

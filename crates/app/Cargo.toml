@@ -10,8 +10,7 @@ publish.workspace = true
 name = "navier"
 path = "src/main.rs"
 
-# The composition root: the ONLY crate permitted to depend on hyperliquid, and
-# the only crate permitted to use anyhow (CONVENTIONS §2).
+# The composition root: the only crate permitted to depend on hyperliquid.
 [dependencies]
 base = { workspace = true }
 venue = { workspace = true }
@@ -26,7 +25,7 @@ vitals = { workspace = true }
 sim = { workspace = true }
 hyperliquid = { workspace = true }
 tui = { workspace = true }
-anyhow = { workspace = true }
+thiserror = { workspace = true }
 async-trait = { workspace = true }
 tokio = { workspace = true }
 tracing = { workspace = true }

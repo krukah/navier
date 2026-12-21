@@ -1,38 +1,44 @@
-//! One spin-loop iteration's fixed-size telemetry sample (RUNTIME §10).
+//! One spin-loop iteration's fixed-size telemetry sample.
 
 use base::MonoInstant;
 
-/// One spin-loop iteration's measurements. `Copy`/POD — pushed by value, never dropped or
-/// allocated. Fields are the §7/§9/§10 watch-list: iteration latency, drained batch size,
-/// and ingress/egress ring occupancy at the top of the iteration.
+/// One spin-loop iteration's measurements: wall time, drained batch size, and ingress/egress ring
+/// occupancy at the top of the iteration. `Copy`/POD, pushed by value and never allocated.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct IterSample {
-    /// Iteration wall time in nanoseconds (TSC delta via the engine `Clock`).
-    pub dur_ns: u64,
-    /// Events drained from the ingress ring this iteration.
-    pub batch: u16,
-    /// Ingress ring occupancy observed at the top of the iteration.
-    pub ingress_occ: u16,
-    /// Egress ring occupancy observed at the top of the iteration.
-    pub egress_occ: u16,
+    dur_ns: u64,
+    batch: u16,
+    ingress_occ: u16,
+    egress_occ: u16,
 }
 
 impl IterSample {
-    /// Build a sample from the iteration's start/end engine instants and ring readings. The
-    /// duration is `end - start` saturating at zero (a clock that appears to go backwards
-    /// yields 0, never a panic).
-    pub fn new(
-        start: MonoInstant,
-        end: MonoInstant,
-        batch: u16,
-        ingress_occ: u16,
-        egress_occ: u16,
-    ) -> Self {
+    /// A sample from the iteration's start/end instants and ring readings. The duration
+    /// saturates at zero, so a clock that appears to go backwards never panics.
+    pub fn new(start: MonoInstant, end: MonoInstant, batch: u16, ingress_occ: u16, egress_occ: u16) -> Self {
         Self {
             dur_ns: end.saturating_nanos_since(start),
             batch,
             ingress_occ,
             egress_occ,
         }
+    }
+
+    /// Iteration wall time in nanoseconds.
+    pub fn dur_ns(self) -> u64 {
+        self.dur_ns
+    }
+
+    /// Events drained from the ingress ring this iteration.
+    pub fn batch(self) -> u16 {
+        self.batch
+    }
+
+    pub fn ingress_occ(self) -> u16 {
+        self.ingress_occ
+    }
+
+    pub fn egress_occ(self) -> u16 {
+        self.egress_occ
     }
 }

@@ -10,25 +10,11 @@ mod scalar {
 }
 
 mod quote {
-    use crate::{AssetId, Instrument};
-
-    fn btc() -> Instrument {
-        Instrument::builder(AssetId::new(0), "BTC")
-            .sz_decimals(5)
-            .max_leverage(50)
-            .build()
-    }
-
-    fn sol() -> Instrument {
-        Instrument::builder(AssetId::new(2), "SOL")
-            .sz_decimals(2)
-            .max_leverage(20)
-            .build()
-    }
+    use crate::Instrument;
 
     #[test]
     fn rejects_non_finite_and_non_positive_qty() {
-        let i = btc();
+        let i = Instrument::btc();
         assert!(i.qty(f64::NAN).nearest().is_err());
         assert!(i.qty(0.0).nearest().is_err());
         assert!(i.qty(-0.5).nearest().is_err());
@@ -37,8 +23,8 @@ mod quote {
     #[test]
     fn rounds_to_sz_decimals() {
         // SOL szDecimals = 2: 1.2399 -> 1.24 nearest, 1.23 down.
-        assert_eq!(sol().qty(1.2399).nearest().unwrap().as_f64(), 1.24);
-        assert_eq!(sol().qty(1.2399).down().unwrap().as_f64(), 1.23);
+        assert_eq!(Instrument::sol().qty(1.2399).nearest().unwrap().as_f64(), 1.24);
+        assert_eq!(Instrument::sol().qty(1.2399).down().unwrap().as_f64(), 1.23);
     }
 }
 

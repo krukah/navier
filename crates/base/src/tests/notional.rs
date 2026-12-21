@@ -1,16 +1,8 @@
-use crate::{AssetId, Instrument, Notional};
-
-fn sol() -> Instrument {
-    // SOL-like: szDecimals = 2.
-    Instrument::builder(AssetId::new(2), "SOL")
-        .sz_decimals(2)
-        .max_leverage(20)
-        .build()
-}
+use crate::{Instrument, Notional};
 
 #[test]
 fn notional_enforces_ten_dollar_minimum() {
-    let i = sol();
+    let i = Instrument::sol();
     let price = i.price(100.0).nearest().unwrap();
     // 0.05 * 100 = $5 < $10 ⇒ rejected.
     let small = i.qty(0.05).nearest().unwrap();

@@ -1,18 +1,13 @@
-//! A strategy's desired quote, expressed around fair value — not an order (FRAMEWORK §3.1).
+//! A strategy's desired quote, expressed around fair value — not an order.
 
 use base::*;
 
 use crate::framework::Urgency;
 
-/// One desired resting quote a [`Strategy`](crate::Strategy) emits around the shared fair
-/// value — **not** a wire order. The Allocator nets and merges these into one target book per
-/// instrument before risk/OMS (FRAMEWORK §4); a strategy never reaches the venue.
-///
-/// Built maker-only (`Alo`) and not reduce-only by default — the MM/CARRY posture; PREDICTION
-/// opts into [`taking`](QuoteIntent::taking) for a budgeted cross. The price/size are already
-/// tick/lot-valid `base` newtypes: float-to-newtype conversion happens before the intent
-/// leaves the strategy (FRAMEWORK §1, rule 3), and the `$10` min-notional is enforced
-/// downstream at target-book emission.
+/// One desired resting quote a [`Strategy`](crate::Strategy) emits around fair value, **not** a
+/// wire order; the Allocator nets and merges these before risk/OMS. Maker-only (`Alo`) and not
+/// reduce-only by default; [`taking`](QuoteIntent::taking) opts into a budgeted cross. Price and
+/// size are already tick/lot-valid; the `$10` min notional is enforced at target-book emission.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct QuoteIntent {
     source: StrategyId,
@@ -39,6 +34,7 @@ impl QuoteIntent {
     }
 
     /// Mark this intent as a taker cross (`maker_only = false`) — PREDICTION's budgeted take.
+    #[must_use]
     pub fn taking(self) -> Self {
         Self {
             maker_only: false,
@@ -47,6 +43,7 @@ impl QuoteIntent {
     }
 
     /// Mark this intent reduce-only (it may only shrink the current position).
+    #[must_use]
     pub fn reduce_only(self) -> Self {
         Self {
             reduce_only: true,
@@ -55,6 +52,7 @@ impl QuoteIntent {
     }
 
     /// Set the chase urgency.
+    #[must_use]
     pub fn with_urgency(self, urgency: Urgency) -> Self {
         Self { urgency, ..self }
     }

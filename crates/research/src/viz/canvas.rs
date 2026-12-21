@@ -6,6 +6,7 @@ use std::fmt::Write;
 
 use super::anchor::*;
 use super::theme::*;
+use crate::num::Real;
 
 /// Figure pixel dimensions (even, GIF/MP4-friendly). The rasterizer reads the size back from the
 /// SVG, so this lives only where figures build their canvas.
@@ -24,7 +25,7 @@ impl Canvas {
     /// An empty canvas of `w × h` pixels on the themed background.
     pub fn new(w: u32, h: u32) -> Self {
         let mut body = String::new();
-        let _ = write!(body, r##"<rect width="{w}" height="{h}" fill="{BG}"/>"##);
+        let _ = write!(body, r#"<rect width="{w}" height="{h}" fill="{BG}"/>"#);
         Self { w, h, body }
     }
 
@@ -33,7 +34,7 @@ impl Canvas {
         let _ = write!(
             self.body,
             r#"<text x="40" y="34" fill="{TITLE}" font-size="18" font-family="{FONT}" font-weight="bold">{}</text>"#,
-            esc(title)
+            Self::esc(title)
         );
         self.text((40.0, 54.0), sub, SUB, 12.0, Anchor::Start)
     }
@@ -48,9 +49,7 @@ impl Canvas {
         opacity: f64,
         dash: Option<&str>,
     ) -> &mut Self {
-        let dash = dash
-            .map(|d| format!(r#" stroke-dasharray="{d}""#))
-            .unwrap_or_default();
+        let dash = dash.map_or_default(|d| format!(r#" stroke-dasharray="{d}""#));
         let _ = write!(
             self.body,
             r#"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="{color}" stroke-width="{width}" opacity="{opacity}"{dash}/>"#,
@@ -79,7 +78,7 @@ impl Canvas {
         let _ = write!(
             self.body,
             r#"<polyline fill="none" stroke="{color}" stroke-width="{width}" opacity="{opacity}" stroke-linejoin="round" points="{}"/>"#,
-            points(pts)
+            Self::points(pts)
         );
         self
     }
@@ -97,12 +96,9 @@ impl Canvas {
             return self;
         };
         let mut poly = format!("{:.1},{:.1} ", first.0, base);
-        poly.push_str(&points(pts.iter().copied()));
+        poly.push_str(&Self::points(pts.iter().copied()));
         let _ = write!(poly, " {:.1},{:.1}", last.0, base);
-        let _ = write!(
-            self.body,
-            r#"<polygon fill="{color}" opacity="{opacity}" points="{poly}"/>"#
-        );
+        let _ = write!(self.body, r#"<polygon fill="{color}" opacity="{opacity}" points="{poly}"/>"#);
         self
     }
 
@@ -117,21 +113,14 @@ impl Canvas {
     }
 
     /// A text label at a pixel anchor.
-    pub fn text(
-        &mut self,
-        at: (f64, f64),
-        s: &str,
-        color: &str,
-        size: f64,
-        anchor: Anchor,
-    ) -> &mut Self {
+    pub fn text(&mut self, at: (f64, f64), s: &str, color: &str, size: f64, anchor: Anchor) -> &mut Self {
         let _ = write!(
             self.body,
             r#"<text x="{:.1}" y="{:.1}" fill="{color}" font-size="{size}" font-family="{FONT}" text-anchor="{}">{}</text>"#,
             at.0,
             at.1,
             anchor.svg(),
-            esc(s)
+            Self::esc(s)
         );
         self
     }
@@ -146,7 +135,7 @@ impl Canvas {
                 y - 9.0
             );
             self.text((cx + 20.0, y), label, SUB, 12.0, Anchor::Start);
-            cx += 28.0 + label.len() as f64 * 7.4;
+            cx += 28.0 + label.len().real() * 7.4;
         }
         self
     }
@@ -158,19 +147,17 @@ impl Canvas {
             self.w, self.h, self.w, self.h, self.body
         )
     }
-}
 
-/// Format pixel points as an SVG `points="x,y x,y …"` list.
-fn points(pts: impl IntoIterator<Item = (f64, f64)>) -> String {
-    pts.into_iter()
-        .map(|(x, y)| format!("{x:.1},{y:.1}"))
-        .collect::<Vec<_>>()
-        .join(" ")
-}
+    /// Format pixel points as an SVG `points="x,y x,y …"` list.
+    fn points(pts: impl IntoIterator<Item = (f64, f64)>) -> String {
+        pts.into_iter()
+            .map(|(x, y)| format!("{x:.1},{y:.1}"))
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
 
-/// XML-escape text content.
-fn esc(s: &str) -> String {
-    s.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
+    /// XML-escape text content.
+    fn esc(s: &str) -> String {
+        s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+    }
 }

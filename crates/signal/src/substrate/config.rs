@@ -4,11 +4,10 @@ use base::{AssetId, Notional, SCALE_DECIMALS};
 
 use crate::signals::Micro;
 
-/// The injected signal parameters (SIGNALS §10 dev/paper priors), with **per-instrument**
-/// overrides where calibration varies a parameter across the universe. Today that is the VPIN
-/// volume bucket — turnover spans ~50× from majors to alts, so a flat bucket is wrong (per-
-/// `AssetId` params, ADR-0005); `vpin_bucket(asset)` resolves the calibrated override or the
-/// default. Global priors are accessor-read; fields are private (CONVENTIONS §10).
+/// The injected signal parameters (dev/paper priors), with **per-instrument** overrides where
+/// calibration varies across the universe. Today that is the VPIN volume bucket: turnover spans
+/// ~50× from majors to alts, so a flat bucket is wrong. `microprice` is indexed by `AssetId`
+/// (gaps are `None`) so a tick-time lookup is a bounds-checked index, not a tree walk.
 #[derive(Clone, Debug)]
 pub struct SubstrateConfig {
     levels: u8,
@@ -18,8 +17,6 @@ pub struct SubstrateConfig {
     vpin_window: u8,
     halflives: [u64; 3],
     ofi_window: u64,
-    // Indexed by `AssetId` (gaps are `None`), the array pattern the per-asset `Fair`/`Features`
-    // buffers use — a tick-time lookup is a bounds-checked index, not a tree walk.
     microprice: Vec<Option<Micro>>,
 }
 
@@ -41,14 +38,16 @@ impl Default for SubstrateConfig {
 
 impl SubstrateConfig {
     /// Set the calibrated VPIN bucket (notional) for one instrument (ELO daily/50, per-asset).
+    #[must_use]
     pub fn with_vpin_bucket(mut self, asset: AssetId, bucket: Notional) -> Self {
         self.vpin_buckets.insert(asset, bucket);
         self
     }
 
-    /// Set the calibrated Stoikov microprice `g(I)` table for one instrument (SIGNALS §2.3).
+    /// Set the calibrated Stoikov microprice `g(I)` table for one instrument.
     /// Grows the per-asset array to fit (gaps stay `None`); absent, the microprice anchor falls
     /// back to the weighted-mid stand-in.
+    #[must_use]
     pub fn with_microprice(mut self, asset: AssetId, micro: Micro) -> Self {
         let i = asset.index() as usize;
         if self.microprice.len() <= i {
@@ -59,30 +58,35 @@ impl SubstrateConfig {
     }
 
     /// Override the depth `L` for the multi-level features.
+    #[must_use]
     pub fn with_levels(mut self, levels: u8) -> Self {
         self.levels = levels;
         self
     }
 
     /// Override the exponential depth-weight decay `ρ`.
+    #[must_use]
     pub fn with_rho(mut self, rho: f64) -> Self {
         self.rho = rho;
         self
     }
 
     /// Override the VPIN rolling window `n` (in buckets).
+    #[must_use]
     pub fn with_vpin_window(mut self, window: u8) -> Self {
         self.vpin_window = window;
         self
     }
 
     /// Override the σ EWMA half-lives (nanoseconds) for `Quote` / `Risk` / `Carry`.
+    #[must_use]
     pub fn with_halflives(mut self, halflives: [u64; 3]) -> Self {
         self.halflives = halflives;
         self
     }
 
     /// Override the trailing window (nanoseconds) for the multi-level OFI read.
+    #[must_use]
     pub fn with_ofi_window(mut self, window: u64) -> Self {
         self.ofi_window = window;
         self
@@ -109,9 +113,7 @@ impl SubstrateConfig {
     /// The calibrated microprice `g(I)` table for `asset`, or `None` when uncalibrated (the
     /// substrate then anchors on the weighted-mid stand-in).
     pub fn microprice(&self, asset: AssetId) -> Option<&Micro> {
-        self.microprice
-            .get(asset.index() as usize)
-            .and_then(Option::as_ref)
+        self.microprice.get(asset.index() as usize).and_then(Option::as_ref)
     }
 
     /// VPIN rolling window in buckets (`n`).

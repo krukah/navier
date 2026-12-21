@@ -1,9 +1,8 @@
-// navier — AWS ap-northeast-1 deployment, thin composition root.
-//
-// SKETCH (ADR-0004): typed + compiling, NEVER applied. No `pulumi up` until Phase 4 + creds.
-// Each module exports a typed factory; here we wire them and thread cross-module values as
-// typed args (no globals). Network inputs (VPC subnets / SGs) are read from stack config —
-// the VPC itself is out of scope for this sketch and provisioned separately.
+/**
+ * navier — AWS ap-northeast-1 deployment, thin composition root. A sketch: typed and compiling,
+ * never applied. Wires each module's typed factory, threading cross-module values as typed args;
+ * network inputs (subnets, SGs) come from stack config, the VPC is provisioned separately.
+ */
 
 import * as pulumi from "@pulumi/pulumi";
 import * as aws from "@pulumi/aws";
@@ -24,11 +23,9 @@ const desiredCount = cfg.getNumber("desiredCount") ?? 1;
 const subnetIds = cfg.getObject<string[]>("subnetIds") ?? [];
 const securityGroupIds = cfg.getObject<string[]>("securityGroupIds") ?? [];
 
-// --- platform ---------------------------------------------------------------
 const repo = ecr();
 const secret = agentWalletSecret();
 
-// --- observability ----------------------------------------------------------
 const prometheus = amp();
 
 // Service-managed Grafana needs a role it assumes to reach datasources.
@@ -46,13 +43,11 @@ const grafanaRole = new aws.iam.Role("navier-grafana", {
 });
 const grafana = amg({ roleArn: grafanaRole.arn });
 
-// --- iam (needs the AMP + secret ARNs) --------------------------------------
 const roles = iam({
   secretArns: [secret.arn],
   ampWorkspaceArn: prometheus.arn,
 });
 
-// --- compute ----------------------------------------------------------------
 const imageUri = pulumi.interpolate`${repo.repositoryUrl}:${imageTag}`;
 const ampRemoteWrite = pulumi.interpolate`${prometheus.prometheusEndpoint}api/v1/remote_write`;
 
@@ -67,7 +62,6 @@ const compute = ecs({
   desiredCount,
 });
 
-// --- outputs ----------------------------------------------------------------
 export const ecrRepoUrl = repo.repositoryUrl;
 export const ecsServiceName = compute.service.name;
 export const ampWorkspaceId = prometheus.id;

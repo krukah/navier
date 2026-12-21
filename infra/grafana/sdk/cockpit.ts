@@ -32,10 +32,8 @@ for (const p of n.stack([
 
   // ═══ RISK (personal): distance to the cross-margin wall. ratio → 1 = liquidation.
   n.section('Risk'),
-  // Scalars, then their curves directly below — columns 0–6 / 6–12 align across both lanes so the
-  // Margin-ratio and Effective-leverage charts sit under their scalars (the Account pattern). The
-  // three posture scalars (maint · posture · poll) fill the top-right; distance-to-liq and
-  // liquidation price fill the bottom-right.
+  // Scalars over their curves, columns aligned across both lanes (the Account pattern); posture
+  // scalars fill the top-right, distance-to-liq and liquidation price the bottom-right.
   n.lane(4, [
     n.cell(6, n.bargauge_({ title: 'Margin ratio', description: 'Maintenance margin ÷ account value. Liquidation at 1.0; guard widens 0.5 / halts 0.7 / kills 0.85.', unit: 'percentunit', min: 0, max: 1, target: n.target(`navier_margin_ratio${s}`, 'ratio'), steps: [[null, 'green'], [0.5, 'amber'], [0.7, '#FF6D00'], [0.85, 'red']] })),
     n.cell(6, n.bignum({ title: 'Effective leverage', description: 'Total notional ÷ account value — the real liquidation driver (not the per-asset leverage setting).', unit: 'short', target: n.target(`navier_effective_leverage${s}`, 'lev'), steps: [[null, 'green'], [2, 'amber'], [5, 'red']] })),

@@ -4,8 +4,7 @@ use super::signals::*;
 
 /// A signal visualization. `draw` is reveal-parameterized so the static figure (`reveal = 1.0`)
 /// and every animation frame share one coordinate frame — axes pin to the full-data extent
-/// inside `draw`, never the revealed prefix (CONVENTIONS §11: the figure is the policy that
-/// varies; adding a signal is one more impl).
+/// inside `draw`, never the revealed prefix. Adding a signal is one more impl.
 pub trait Figure {
     /// Output basename and heading stem: `cvd` / `ofi` / `vpin` / `micro`.
     fn name(&self) -> &'static str;

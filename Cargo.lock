@@ -5237,7 +5237,6 @@ dependencies = [
 name = "research"
 version = "0.1.0"
 dependencies = [
- "anyhow",
  "base",
  "csv",
  "duckdb",
@@ -5246,6 +5245,7 @@ dependencies = [
  "record",
  "resvg",
  "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

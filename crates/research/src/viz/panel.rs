@@ -3,6 +3,7 @@
 
 use super::anchor::*;
 use super::canvas::*;
+use super::label::*;
 use super::scale::*;
 use super::theme::*;
 
@@ -42,21 +43,21 @@ impl Panel {
     }
 
     /// Draw the frame box, gridlines at nice ticks with y-labels, and x-labels when `xfmt` is set.
-    pub fn grid(&self, c: &mut Canvas, xfmt: Option<fn(f64) -> String>, yfmt: fn(f64) -> String) {
+    pub fn grid(&self, c: &mut Canvas, xfmt: Option<Label>, yfmt: Label) {
         c.frame_box(self.x, self.y, self.w, self.h, FRAME);
-        for v in ticks(self.sy.lo(), self.sy.hi(), 4) {
+        for v in self.sy.ticks(4) {
             let py = self.sy.at(v);
             if (self.y - 1.0..=self.y + self.h + 1.0).contains(&py) {
                 c.line((self.x, py), (self.x + self.w, py), GRID, 1.0, 1.0, None);
-                c.text((self.x - 6.0, py + 4.0), &yfmt(v), AXIS, 11.0, Anchor::End);
+                c.text((self.x - 6.0, py + 4.0), &yfmt.format(v), AXIS, 11.0, Anchor::End);
             }
         }
-        for v in ticks(self.sx.lo(), self.sx.hi(), 6) {
+        for v in self.sx.ticks(6) {
             let px = self.sx.at(v);
             if (self.x - 1.0..=self.x + self.w + 1.0).contains(&px) {
                 c.line((px, self.y), (px, self.y + self.h), GRID, 1.0, 1.0, None);
                 if let Some(f) = xfmt {
-                    c.text((px, self.y + self.h + 16.0), &f(v), AXIS, 11.0, Anchor::Middle);
+                    c.text((px, self.y + self.h + 16.0), &f.format(v), AXIS, 11.0, Anchor::Middle);
                 }
             }
         }

@@ -7,6 +7,6 @@ pub enum SnapshotFold {
     Reseed,
     /// Treat consecutive snapshots as book updates — diff them so multi-level OFI accumulates.
     /// For snapshot-stream sources with no separate BBO/diff feed (the historical `l2Book`
-    /// archive, RESEARCH §1.5).
+    /// archive).
     Update,
 }

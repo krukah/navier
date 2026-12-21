@@ -1,18 +1,15 @@
-//! Optimistic taker-fill model — an upper bound (RESEARCH §3.1).
+//! Optimistic taker-fill model: an upper bound.
 
 use base::{Exec, Pxx, Qty, Side};
 
-use super::{FillModel, reaches};
+use super::{FillModel, RestingLevel};
 
-/// An optimistic [`FillModel`] that fills the **entire** remaining order on the first trade
-/// that reaches the level, ignoring queue position — the **upper bound** on fill probability,
-/// the mirror of [`MakerFill`](crate::MakerFill)'s conservative FIFO-back lower bound. Useful
-/// for bracketing `PnL` and stress scenarios; **not** for edge estimation (it fills for free,
-/// the backtest lie §3.1 warns against). It exists to demonstrate the [`FillModel`] seam: an
-/// alternate model drops in with no change to the execution loop.
+/// An optimistic [`FillModel`] that fills the **entire** remaining order on the first trade that
+/// reaches the level, ignoring queue position: the upper bound mirroring
+/// [`MakerFill`](crate::MakerFill)'s lower bound. For bracketing `PnL` and stress scenarios,
+/// **not** edge estimation: it fills for free.
 pub struct TakerFill {
-    side: Side,
-    price: Pxx,
+    level: RestingLevel,
     remaining: i64,
 }
 
@@ -20,8 +17,7 @@ impl TakerFill {
     /// A resting order on `side` at `price` for `size`.
     pub fn new(side: Side, price: Pxx, size: Qty) -> Self {
         Self {
-            side,
-            price,
+            level: RestingLevel::new(side, price),
             remaining: size.mantissa(),
         }
     }
@@ -29,7 +25,7 @@ impl TakerFill {
 
 impl FillModel for TakerFill {
     fn on_trade(&mut self, aggressor: Side, exec: Exec) -> Qty {
-        if self.remaining == 0 || !reaches(self.side, self.price, aggressor, exec.price()) {
+        if self.remaining == 0 || !self.level.reaches(aggressor, exec.price()) {
             return Qty::from_mantissa(0);
         }
         let newly = self.remaining; // fill it all, regardless of traded size or queue

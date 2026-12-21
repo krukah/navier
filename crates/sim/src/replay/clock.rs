@@ -1,18 +1,14 @@
-//! The replay-driven virtual [`Clock`] (RESEARCH §3).
+//! The replay-driven virtual [`Clock`].
 
 use std::cell::Cell;
 use std::rc::Rc;
 
 use base::{Clock, MonoInstant};
 
-/// The injected monotonic clock for replay: driven from the recorded monotonic stream so the
-/// engine's notion of "now" advances exactly as it did live — same tick boundaries, same
-/// ordering (RESEARCH §3). The replay source [`set`](VirtualClock::set)s it to each event's
-/// recorded `t_mono` as it emits; every clone shares the same underlying instant, so the
-/// source that advances time and the engine that reads it see one clock.
-///
-/// `Rc<Cell<…>>`-backed and single-threaded — correct for the in-process replay loop, where
-/// the source and engine run on one thread (contrast the core-pinned TSC clock live).
+/// The injected monotonic clock for replay, driven from the recorded stream so the engine's "now"
+/// advances exactly as it did live. The source [`set`](VirtualClock::set)s it to each event's
+/// `t_mono`; every clone shares one instant, so source and engine see one clock. `Rc<Cell<…>>`
+/// and single-threaded: correct for the in-process replay loop.
 #[derive(Clone, Default)]
 pub struct VirtualClock(Rc<Cell<u64>>);
 

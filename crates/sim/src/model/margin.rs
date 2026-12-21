@@ -1,10 +1,12 @@
 //! Cross-margin parameters for the sim's forced-liquidation check. `sim` has no venue to poll for
 //! liquidation prices, so it computes maintenance margin locally from the universe's per-asset
-//! leverage (`base::margin`, HYPERLIQUID.md §12.4) — tier-aware via [`Instrument::max_leverage_at`].
+//! leverage (`base::margin`), tier-aware via [`Instrument::max_leverage_at`].
 
 use std::collections::BTreeMap;
 
-use base::{AssetId, Instrument, Notional, SCALE_DECIMALS, Universe, maintenance_margin};
+use base::{AssetId, Instrument, Universe, maintenance_margin};
+
+use crate::float::Float;
 
 /// Per-asset margin parameters, keyed by [`AssetId`]. Built from the validated universe.
 pub struct MarginModel {
@@ -23,8 +25,7 @@ impl MarginModel {
     /// the per-notional leverage tier. Unknown asset → `0` (no margin charged).
     pub fn maintenance_margin(&self, asset: AssetId, notional: f64) -> f64 {
         self.instruments.get(&asset).map_or(0.0, |i| {
-            let scale = 10f64.powi(SCALE_DECIMALS as i32);
-            let bucket = Notional::from_mantissa((notional.abs() * scale) as i128);
+            let bucket = Float::notional(notional.abs());
             maintenance_margin(notional, i.max_leverage_at(bucket))
         })
     }

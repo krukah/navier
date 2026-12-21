@@ -25,7 +25,7 @@ ignore = [
 [licenses]
 version = 2
 # Permissive licenses allowed for third-party deps. Our own crates are
-# `license = "UNLICENSED"` and private (publish = false); private = true allows them.
+# `license = "MIT"` and unpublished (publish = false); private = true skips them.
 # CC0-1.0 / BSL-1.0 / CDLA-Permissive-2.0 enter via the offline research deps
 # (polars/duckdb trees: tiny-keccak, xxhash-rust, webpki-roots) — all permissive.
 allow = [

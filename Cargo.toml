@@ -22,7 +22,7 @@ members = [
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
-license = "UNLICENSED"
+license = "MIT"
 publish = false
 
 # Internal crates are referenced via the workspace dependency table so the DAG is

@@ -77,7 +77,7 @@ impl Ledger {
     pub fn maintenance_margin(&self, model: &MarginModel) -> f64 {
         self.accounts
             .iter()
-            .map(|(asset, a)| a.maintenance_margin(*asset, model))
+            .filter_map(|(asset, a)| a.maintenance_margin(*asset, model))
             .sum()
     }
 

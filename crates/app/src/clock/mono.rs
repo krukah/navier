@@ -18,6 +18,6 @@ impl MonoClock {
 
 impl Clock for MonoClock {
     fn now(&self) -> MonoInstant {
-        MonoInstant::new(u64::try_from(self.start.elapsed().as_nanos()).unwrap_or(u64::MAX))
+        MonoInstant::new(self.start.elapsed().as_nanos() as u64)
     }
 }

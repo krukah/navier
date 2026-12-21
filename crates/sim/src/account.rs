@@ -83,8 +83,7 @@ impl Account {
             let blended = (i128::from(pos.unsigned_abs()) * i128::from(self.avg_entry.mantissa())
                 + i128::from(signed.unsigned_abs()) * i128::from(price.mantissa()))
                 / denom;
-            let blended = i64::try_from(blended).expect("a weighted mean of two i64 prices fits i64");
-            self.avg_entry = Pxx::from_mantissa(blended);
+            self.avg_entry = Pxx::from_mantissa(blended as i64);
         } else if signed.unsigned_abs() > pos.unsigned_abs() {
             // Flip: the part beyond the old position opens fresh at the fill price.
             self.avg_entry = price;
@@ -106,14 +105,10 @@ impl Account {
         self.mark = Some(mark);
     }
 
-    /// Maintenance margin (USD) on the open position at its mark notional; `0` when flat or unmarked.
-    pub(crate) fn maintenance_margin(&self, asset: AssetId, model: &MarginModel) -> f64 {
-        match self.mark {
-            Some(mark) if self.position.mantissa() != 0 => {
-                model.maintenance_margin(asset, self.position.as_f64() * mark.as_f64())
-            }
-            _ => 0.0,
-        }
+    /// Maintenance margin (USD) on the open position at its mark notional; `None` when flat or unmarked.
+    pub(crate) fn maintenance_margin(&self, asset: AssetId, model: &MarginModel) -> Option<f64> {
+        let mark = self.mark?;
+        (self.position.mantissa() != 0).then(|| model.maintenance_margin(asset, self.position.as_f64() * mark.as_f64()))
     }
 
     /// The order that flattens the open position at its last mark, if any.

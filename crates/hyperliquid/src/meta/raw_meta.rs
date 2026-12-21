@@ -22,7 +22,7 @@ pub(crate) struct RawMeta {
 impl RawMeta {
     /// The instruments, asset id = position in the universe. Each `marginTableId` resolves into the
     /// shared `marginTables`; absent tiers leave the instrument with its flat `maxLeverage`.
-    fn instruments(self) -> Result<Vec<Instrument>, MetaError> {
+    fn instruments(self) -> Vec<Instrument> {
         let tiers: HashMap<u32, Vec<MarginTier>> = self
             .margin_tables
             .into_iter()
@@ -33,7 +33,7 @@ impl RawMeta {
             .enumerate()
             .map(|(i, a)| {
                 let tiers = tiers.get(&a.margin_table_id()).cloned().unwrap_or_default();
-                Ok(a.instrument(AssetId::new(u32::try_from(i)?), tiers))
+                a.instrument(AssetId::new(i as u32), tiers)
             })
             .collect()
     }
@@ -42,7 +42,7 @@ impl RawMeta {
 impl Info {
     /// Parse a `meta` response body into instruments.
     pub fn parse_universe(body: &str) -> Result<Vec<Instrument>, MetaError> {
-        serde_json::from_str::<RawMeta>(body)?.instruments()
+        Ok(serde_json::from_str::<RawMeta>(body)?.instruments())
     }
 
     /// Fetch and normalize the perp universe.

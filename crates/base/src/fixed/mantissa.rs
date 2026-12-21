@@ -20,8 +20,7 @@ impl Mantissa {
     /// venue-valid, so this normalizes without re-rounding.
     pub(crate) fn parse(s: &str) -> Result<i64, CoreError> {
         let (int, frac) = s.split_once('.').unwrap_or((s, ""));
-        let digits = u32::try_from(frac.len())
-            .ok()
+        let digits = Some(frac.len() as u32)
             .filter(|d| *d <= SCALE_DECIMALS)
             .ok_or(CoreError::ExcessDecimals { digits: frac.len() })?;
         if !frac.is_empty() && !frac.bytes().all(|b| b.is_ascii_digit()) {

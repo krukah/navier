@@ -43,7 +43,7 @@ impl Pxx {
         if !raw.is_finite() || raw <= 0.0 {
             return Err(CoreError::InvalidPrice(raw));
         }
-        let max_decimals = i32::try_from(inst.max_price_decimals()).unwrap_or(i32::MAX);
+        let max_decimals = inst.max_price_decimals() as i32;
         let mut v = mode.to_decimals(raw, max_decimals);
         // Integer prices are venue-valid at any significant figures; only non-integers are capped.
         if v.fract() != 0.0 {

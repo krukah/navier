@@ -29,9 +29,7 @@ impl RiskCheck for InventoryCap {
             return Verdict::Passed;
         }
         for level in levels.iter_mut() {
-            let scaled = i128::from(level.qty().mantissa()) * i128::from(headroom) / i128::from(sum);
-            // `headroom < sum`, so `scaled` is below the level's own size and fits; 0 is the safe floor.
-            let scaled = i64::try_from(scaled).unwrap_or(0);
+            let scaled = (i128::from(level.qty().mantissa()) * i128::from(headroom) / i128::from(sum)) as i64;
             *level = TargetLevel::new(level.price(), Qty::from_mantissa(scaled), level.is_reduce_only());
         }
         Verdict::Scaled

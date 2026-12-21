@@ -44,7 +44,6 @@ impl RiskContext {
     pub fn band(self) -> (i64, i64) {
         let bps = i128::from(self.limits().price_band_bps());
         let m = i128::from(self.mark().mantissa());
-        let saturate = |v: i128| i64::try_from(v).unwrap_or(if v < 0 { i64::MIN } else { i64::MAX });
-        (saturate(m * (10_000 - bps) / 10_000), saturate(m * (10_000 + bps) / 10_000))
+        ((m * (10_000 - bps) / 10_000) as i64, (m * (10_000 + bps) / 10_000) as i64)
     }
 }

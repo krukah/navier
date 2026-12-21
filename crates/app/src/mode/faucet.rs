@@ -16,10 +16,9 @@ pub(crate) struct Faucet;
 impl Faucet {
     pub(crate) async fn run(mut args: CliArgs) -> Result<(), AppError> {
         let network = args.network();
-        let address = match args.flag("--address") {
-            Some(address) => address.to_owned(),
-            None => Env::AccountAddress.read()?,
-        };
+        let address = args
+            .flag("--address")
+            .map_or_else(|| Env::AccountAddress.read(), |address| Ok(address.to_owned()))?;
         let mut out = std::io::stdout().lock();
         writeln!(out, "claiming testnet drip for {address} via {}/info …", network.rest_url())?;
         writeln!(out, "response: {}", Info::new(network).claim_drip(&address).await?)?;

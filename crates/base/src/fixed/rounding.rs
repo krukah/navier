@@ -34,9 +34,7 @@ impl Rounding {
         if x == 0.0 {
             return 0.0;
         }
-        let decimals = i32::try_from(sig_figs)
-            .unwrap_or(i32::MAX)
-            .saturating_sub(1 + Self::magnitude(x));
+        let decimals = sig_figs as i32 - 1 - Self::magnitude(x);
         self.to_decimals(x, decimals)
     }
 

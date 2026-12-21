@@ -59,9 +59,6 @@ pub enum ResearchError {
     /// An animation was requested with no frames.
     #[error("no frames to encode")]
     NoFrames,
-    /// A frame is larger than GIF's 16-bit dimensions allow.
-    #[error("frame {0}x{1} exceeds the GIF size limit")]
-    FrameTooLarge(u32, u32),
     /// The GIF encoder failed.
     #[error("gif: {0}")]
     Gif(#[from] gif::EncodingError),

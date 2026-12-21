@@ -1,30 +1,17 @@
 use std::collections::BTreeMap;
 
-use base::{AssetId, Cloid, Level, MonoInstant, Notional, Pxx, Qty, Side};
+use base::{AssetId, Cloid, Level, MonoInstant, Pxx, Qty, Side};
 use venue::{MarketEvent, OrderAction, OrderPlan, PlaceOrder, Trade};
 
+use super::resting_sim::RestingSim;
 use crate::FillKind;
-use crate::model::FillModel;
 use crate::model::LatencyModel;
 
-/// One of our resting orders in the sim, keyed by [`Cloid`].
-struct RestingSim {
-    asset: AssetId,
-    side: Side,
-    price: Pxx,
-    fill: Box<dyn FillModel>,
-    live_at: MonoInstant,
-}
-
-/// An in-memory venue that matches our resting orders against the replayed trade tape. Applies
-/// [`OrderPlan`]s with action latency (so an order can never fill the very trade it reacted to)
-/// and emits [`MarketEvent::OwnFill`]s. It is the venue half of the backtest loop; `engine`'s
-/// `Pipeline` is the decision half, clocked together by the harness in `app`.
-///
-/// Fill realism without L4 data: `queue_ahead` is estimated from the last-known L2 size at the
-/// order's price (0 inside the spread). [`MakerFill`](crate::MakerFill) is already a fill-probability
-/// lower bound given a queue; the estimated queue softens that guarantee, so the harness reports
-/// the fill ratio for sanity (RESEARCH §3.1).
+/// An in-memory venue matching our resting orders against the replayed trade tape: the venue
+/// half of the backtest loop. Applies [`OrderPlan`]s with action latency (an order never fills
+/// the trade it reacted to) and emits [`MarketEvent::OwnFill`]s. Without L4 data, `queue_ahead`
+/// is the last-known L2 size at the order's price (0 inside the spread); that estimate softens
+/// [`MakerFill`](crate::MakerFill)'s lower bound, so the harness reports the fill ratio.
 pub struct SimVenue<L> {
     resting: BTreeMap<Cloid, RestingSim>,
     depth: BTreeMap<(AssetId, i64), Qty>,
@@ -55,8 +42,14 @@ where
         self.placed
     }
 
+    /// Our resting orders currently on the book.
+    pub fn open_orders(&self) -> usize {
+        self.resting.len()
+    }
+
     /// Apply this cycle's plans. New and modified orders go live at `acts_at(now)`, strictly
-    /// after `now`, so they cannot match an event at `now` (the no-self-trade invariant).
+    /// after `now`, so they cannot match an event at `now` (the no-self-trade invariant). The OMS
+    /// keys cancels by Cloid and never emits Oid cancels (no Oids exist in sim).
     pub fn apply_plan(&mut self, plans: &BTreeMap<AssetId, OrderPlan>, now: MonoInstant) {
         let live_at = self.latency.acts_at(now);
         for plan in plans.values() {
@@ -72,8 +65,6 @@ where
                             self.resting.remove(cloid);
                         }
                     }
-                    // The OMS keys cancels by Cloid and never emits Oid cancels (no Oids exist
-                    // in sim); a BatchModify reuses its Cloid, handled above as overwrite.
                     OrderAction::Cancel(_) => {
                         debug_assert!(false, "sim venue keys by cloid; the OMS emits no Oid cancels");
                     }
@@ -89,16 +80,8 @@ where
         let fill = self
             .kind
             .build(order.side(), order.exec().price(), queue_ahead, order.exec().qty());
-        self.resting.insert(
-            order.cloid(),
-            RestingSim {
-                asset: order.asset(),
-                side: order.side(),
-                price: order.exec().price(),
-                fill,
-                live_at,
-            },
-        );
+        self.resting
+            .insert(order.cloid(), RestingSim::new(order.asset(), order.side(), order.exec().price(), fill, live_at));
         self.placed += 1;
     }
 
@@ -172,24 +155,11 @@ where
         let mut fills = Vec::new();
         let mut filled = Vec::new();
         for (cloid, order) in &mut self.resting {
-            if order.asset != trade.asset() || now <= order.live_at {
+            if !order.is_live_for(trade, now) {
                 continue;
             }
-            let qty = order.fill.on_trade(trade.aggressor(), trade.exec());
-            if qty.mantissa() > 0 {
-                fills.push(MarketEvent::OwnFill {
-                    asset: order.asset,
-                    cloid: *cloid,
-                    side: order.side,
-                    price: order.price,
-                    qty,
-                    // The sim models fees separately in the ledger (backtest applies `Fees`); the
-                    // event itself carries no venue-reported fee.
-                    fee: Notional::from_mantissa(0),
-                    t_mono: now,
-                });
-            }
-            if order.fill.is_filled() {
+            fills.extend(order.on_trade(*cloid, trade, now));
+            if order.is_filled() {
                 filled.push(*cloid);
             }
         }
@@ -197,87 +167,5 @@ where
             self.resting.remove(&cloid);
         }
         fills
-    }
-}
-
-// kept inline: exercises the private `resting` field
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::model::Latency;
-    use base::Exec;
-
-    fn px(v: f64) -> Pxx {
-        Pxx::from_mantissa((v * 1e8) as i64)
-    }
-
-    fn qty(v: f64) -> Qty {
-        Qty::from_mantissa((v * 1e8) as i64)
-    }
-
-    fn lvl(p: f64, s: f64) -> Level {
-        Level::new(px(p), qty(s))
-    }
-
-    const BTC: AssetId = AssetId::new(0);
-
-    fn snapshot() -> MarketEvent {
-        MarketEvent::L2Snapshot {
-            asset: BTC,
-            bids: vec![lvl(100.0, 5.0)],
-            asks: vec![lvl(101.0, 5.0)],
-            t_mono: MonoInstant::new(1),
-            t_wall: base::WallMs::new(1),
-        }
-    }
-
-    fn place(cloid: u128, side: Side, price: f64, size: f64) -> BTreeMap<AssetId, OrderPlan> {
-        let mut plans = BTreeMap::new();
-        plans.insert(
-            BTC,
-            OrderPlan::new(vec![OrderAction::Place(vec![PlaceOrder::new(
-                BTC,
-                side,
-                Exec::new(px(price), qty(size)),
-                Cloid::new(cloid),
-                false,
-            )])]),
-        );
-        plans
-    }
-
-    fn sell(price: f64, size: f64, t: u64) -> MarketEvent {
-        MarketEvent::Trade {
-            trade: Trade::new(BTC, Side::Ask, Exec::new(px(price), qty(size))),
-            t_mono: MonoInstant::new(t),
-        }
-    }
-
-    #[test]
-    fn batch_modify_reuses_the_cloid_and_cancel_removes() {
-        let mut venue = SimVenue::new(FillKind::Taker, Latency::zero());
-        venue.on_event(&snapshot(), MonoInstant::new(1));
-        venue.apply_plan(&place(1, Side::Bid, 99.0, 1.0), MonoInstant::new(2));
-        // BatchModify cloid 1 to a new price 100.0.
-        let mut modify = BTreeMap::new();
-        modify.insert(
-            BTC,
-            OrderPlan::new(vec![OrderAction::BatchModify(vec![PlaceOrder::new(
-                BTC,
-                Side::Bid,
-                Exec::new(px(100.0), qty(1.0)),
-                Cloid::new(1),
-                false,
-            )])]),
-        );
-        venue.apply_plan(&modify, MonoInstant::new(3));
-        assert_eq!(venue.resting.len(), 1, "modify reuses the cloid, not a new order");
-        // A trade at the new price fills it.
-        assert_eq!(venue.on_event(&sell(100.0, 1.0, 4), MonoInstant::new(4)).len(), 1);
-        // After it filled and was dropped, a cancel of a gone cloid is harmless.
-        let mut cancel = BTreeMap::new();
-        cancel.insert(BTC, OrderPlan::new(vec![OrderAction::CancelByCloid(vec![Cloid::new(1)])]));
-        venue.apply_plan(&cancel, MonoInstant::new(5));
-        assert!(venue.resting.is_empty());
     }
 }

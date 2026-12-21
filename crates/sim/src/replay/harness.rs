@@ -1,35 +1,19 @@
-//! The replay-parity harness: a recorded session → the signal substrate → a feature
-//! trajectory (RESEARCH §4, CONVENTIONS §6).
+//! The replay-parity harness: a recorded session → the signal substrate → a feature trajectory.
 
-use base::{AssetId, MonoInstant};
+use base::{AssetId, Level, MonoInstant};
 use book::Book;
 use signal::{CDF, EwmaVol, ExpDecay, Fair, Horizon, LevelWeights, Normal, Substrate, SubstrateConfig, VolEstimator};
 use venue::{MarketDataSource, MarketEvent};
 
-use crate::replay::FeatureRow;
-use crate::replay::SnapshotFold;
+use crate::replay::{FeatureRow, SnapshotFold, Stamped};
 
-/// Drives a recorded `MarketEvent` stream through the shared signal [`Substrate`] — the
-/// **same** book/accumulator code the live engine folds events into — emitting one
-/// [`FeatureRow`] per event. The trajectory is the parity artifact: two replays of one
-/// session (or a live vs sim run) must produce row sequences that agree under
-/// [`FeatureRow::parity_eq`] — exact for fixed-point, within `ε_sig` for floats (RESEARCH §4.2).
-/// Folding through one `Substrate` is what makes live==sim structural, not coincidental.
+/// Drives a recorded `MarketEvent` stream through the shared signal [`Substrate`] (the **same**
+/// book/accumulator code the live engine folds events into), emitting one [`FeatureRow`] per
+/// event. Two replays of one session (or live vs sim) must agree under [`FeatureRow::parity_eq`];
+/// folding through one `Substrate` makes live==sim structural, not coincidental.
 pub struct Replay<W = ExpDecay, C = Normal, E = EwmaVol> {
     substrate: Substrate<W, C, E>,
     fold: SnapshotFold,
-}
-
-/// The event's instrument and monotonic ordering key.
-fn key(event: &MarketEvent) -> (AssetId, MonoInstant) {
-    match event {
-        MarketEvent::L2Snapshot { asset, t_mono, .. }
-        | MarketEvent::Bbo { asset, t_mono, .. }
-        | MarketEvent::FundingCtx { asset, t_mono, .. }
-        | MarketEvent::OwnOrderUpdate { asset, t_mono, .. }
-        | MarketEvent::OwnFill { asset, t_mono, .. } => (*asset, *t_mono),
-        MarketEvent::Trade { trade, t_mono } => (trade.asset(), *t_mono),
-    }
 }
 
 impl Default for Replay<ExpDecay, Normal, EwmaVol> {
@@ -39,12 +23,12 @@ impl Default for Replay<ExpDecay, Normal, EwmaVol> {
 }
 
 impl Replay<ExpDecay, Normal, EwmaVol> {
-    /// A harness with the default signal config and policy families (SIGNALS §10 priors).
+    /// A harness with the default signal config and policy families.
     pub fn new() -> Self {
         Self::with_config(SubstrateConfig::default())
     }
 
-    /// A harness with an explicit signal config (windows, weights, half-lives — SIGNALS §10),
+    /// A harness with an explicit signal config (windows, weights, half-lives),
     /// over the default policy families.
     pub fn with_config(config: SubstrateConfig) -> Self {
         Self {
@@ -61,7 +45,7 @@ where
     E: VolEstimator + Clone,
 {
     /// A harness over an explicit signal [`Substrate`] — the research entry point for swapping a
-    /// depth-weight, σ-estimator, or VPIN-classification family behind its seam (CONVENTIONS §11).
+    /// depth-weight, σ-estimator, or VPIN-classification family behind its seam.
     pub fn with_substrate(substrate: Substrate<W, C, E>) -> Self {
         Self {
             substrate,
@@ -70,7 +54,8 @@ where
     }
 
     /// Set how full snapshots fold into OFI (default [`SnapshotFold::Reseed`]); use
-    /// [`SnapshotFold::Update`] for a snapshot-stream source (RESEARCH §1.5).
+    /// [`SnapshotFold::Update`] for a snapshot-stream source.
+    #[must_use]
     pub fn fold_snapshots(mut self, fold: SnapshotFold) -> Self {
         self.fold = fold;
         self
@@ -79,17 +64,14 @@ where
     /// Fold one event into the substrate and snapshot the affected instrument's features.
     /// Own-order/fill events carry no market feature and produce a plain snapshot of state.
     pub fn observe(&mut self, event: &MarketEvent) -> FeatureRow {
-        let (asset, t) = key(event);
+        let (asset, t) = event.key();
         match event {
             MarketEvent::L2Snapshot { bids, asks, .. } => match self.fold {
                 SnapshotFold::Reseed => self.substrate.apply_snapshot(asset, bids, asks, t),
                 SnapshotFold::Update => self.substrate.apply_book(asset, bids, asks, t),
             },
             MarketEvent::Bbo { bid, ask, .. } => self.substrate.apply_bbo(asset, *bid, *ask, t),
-            MarketEvent::Trade { trade, .. } => {
-                self.substrate
-                    .apply_trade(trade.asset(), trade.aggressor(), trade.exec(), t)
-            }
+            MarketEvent::Trade { trade, .. } => self.substrate.apply_trade(asset, trade.aggressor(), trade.exec(), t),
             MarketEvent::FundingCtx {
                 oracle, mark, funding, ..
             } => self.substrate.apply_funding(asset, *oracle, *mark, *funding),
@@ -105,23 +87,23 @@ where
         let f = fair.get(i).copied().unwrap_or_else(|| Fair::from_book(&Book::new()));
         let d = features.get(i).copied().unwrap_or_default();
         let touch = self.substrate.book(asset);
-        FeatureRow {
-            t_mono: t,
+        FeatureRow::new(
+            t,
             asset,
-            best_bid: touch.and_then(Book::best_bid).map(base::Level::price),
-            best_ask: touch.and_then(Book::best_ask).map(base::Level::price),
-            mid: f.mid(),
-            spread: f.spread(),
-            imbalance: f.imbalance(),
-            microprice: f.microprice(),
-            depth_imbalance: d.depth_imbalance(),
-            cvd: d.cvd(),
-            ofi: d.ofi(),
-            vpin: d.vpin(),
-            sigma: [d.sigma(Horizon::Quote), d.sigma(Horizon::Risk), d.sigma(Horizon::Carry)],
-            oracle: d.funding().map(|x| x.oracle()),
-            mark: d.funding().map(|x| x.mark()),
-        }
+            touch.and_then(Book::best_bid).map(Level::price),
+            touch.and_then(Book::best_ask).map(Level::price),
+            f.mid(),
+            f.spread(),
+            f.imbalance(),
+            f.microprice(),
+            d.depth_imbalance(),
+            d.cvd(),
+            d.ofi(),
+            d.vpin(),
+            [d.sigma(Horizon::Quote), d.sigma(Horizon::Risk), d.sigma(Horizon::Carry)],
+            d.funding().map(|x| x.oracle()),
+            d.funding().map(|x| x.mark()),
+        )
     }
 
     /// Replay an entire source into a feature trajectory.

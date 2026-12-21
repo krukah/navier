@@ -243,8 +243,8 @@ mod tests {
 
         assert_eq!(events, 3);
         let report = ledger.report(venue.placed(), 0.0001);
-        assert!(report.placed > 0, "the maker should have quoted");
-        assert_eq!(report.fills, 1, "the sell crosses our resting bid exactly once");
-        assert_eq!(report.per_asset[0].position, 1.0, "a filled bid ⇒ long 1");
+        assert!(report.placed() > 0, "the maker should have quoted");
+        assert_eq!(report.fills(), 1, "the sell crosses our resting bid exactly once");
+        assert_eq!(report.per_asset()[0].position(), 1.0, "a filled bid ⇒ long 1");
     }
 }

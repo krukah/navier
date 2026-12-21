@@ -11,9 +11,6 @@ base = { workspace = true }
 venue = { workspace = true }
 book = { workspace = true }
 signal = { workspace = true }
-strategy = { workspace = true }
-risk = { workspace = true }
-oms = { workspace = true }
 record = { workspace = true }
 
 [dev-dependencies]

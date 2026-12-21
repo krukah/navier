@@ -1,14 +1,12 @@
-//! Injected fixed replay latency (RESEARCH §3.1).
+//! Injected fixed replay latency.
 
 use base::MonoInstant;
 
 use super::LatencyModel;
 
-/// Fixed per-side latency offsets (nanoseconds) — the default [`LatencyModel`] (RESEARCH
-/// §3.1): `action` delays an `OrderPlan` reaching the venue, `feed` delays a venue event
-/// reaching the engine. Sampling from recorded empirical distributions (per-instrument,
-/// time-of-day-aware) is a drop-in behind the trait, deferred (§3.1); the offsets are
-/// injected, never baked in.
+/// Fixed per-side latency offsets (nanoseconds), the default [`LatencyModel`]: `action` delays an
+/// `OrderPlan` reaching the venue, `feed` delays a venue event reaching the engine. The offsets
+/// are injected, never baked in.
 #[derive(Clone, Copy, Debug)]
 pub struct Latency {
     action: u64,

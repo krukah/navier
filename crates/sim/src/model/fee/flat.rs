@@ -1,13 +1,12 @@
-//! Flat maker/taker fee model (RESEARCH §3.1).
+//! Flat maker/taker fee model.
 
 use base::{Exec, Notional};
 
 use super::FeeModel;
 
-/// Flat maker/taker fees as signed fractions of traded notional — the default [`FeeModel`]
-/// (RESEARCH §3.1). Sign convention: **positive = fee paid, negative = rebate received**. The
-/// base maker fee **sign is TODO-VERIFY** against the live HL schedule (canon open items) —
-/// it is injected here, never baked in, so a maker rebate is simply a negative `maker` rate.
+/// Flat maker/taker fees as signed fractions of traded notional, the default [`FeeModel`].
+/// Positive = fee paid, negative = rebate received. The base maker fee sign is unverified against
+/// the live HL schedule, so it is injected, never baked in: a rebate is a negative `maker` rate.
 #[derive(Clone, Copy, Debug)]
 pub struct Fees {
     maker: f64,
@@ -20,17 +19,17 @@ impl Fees {
         Self { maker, taker }
     }
 
-    fn fee(&self, exec: Exec, rate: f64) -> f64 {
+    fn fee(exec: Exec, rate: f64) -> f64 {
         Notional::of(exec.price(), exec.qty()).as_f64() * rate
     }
 }
 
 impl FeeModel for Fees {
     fn maker_fee(&self, exec: Exec) -> f64 {
-        self.fee(exec, self.maker)
+        Self::fee(exec, self.maker)
     }
 
     fn taker_fee(&self, exec: Exec) -> f64 {
-        self.fee(exec, self.taker)
+        Self::fee(exec, self.taker)
     }
 }

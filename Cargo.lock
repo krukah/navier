@@ -5912,12 +5912,9 @@ version = "0.1.0"
 dependencies = [
  "base",
  "book",
- "oms",
  "record",
- "risk",
  "serde_json",
  "signal",
- "strategy",
  "venue",
 ]
 

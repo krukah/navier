@@ -6,7 +6,7 @@ use crate::model::TakerFill;
 
 /// Which fill model the venue builds for each placed order: the conservative FIFO-back
 /// [`MakerFill`](crate::MakerFill) lower bound, or the optimistic [`TakerFill`](crate::TakerFill)
-/// upper bound — the bracket on fill probability (RESEARCH §3.1).
+/// upper bound: the bracket on fill probability.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum FillKind {
     /// FIFO-back maker queue — the conservative lower bound (default).

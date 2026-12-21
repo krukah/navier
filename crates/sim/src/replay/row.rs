@@ -1,59 +1,143 @@
-//! One per-event feature observation — the unit the replay-parity harness compares (RESEARCH §4).
+//! One per-event feature observation: the unit the replay-parity harness compares.
 
 use base::{AssetId, MonoInstant, Pxx};
 
-/// The feature view captured after one event during replay: the closed-form fair value plus
-/// the stateful accumulators, for one instrument at one tick. It is the comparison unit of the
-/// parity harness — two replays (or live vs sim) agree iff their row sequences agree under
-/// [`FeatureRow::parity_eq`].
-///
-/// Parity follows SIGNALS §9.1: quantities that reach an intent are `base` fixed-point and
-/// compared **exactly** (`best_bid`/`best_ask`/`oracle`/`mark`); the intermediate `f64`
-/// features (mid, spread, imbalance, microprice, `I^(L)`, OFI, CVD, VPIN, σ) are compared
-/// within the per-signal tolerance `ε_sig`, which absorbs only float reduction-order differences.
+/// The feature view after one event during replay: closed-form fair value plus stateful
+/// accumulators, for one instrument at one tick. Fixed-point fields (touch, oracle, mark) compare
+/// **exactly**; the `f64` features compare within `ε_sig`, which absorbs only float
+/// reduction-order differences. Two replays agree iff their rows agree under [`Self::parity_eq`].
 #[derive(Clone, Debug)]
 pub struct FeatureRow {
-    /// The event's monotonic ordering key.
-    pub t_mono: MonoInstant,
-    /// The instrument this row describes.
-    pub asset: AssetId,
-    /// Best bid price (fixed-point, exact).
-    pub best_bid: Option<Pxx>,
-    /// Best ask price (fixed-point, exact).
-    pub best_ask: Option<Pxx>,
-    /// Mid `M`.
-    pub mid: Option<f64>,
-    /// Spread `S`.
-    pub spread: Option<f64>,
-    /// Best-level imbalance `I`.
-    pub imbalance: Option<f64>,
-    /// Microprice anchor `P_micro`.
-    pub microprice: Option<f64>,
-    /// Depth-weighted imbalance `I^(L)`.
-    pub depth_imbalance: Option<f64>,
-    /// Cumulative signed trade-flow `CVD`.
-    pub cvd: f64,
-    /// Multi-level order-flow imbalance over the harness window `OFI^(L)`.
-    pub ofi: f64,
-    /// VPIN toxicity (`None` until the bucket window fills).
-    pub vpin: Option<f64>,
-    /// σ in price units per `Quote`/`Risk`/`Carry` horizon (`Horizon::index` order).
-    pub sigma: [Option<f64>; 3],
-    /// Oracle price from the latest funding context (fixed-point, exact).
-    pub oracle: Option<Pxx>,
-    /// Mark price from the latest funding context (fixed-point, exact).
-    pub mark: Option<Pxx>,
-}
-
-fn close(a: Option<f64>, b: Option<f64>, eps: f64) -> bool {
-    match (a, b) {
-        (Some(x), Some(y)) => (x - y).abs() <= eps,
-        (None, None) => true,
-        _ => false,
-    }
+    t_mono: MonoInstant,
+    asset: AssetId,
+    best_bid: Option<Pxx>,
+    best_ask: Option<Pxx>,
+    mid: Option<f64>,
+    spread: Option<f64>,
+    imbalance: Option<f64>,
+    microprice: Option<f64>,
+    depth_imbalance: Option<f64>,
+    cvd: f64,
+    ofi: f64,
+    vpin: Option<f64>,
+    sigma: [Option<f64>; 3],
+    oracle: Option<Pxx>,
+    mark: Option<Pxx>,
 }
 
 impl FeatureRow {
+    /// A row from every feature, in field order (see the accessors for each one's meaning).
+    pub fn new(
+        t_mono: MonoInstant,
+        asset: AssetId,
+        best_bid: Option<Pxx>,
+        best_ask: Option<Pxx>,
+        mid: Option<f64>,
+        spread: Option<f64>,
+        imbalance: Option<f64>,
+        microprice: Option<f64>,
+        depth_imbalance: Option<f64>,
+        cvd: f64,
+        ofi: f64,
+        vpin: Option<f64>,
+        sigma: [Option<f64>; 3],
+        oracle: Option<Pxx>,
+        mark: Option<Pxx>,
+    ) -> Self {
+        Self {
+            t_mono,
+            asset,
+            best_bid,
+            best_ask,
+            mid,
+            spread,
+            imbalance,
+            microprice,
+            depth_imbalance,
+            cvd,
+            ofi,
+            vpin,
+            sigma,
+            oracle,
+            mark,
+        }
+    }
+
+    /// The event's monotonic ordering key.
+    pub fn t_mono(&self) -> MonoInstant {
+        self.t_mono
+    }
+
+    /// The instrument this row describes.
+    pub fn asset(&self) -> AssetId {
+        self.asset
+    }
+
+    /// Best bid price (fixed-point, exact).
+    pub fn best_bid(&self) -> Option<Pxx> {
+        self.best_bid
+    }
+
+    /// Best ask price (fixed-point, exact).
+    pub fn best_ask(&self) -> Option<Pxx> {
+        self.best_ask
+    }
+
+    /// Mid `M`.
+    pub fn mid(&self) -> Option<f64> {
+        self.mid
+    }
+
+    /// Spread `S`.
+    pub fn spread(&self) -> Option<f64> {
+        self.spread
+    }
+
+    /// Best-level imbalance `I`.
+    pub fn imbalance(&self) -> Option<f64> {
+        self.imbalance
+    }
+
+    /// Microprice anchor `P_micro`.
+    pub fn microprice(&self) -> Option<f64> {
+        self.microprice
+    }
+
+    /// Depth-weighted imbalance `I^(L)`.
+    pub fn depth_imbalance(&self) -> Option<f64> {
+        self.depth_imbalance
+    }
+
+    /// Cumulative signed trade-flow `CVD`.
+    pub fn cvd(&self) -> f64 {
+        self.cvd
+    }
+
+    /// Multi-level order-flow imbalance over the harness window `OFI^(L)`.
+    pub fn ofi(&self) -> f64 {
+        self.ofi
+    }
+
+    /// VPIN toxicity (`None` until the bucket window fills).
+    pub fn vpin(&self) -> Option<f64> {
+        self.vpin
+    }
+
+    /// σ in price units per `Quote`/`Risk`/`Carry` horizon (`Horizon::index` order).
+    pub fn sigma(&self) -> [Option<f64>; 3] {
+        self.sigma
+    }
+
+    /// Oracle price from the latest funding context (fixed-point, exact).
+    pub fn oracle(&self) -> Option<Pxx> {
+        self.oracle
+    }
+
+    /// Mark price from the latest funding context (fixed-point, exact).
+    pub fn mark(&self) -> Option<Pxx> {
+        self.mark
+    }
+
     /// Whether two rows are parity-equal: the ordering key and every fixed-point field match
     /// exactly, and every `f64` feature agrees within `eps` (`ε_sig`). Pass `0.0` for the
     /// bit-exact determinism gate (same code, same input ⇒ same trajectory).
@@ -64,14 +148,26 @@ impl FeatureRow {
             && self.best_ask == other.best_ask
             && self.oracle == other.oracle
             && self.mark == other.mark
-            && close(self.mid, other.mid, eps)
-            && close(self.spread, other.spread, eps)
-            && close(self.imbalance, other.imbalance, eps)
-            && close(self.microprice, other.microprice, eps)
-            && close(self.depth_imbalance, other.depth_imbalance, eps)
-            && close(self.vpin, other.vpin, eps)
-            && self.sigma.iter().zip(&other.sigma).all(|(a, b)| close(*a, *b, eps))
+            && Self::close(self.mid, other.mid, eps)
+            && Self::close(self.spread, other.spread, eps)
+            && Self::close(self.imbalance, other.imbalance, eps)
+            && Self::close(self.microprice, other.microprice, eps)
+            && Self::close(self.depth_imbalance, other.depth_imbalance, eps)
+            && Self::close(self.vpin, other.vpin, eps)
+            && self
+                .sigma
+                .iter()
+                .zip(&other.sigma)
+                .all(|(a, b)| Self::close(*a, *b, eps))
             && (self.cvd - other.cvd).abs() <= eps
             && (self.ofi - other.ofi).abs() <= eps
+    }
+
+    fn close(a: Option<f64>, b: Option<f64>, eps: f64) -> bool {
+        match (a, b) {
+            (Some(x), Some(y)) => (x - y).abs() <= eps,
+            (None, None) => true,
+            _ => false,
+        }
     }
 }

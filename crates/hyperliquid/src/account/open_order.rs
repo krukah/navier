@@ -13,13 +13,11 @@ pub struct OpenOrder {
 
 impl OpenOrder {
     /// The instrument symbol (e.g. `"ETH"`).
-    #[must_use]
     pub fn coin(&self) -> &str {
         &self.coin
     }
 
     /// The venue order id.
-    #[must_use]
     pub fn oid(&self) -> u64 {
         self.oid
     }

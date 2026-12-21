@@ -22,7 +22,6 @@ pub struct MicroPricer {
 
 impl MicroPricer {
     /// A maker for `assets`, tagged `id`, with ladder `params`.
-    #[must_use]
     pub fn new(id: StrategyId, assets: Vec<AssetId>, params: MmParams) -> Self {
         Self { id, assets, params }
     }

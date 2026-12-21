@@ -97,8 +97,8 @@ where
 {
     fn compose(&self, intents: &IntentBuf, budget: &Budget) -> BTreeMap<AssetId, TargetBook> {
         let mut by_asset: BTreeMap<AssetId, Vec<QuoteIntent>> = BTreeMap::new();
-        for intent in intents.iter().filter(|i| i.is_maker_only()) {
-            by_asset.entry(intent.asset()).or_default().push(*intent);
+        for intent in intents.iter().copied().filter(QuoteIntent::is_maker_only) {
+            by_asset.entry(intent.asset()).or_default().push(intent);
         }
         by_asset
             .into_iter()

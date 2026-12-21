@@ -16,7 +16,6 @@ pub struct MakerFill {
 
 impl MakerFill {
     /// A resting order on `side` at `price` for `size`, behind `queue_ahead` resting size.
-    #[must_use]
     pub fn new(side: Side, price: Pxx, queue_ahead: Qty, size: Qty) -> Self {
         Self {
             level: RestingLevel::new(side, price),

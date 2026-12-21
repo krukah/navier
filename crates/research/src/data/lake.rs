@@ -83,7 +83,6 @@ impl Lake {
     }
 
     /// The lake's root directory.
-    #[must_use]
     pub fn dir(&self) -> &Path {
         &self.dir
     }

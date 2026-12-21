@@ -24,7 +24,6 @@ pub struct Session<'a> {
 
 impl<'a> Session<'a> {
     /// The session over every record, in event order.
-    #[must_use]
     pub fn new(recs: &'a [Record]) -> Self {
         Self {
             recs: recs.iter().collect(),
@@ -32,7 +31,6 @@ impl<'a> Session<'a> {
     }
 
     /// Per-asset calibration over the whole session (calibrate.py `calibrate`).
-    #[must_use]
     pub fn report(&self) -> Value {
         let span = self.span_seconds();
         let mut by_asset: BTreeMap<u32, Session<'a>> = BTreeMap::new();
@@ -55,7 +53,7 @@ impl<'a> Session<'a> {
         if self.recs().len() < 2 {
             return 0.0;
         }
-        let walls = self.recs().iter().map(|r| r.wall_ms());
+        let walls = self.recs().iter().copied().map(Record::wall_ms);
         let lo = walls.clone().min().unwrap_or(0);
         let hi = walls.max().unwrap_or(0);
         hi.saturating_sub(lo).real() / 1000.0

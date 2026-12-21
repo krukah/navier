@@ -13,7 +13,6 @@ pub enum Label {
 
 impl Label {
     /// Format one tick value.
-    #[must_use]
     pub fn format(self, v: f64) -> String {
         match self {
             Self::Num => Self::num(v),

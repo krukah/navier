@@ -26,14 +26,12 @@ impl Ledger {
     pub(crate) const HOUR_NS: u64 = 3_600_000_000_000;
 
     /// A fresh ledger with no starting collateral (PnL-only accounting).
-    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// A ledger seeded with `usd` starting collateral — the deposit against which cross-margin
     /// account value and the forced-liquidation check are measured.
-    #[must_use]
     pub fn with_collateral(usd: f64) -> Self {
         Self {
             starting_collateral: usd,
@@ -76,14 +74,12 @@ impl Ledger {
 
     /// Cross-margin account value: starting collateral + mark-to-market equity (mark drives
     /// this, never oracle). The collateral the liquidation check measures against.
-    #[must_use]
     pub fn account_value(&self) -> f64 {
         self.starting_collateral() + self.equity()
     }
 
     /// Total maintenance margin required across open positions (USD), each at its mark notional and
     /// tier-reduced max leverage (per `model`). The floor `account_value` may not cross.
-    #[must_use]
     pub fn maintenance_margin(&self, model: &MarginModel) -> f64 {
         self.accounts()
             .iter()
@@ -93,14 +89,12 @@ impl Ledger {
 
     /// Whether the account is in liquidation territory: `account_value < Σ maintenance_margin` while
     /// holding open positions. A flat account is never liquidatable.
-    #[must_use]
     pub fn is_liquidatable(&self, model: &MarginModel) -> bool {
         let maintenance = self.maintenance_margin(model);
         maintenance > 0.0 && self.account_value() < maintenance
     }
 
     /// Whether a forced liquidation has occurred this run.
-    #[must_use]
     pub fn liquidated(&self) -> bool {
         self.liquidated
     }
@@ -129,7 +123,6 @@ impl Ledger {
     }
 
     /// The sampled equity series (monotonic time, mark-to-market equity) — for CSV export.
-    #[must_use]
     pub fn equity_curve(&self) -> &[(MonoInstant, f64)] {
         &self.equity_series
     }

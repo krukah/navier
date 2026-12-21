@@ -45,7 +45,7 @@ impl Ladder {
     fn sort(&mut self) {
         match self.side() {
             Side::Bid => self.levels_mut().sort_unstable_by_key(|l| std::cmp::Reverse(l.price())),
-            Side::Ask => self.levels_mut().sort_unstable_by_key(|l| l.price()),
+            Side::Ask => self.levels_mut().sort_unstable_by_key(|&l| l.price()),
         }
     }
 

@@ -51,7 +51,6 @@ impl Substrate<ExpDecay, Normal, EwmaVol> {
     /// [`ExpDecay`] depth weights, the [`Normal`] VPIN classifier, and per-horizon
     /// EWMA σ — built from the config priors (`rho`, half-lives). The generic
     /// [`Substrate::with_policies`] injects alternates behind the same seams.
-    #[must_use]
     pub fn new(config: SubstrateConfig) -> Self {
         let [q, r, c] = config.halflives();
         Self::with_policies(

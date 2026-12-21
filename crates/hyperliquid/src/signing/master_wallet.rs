@@ -26,7 +26,6 @@ impl MasterWallet {
     }
 
     /// The master address (info queries use this; the agent cannot be queried — §4.3).
-    #[must_use]
     pub fn address(&self) -> Address {
         self.signer.address()
     }

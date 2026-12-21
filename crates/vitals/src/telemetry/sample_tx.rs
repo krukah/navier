@@ -11,7 +11,6 @@ pub struct SampleTx(Producer<IterSample>);
 impl SampleTx {
     /// Allocate the ring once at startup, returning the engine producer and the drain consumer.
     /// Size `capacity` for the worst-case samples between two drain passes.
-    #[must_use]
     pub fn ring(capacity: usize) -> (Self, SampleRx) {
         let (producer, consumer) = RingBuffer::new(capacity);
         (Self(producer), SampleRx(consumer))

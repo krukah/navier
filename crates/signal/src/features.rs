@@ -48,31 +48,26 @@ impl Features {
     }
 
     /// Depth-weighted imbalance `I^(L)`.
-    #[must_use]
     pub fn depth_imbalance(&self) -> Option<f64> {
         self.imbalance
     }
 
     /// Multi-level OFI over the configured window.
-    #[must_use]
     pub fn ofi(&self) -> f64 {
         self.ofi
     }
 
     /// Cumulative signed trade-flow `CVD`.
-    #[must_use]
     pub fn cvd(&self) -> f64 {
         self.cvd
     }
 
     /// VPIN toxicity, `None` until the bucket window fills.
-    #[must_use]
     pub fn vpin(&self) -> Option<f64> {
         self.vpin
     }
 
     /// σ at `horizon` in price units, `None` until a return is seen.
-    #[must_use]
     pub fn sigma(&self, horizon: Horizon) -> Option<f64> {
         self.sigmas()[horizon.index()]
     }
@@ -82,7 +77,6 @@ impl Features {
     }
 
     /// The funding context (oracle/mark/rate), `None` until an asset-ctx arrives.
-    #[must_use]
     pub fn funding(&self) -> Option<Funding> {
         self.funding
     }

@@ -13,7 +13,6 @@ pub struct ManualClock {
 
 impl ManualClock {
     /// A manual clock starting at `nanos`.
-    #[must_use]
     pub fn new(nanos: u64) -> Self {
         Self {
             nanos: std::cell::Cell::new(nanos),

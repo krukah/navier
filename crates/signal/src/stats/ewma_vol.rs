@@ -16,7 +16,6 @@ pub struct EwmaVol {
 
 impl EwmaVol {
     /// An estimator with the given `halflife` (nanoseconds).
-    #[must_use]
     pub fn new(halflife: u64) -> Self {
         Self {
             halflife: Self::nanos(halflife),

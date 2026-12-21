@@ -14,19 +14,16 @@ pub struct Level {
 
 impl Level {
     /// A level at `price` holding total resting size `qty`.
-    #[must_use]
     pub const fn new(pxx: Pxx, qty: Qty) -> Self {
         Self { pxx, qty }
     }
 
     /// The level price.
-    #[must_use]
     pub const fn price(self) -> Pxx {
         self.pxx
     }
 
     /// The total resting size at this level.
-    #[must_use]
     pub const fn qty(self) -> Qty {
         self.qty
     }

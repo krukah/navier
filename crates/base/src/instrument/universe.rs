@@ -12,13 +12,11 @@ pub struct Universe {
 
 impl Universe {
     /// Build a universe from a validated instrument set.
-    #[must_use]
     pub fn new(instruments: Vec<Instrument>) -> Self {
         Self { instruments }
     }
 
     /// The instruments in the universe, in venue-index order.
-    #[must_use]
     pub fn instruments(&self) -> &[Instrument] {
         &self.instruments
     }
@@ -40,7 +38,6 @@ impl Universe {
     }
 
     /// The coin symbols, for subscribing.
-    #[must_use]
     pub fn coins(&self) -> Vec<String> {
         self.instruments().iter().map(|i| i.coin().to_string()).collect()
     }

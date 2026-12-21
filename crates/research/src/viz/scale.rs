@@ -14,13 +14,11 @@ pub struct Scale {
 
 impl Scale {
     /// A scale from data range `(lo, hi)` to pixel range `(px0, px1)`.
-    #[must_use]
     pub fn new(lo: f64, hi: f64, px0: f64, px1: f64) -> Self {
         Self { lo, hi, px0, px1 }
     }
 
     /// Map a data value to its pixel coordinate (a degenerate data range maps to `px0`).
-    #[must_use]
     pub fn at(&self, v: f64) -> f64 {
         let d = self.hi() - self.lo();
         if d == 0.0 {
@@ -32,7 +30,6 @@ impl Scale {
 
     /// "Nice" round tick values (1/2/2.5/5 × 10ⁿ) spanning the data range, about `target` of
     /// them — for axis gridlines and labels.
-    #[must_use]
     pub fn ticks(&self, target: usize) -> Vec<f64> {
         let lo = self.lo();
         let hi = if self.hi() <= lo { lo + 1.0 } else { self.hi() };

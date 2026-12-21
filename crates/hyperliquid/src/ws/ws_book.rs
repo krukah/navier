@@ -17,7 +17,6 @@ pub struct WsBook {
 }
 
 impl WsBook {
-    #[must_use]
     pub const fn levels(&self) -> &[Vec<WsLevel>; 2] {
         &self.levels
     }

@@ -29,7 +29,6 @@ impl ApproveAgentRequest {
     }
 
     /// Pretty JSON of the request — for inspection / dry-run before sending.
-    #[must_use]
     pub fn to_pretty_json(&self) -> String {
         serde_json::to_string_pretty(self).unwrap_or_else(|e| format!("<unserializable: {e}>"))
     }

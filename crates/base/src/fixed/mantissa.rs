@@ -23,7 +23,7 @@ impl Mantissa {
         let digits = Some(frac.len() as u32)
             .filter(|d| *d <= SCALE_DECIMALS)
             .ok_or(CoreError::ExcessDecimals { digits: frac.len() })?;
-        if !frac.is_empty() && !frac.bytes().all(|b| b.is_ascii_digit()) {
+        if !frac.is_empty() && !frac.as_bytes().iter().all(u8::is_ascii_digit) {
             return Err(CoreError::MalformedDecimal);
         }
         let int: i64 = if int.is_empty() {

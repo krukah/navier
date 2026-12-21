@@ -14,51 +14,43 @@ pub struct AccountState {
 
 impl AccountState {
     /// Total account value in USDC (margin + uPnL).
-    #[must_use]
     pub fn account_value(&self) -> f64 {
         self.account_value
     }
 
     /// Withdrawable margin in USDC.
-    #[must_use]
     pub fn withdrawable(&self) -> f64 {
         self.withdrawable
     }
 
     /// Cross maintenance margin currently used (USDC) — the floor account value may not cross.
-    #[must_use]
     pub fn maintenance_margin(&self) -> f64 {
         self.maintenance_margin
     }
 
     /// Total initial margin currently committed across positions (USDC).
-    #[must_use]
     pub fn total_margin_used(&self) -> f64 {
         self.total_margin_used
     }
 
     /// Total position notional across the book (USDC).
-    #[must_use]
     pub fn total_ntl_pos(&self) -> f64 {
         self.total_ntl_pos
     }
 
     /// The open positions.
-    #[must_use]
     pub fn positions(&self) -> &[AccountPosition] {
         &self.positions
     }
 
     /// Maintenance-margin health: `maintenance_margin / account_value`. Liquidation territory at
     /// `1.0`; the single number to watch. `0` when account value is zero.
-    #[must_use]
     pub fn margin_ratio(&self) -> f64 {
         self.over_account_value(self.maintenance_margin())
     }
 
     /// Effective account leverage: `total_ntl_pos / account_value`. This — not the per-asset leverage
     /// *setting* — is what actually governs liquidation distance for a cross account.
-    #[must_use]
     pub fn effective_leverage(&self) -> f64 {
         self.over_account_value(self.total_ntl_pos())
     }

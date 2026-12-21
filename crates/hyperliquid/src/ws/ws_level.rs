@@ -17,12 +17,10 @@ pub struct WsLevel {
 }
 
 impl WsLevel {
-    #[must_use]
     pub const fn px(&self) -> &str {
         self.px.as_str()
     }
 
-    #[must_use]
     pub const fn sz(&self) -> &str {
         self.sz.as_str()
     }

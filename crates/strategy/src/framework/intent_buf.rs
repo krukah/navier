@@ -11,13 +11,11 @@ pub struct IntentBuf {
 }
 
 impl IntentBuf {
-    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// A buffer pre-sized for `capacity` intents, so the spin loop never grows it.
-    #[must_use]
     pub fn with_capacity(capacity: usize) -> Self {
         Self {
             intents: Vec::with_capacity(capacity),
@@ -34,7 +32,6 @@ impl IntentBuf {
         self.intents_mut().clear();
     }
 
-    #[must_use]
     pub fn as_slice(&self) -> &[QuoteIntent] {
         &self.intents
     }
@@ -43,12 +40,10 @@ impl IntentBuf {
         self.intents.iter()
     }
 
-    #[must_use]
     pub fn len(&self) -> usize {
         self.intents.len()
     }
 
-    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.intents.is_empty()
     }

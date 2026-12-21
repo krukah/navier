@@ -20,7 +20,6 @@ impl Default for Book {
 
 impl Book {
     /// An empty book.
-    #[must_use]
     pub fn new() -> Self {
         Self {
             bids: Ladder::new(Side::Bid),
@@ -57,25 +56,21 @@ impl Book {
     }
 
     /// Best bid, if any.
-    #[must_use]
     pub fn best_bid(&self) -> Option<Level> {
         self.bids.best()
     }
 
     /// Best ask, if any.
-    #[must_use]
     pub fn best_ask(&self) -> Option<Level> {
         self.asks.best()
     }
 
     /// Bid levels, best first.
-    #[must_use]
     pub fn bids(&self) -> &[Level] {
         self.bids.levels()
     }
 
     /// Ask levels, best first.
-    #[must_use]
     pub fn asks(&self) -> &[Level] {
         self.asks.levels()
     }
@@ -97,7 +92,6 @@ impl Book {
     }
 
     /// Cumulative resting size over the top `depth` levels of `side`.
-    #[must_use]
     pub fn depth(&self, side: Side, depth: usize) -> Qty {
         match side {
             Side::Bid => self.bid_ladder().cumulative(depth),
@@ -106,21 +100,18 @@ impl Book {
     }
 
     /// Mid price `M = (P_bid + P_ask) / 2`. `None` unless both touches exist.
-    #[must_use]
     pub fn mid(&self) -> Option<f64> {
         self.touch()
             .map(|(b, a)| f64::midpoint(b.price().as_f64(), a.price().as_f64()))
     }
 
     /// Spread `S = P_ask - P_bid`. `None` unless both touches exist.
-    #[must_use]
     pub fn spread(&self) -> Option<f64> {
         self.touch().map(|(b, a)| a.price().as_f64() - b.price().as_f64())
     }
 
     /// Best-level imbalance `I = V_bid / (V_bid + V_ask)` in `[0, 1]`; `None` when the touch is
     /// empty or both sizes are zero.
-    #[must_use]
     pub fn imbalance(&self) -> Option<f64> {
         self.touch().and_then(|(b, a)| {
             let (vb, va) = (b.qty().as_f64(), a.qty().as_f64());
@@ -130,7 +121,6 @@ impl Book {
 
     /// Best-level weighted mid `P_wmid = I·P_ask + (1−I)·P_bid = M + (I−½)·S`, the analytic
     /// baseline for the microprice in `signal`.
-    #[must_use]
     pub fn weighted_mid(&self) -> Option<f64> {
         self.touch().and_then(|(b, a)| {
             let (pb, pa) = (b.price().as_f64(), a.price().as_f64());
@@ -143,7 +133,6 @@ impl Book {
     }
 
     /// Whether the book is crossed (`best_bid >= best_ask`); never expected on a clean feed.
-    #[must_use]
     pub fn is_crossed(&self) -> bool {
         matches!(self.touch(), Some((b, a)) if b.price() >= a.price())
     }

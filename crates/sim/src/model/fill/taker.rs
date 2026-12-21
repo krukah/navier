@@ -15,7 +15,6 @@ pub struct TakerFill {
 
 impl TakerFill {
     /// A resting order on `side` at `price` for `size`.
-    #[must_use]
     pub fn new(side: Side, price: Pxx, size: Qty) -> Self {
         Self {
             level: RestingLevel::new(side, price),

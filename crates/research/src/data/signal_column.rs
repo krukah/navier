@@ -25,7 +25,6 @@ pub enum SignalColumn {
 
 impl SignalColumn {
     /// The CSV header naming this column.
-    #[must_use]
     pub fn header(self) -> &'static str {
         match self {
             Self::TMono => "t_mono",

@@ -42,7 +42,6 @@ impl InstrumentBuilder {
     }
 
     /// Finish building.
-    #[must_use]
     pub fn build(self) -> Instrument {
         let Self {
             asset,

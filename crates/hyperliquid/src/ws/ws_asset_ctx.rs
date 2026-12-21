@@ -16,7 +16,6 @@ pub struct WsAssetCtx {
 }
 
 impl WsAssetCtx {
-    #[must_use]
     pub const fn ctx(&self) -> &WsCtx {
         &self.ctx
     }

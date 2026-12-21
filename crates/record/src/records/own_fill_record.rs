@@ -25,7 +25,6 @@ impl OwnFillRecord {
     pub const SCHEMA_VERSION: u8 = 1;
 
     /// An own-fill record.
-    #[must_use]
     pub fn new(stamps: Stamps, asset: AssetId, cloid: Cloid, side: Side, exec: Exec, fee: i64, maker: bool) -> Self {
         Self {
             stamps,
@@ -39,49 +38,41 @@ impl OwnFillRecord {
     }
 
     /// The three clocks.
-    #[must_use]
     pub fn stamps(&self) -> Stamps {
         self.stamps
     }
 
     /// The instrument.
-    #[must_use]
     pub fn asset(&self) -> AssetId {
         self.asset
     }
 
     /// The filled order's client order id.
-    #[must_use]
     pub fn cloid(&self) -> Cloid {
         self.cloid
     }
 
     /// The fill side.
-    #[must_use]
     pub fn side(&self) -> Side {
         self.side
     }
 
     /// The fill price and size.
-    #[must_use]
     pub fn exec(&self) -> Exec {
         self.exec
     }
 
     /// The fee paid (signed mantissa; sign convention unverified).
-    #[must_use]
     pub fn fee(&self) -> i64 {
         self.fee
     }
 
     /// Whether we were the maker on this fill.
-    #[must_use]
     pub fn maker(&self) -> bool {
         self.maker
     }
 
     /// Encode to the payload body.
-    #[must_use]
     pub fn encode(&self) -> Vec<u8> {
         let mut buf = Vec::new();
         Writer::new(&mut buf)
@@ -96,7 +87,6 @@ impl OwnFillRecord {
     }
 
     /// Decode from a payload body.
-    #[must_use]
     pub fn decode(bytes: &[u8]) -> Option<Self> {
         let mut r = Reader::new(bytes);
         Some(Self {

@@ -20,7 +20,6 @@ pub enum ControlEvent {
 
 impl ControlEvent {
     /// The on-disk code.
-    #[must_use]
     pub fn code(self) -> u8 {
         match self {
             ControlEvent::Connected => 0,
@@ -33,7 +32,6 @@ impl ControlEvent {
     }
 
     /// Decode from the on-disk code.
-    #[must_use]
     pub fn from_code(code: u8) -> Option<Self> {
         match code {
             0 => Some(ControlEvent::Connected),

@@ -61,7 +61,6 @@ impl Series {
 
     /// Forward-drift sweep of this series at `horizons_ns`: the shared binning the calibration
     /// `g(I)` fit and this validation report both read, so the two bucket identically.
-    #[must_use]
     pub fn sweep(&self, horizons_ns: &[i64]) -> Sweep {
         Sweep::new(self.t(), self.mid(), self.imb(), self.gsub(), horizons_ns)
     }
@@ -91,7 +90,6 @@ impl Series {
 
     /// Per-asset forward-drift report: each imbalance bin's mean `g_sub` + mean `ΔM` per horizon,
     /// plus the shape correlation and the scale ratio of `ΔM(long)` against `g_sub`.
-    #[must_use]
     pub fn report(cols: &BTreeMap<String, Self>) -> Value {
         let horizons_ns = HORIZONS_S.iter().map(|s| s * NS_PER_SEC).collect::<Vec<i64>>();
         let last = horizons_ns.len() - 1;

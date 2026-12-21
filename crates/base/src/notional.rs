@@ -5,8 +5,7 @@ use crate::fixed::{Mantissa, SCALE_I128};
 use crate::pxx::Pxx;
 use crate::qty::Qty;
 
-/// The `$10` minimum order notional, as a [`Notional`] mantissa (scaled by
-/// `10^SCALE_DECIMALS`).
+/// The `$10` minimum order notional.
 pub const MIN_NOTIONAL_USD: Notional = Notional(10 * SCALE_I128);
 
 /// A value in quote currency (USD): `price * size`. Backed by `i128` because the product of two
@@ -15,8 +14,7 @@ pub const MIN_NOTIONAL_USD: Notional = Notional(10 * SCALE_I128);
 pub struct Notional(i128);
 
 impl Notional {
-    /// Compute the (unchecked) notional of `price * qty`.
-    #[must_use]
+    /// The unchecked notional of `price * qty`.
     pub const fn of(price: Pxx, qty: Qty) -> Self {
         // The product of two SCALE-scaled mantissas is scaled by SCALE^2; divide once to land at SCALE.
         Notional(price.mantissa() as i128 * qty.mantissa() as i128 / SCALE_I128)
@@ -36,14 +34,11 @@ impl Notional {
         }
     }
 
-    /// Whether this notional meets the venue minimum.
-    #[must_use]
     pub fn qualifies(self) -> bool {
         self >= MIN_NOTIONAL_USD
     }
 
     /// Construct directly from a mantissa scaled by `10^SCALE_DECIMALS`.
-    #[must_use]
     pub const fn from_mantissa(mantissa: i128) -> Self {
         Notional(mantissa)
     }
@@ -54,13 +49,11 @@ impl Notional {
     }
 
     /// The raw mantissa (scaled by `10^SCALE_DECIMALS`).
-    #[must_use]
     pub const fn mantissa(self) -> i128 {
         self.0
     }
 
     /// Lossy conversion to `f64`, for display/reporting only.
-    #[must_use]
     pub fn as_f64(self) -> f64 {
         Mantissa::new(self.mantissa()).as_f64()
     }

@@ -17,7 +17,6 @@ pub struct UpdateLeverageAction {
 
 impl UpdateLeverageAction {
     /// Set `asset`'s leverage to `leverage` in cross (`is_cross`) or isolated mode.
-    #[must_use]
     pub fn new(asset: u32, is_cross: bool, leverage: u32) -> Self {
         Self {
             kind: "updateLeverage",

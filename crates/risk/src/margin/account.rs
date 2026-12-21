@@ -11,7 +11,6 @@ pub struct AccountMargin {
 
 impl AccountMargin {
     /// Summarize from account value and total maintenance margin (USD).
-    #[must_use]
     pub fn new(account_value: f64, maintenance_margin: f64) -> Self {
         Self {
             account_value,
@@ -20,13 +19,11 @@ impl AccountMargin {
     }
 
     /// Account value (collateral + uPnL), USD.
-    #[must_use]
     pub fn account_value(self) -> f64 {
         self.account_value
     }
 
     /// Total maintenance margin required, USD.
-    #[must_use]
     pub fn maintenance_margin(self) -> f64 {
         self.maintenance_margin
     }
@@ -34,7 +31,6 @@ impl AccountMargin {
     /// Maintenance-margin health `maintenance_margin / account_value`: `0` flat, `→ 1` approaching
     /// liquidation, `≥ 1` past it. A non-positive account value with margin owed is already
     /// underwater, reported as [`f64::INFINITY`]. `0` when no margin is owed.
-    #[must_use]
     pub fn ratio(self) -> f64 {
         if self.maintenance_margin() <= 0.0 {
             0.0

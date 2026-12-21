@@ -20,7 +20,6 @@ impl Default for MockVenue {
 
 impl MockVenue {
     /// Build the mock with a small BTC/ETH/SOL universe.
-    #[must_use]
     pub fn new() -> Self {
         let universe = Universe::new(vec![
             Instrument::builder(AssetId::new(0), "BTC")

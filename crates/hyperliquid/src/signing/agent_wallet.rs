@@ -25,13 +25,11 @@ impl AgentWallet {
     }
 
     /// This agent's address (lowercase hex on the wire).
-    #[must_use]
     pub fn address(&self) -> Address {
         self.signer.address()
     }
 
     /// The network this agent signs for.
-    #[must_use]
     pub fn network(&self) -> Network {
         self.network
     }
@@ -54,7 +52,6 @@ impl AgentWallet {
 
     /// Mint a fresh agent key: the secret key hex the operator stores, and the address
     /// `approveAgent` authorizes. Agent addresses must not be reused (HYPERLIQUID §4.3).
-    #[must_use]
     pub fn generate_key() -> (String, Address) {
         let signer = PrivateKeySigner::random();
         (format!("{:#x}", signer.to_bytes()), signer.address())

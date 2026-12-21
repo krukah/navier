@@ -24,7 +24,6 @@ pub struct OrderWire {
 impl OrderWire {
     /// Assemble from already-rounded parts. `cloid` is the 0x-prefixed 128-bit hex client id,
     /// omitted from the wire when `None`.
-    #[must_use]
     pub fn new(
         asset: u32,
         is_buy: bool,

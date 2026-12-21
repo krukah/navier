@@ -24,7 +24,6 @@ pub struct MarginBands {
 
 impl MarginBands {
     /// Bands at the given maintenance-ratio thresholds.
-    #[must_use]
     pub fn new(widen: f64, halt: f64, kill: f64) -> Self {
         Self { widen, halt, kill }
     }

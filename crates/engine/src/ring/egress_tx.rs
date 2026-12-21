@@ -11,7 +11,6 @@ pub struct EgressTx(Producer<OrderPlan>);
 
 impl EgressTx {
     /// Allocate a ring with room for `capacity` plans once at startup, returning both halves.
-    #[must_use]
     pub fn ring(capacity: usize) -> (Self, EgressRx) {
         let (producer, consumer) = RingBuffer::new(capacity);
         (Self(producer), EgressRx::new(consumer))

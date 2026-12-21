@@ -14,7 +14,6 @@ pub struct Micro {
 impl Micro {
     /// A table from the per-bin adjustments (low→high imbalance). An empty table yields no
     /// adjustment, so consumers fall back to the weighted-mid stand-in.
-    #[must_use]
     pub fn new(g: Vec<f64>) -> Self {
         Self { g }
     }
@@ -22,7 +21,6 @@ impl Micro {
     /// The fitted adjustment `g(I)` for imbalance `I`, or `None` when the table is empty (no
     /// calibration ⇒ weighted-mid fallback). Binning mirrors the research sweep:
     /// `bin = ⌊I·B⌋` clamped to `B−1`.
-    #[must_use]
     pub fn adjust(&self, imbalance: f64) -> Option<f64> {
         (!self.g().is_empty()).then(|| self.g()[self.bin(imbalance)])
     }
@@ -33,7 +31,6 @@ impl Micro {
     }
 
     /// The number of imbalance bins `B` the table resolves.
-    #[must_use]
     pub fn bins(&self) -> usize {
         self.g.len()
     }

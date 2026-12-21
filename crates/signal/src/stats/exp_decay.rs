@@ -12,7 +12,6 @@ pub struct ExpDecay {
 
 impl ExpDecay {
     /// Exponential decay with ratio `rho ∈ (0, 1]`.
-    #[must_use]
     pub fn new(rho: f64) -> Self {
         Self { rho }
     }

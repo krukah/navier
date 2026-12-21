@@ -12,7 +12,6 @@ impl Sweep {
     /// One forward sweep over a series: per imbalance bin, accumulate `g_sub` and the realized
     /// `ΔM = mid[j] − mid[i]` at each horizon, `j` the first index at least the horizon ahead of
     /// `i`. Forward pointers are non-decreasing in `i` (single pass per horizon).
-    #[must_use]
     pub fn new(t: &[i64], mid: &[f64], imb: &[f64], gsub: &[f64], horizons_ns: &[i64]) -> Self {
         let n = t.len();
         let mut gs = [(0.0, 0u64); N_BINS];
@@ -38,19 +37,16 @@ impl Sweep {
     }
 
     /// Mean `g_sub` in `bin`, or `None` if the bin is empty.
-    #[must_use]
     pub fn g_sub_mean(&self, bin: usize) -> Option<f64> {
         Self::mean(self.gs()[bin])
     }
 
     /// Mean realized `ΔM` in `bin` at horizon index `h`, or `None` if empty.
-    #[must_use]
     pub fn dm_mean(&self, h: usize, bin: usize) -> Option<f64> {
         Self::mean(self.dm()[h][bin])
     }
 
     /// Sample count in `bin`.
-    #[must_use]
     pub fn count(&self, bin: usize) -> u64 {
         self.gs()[bin].1
     }

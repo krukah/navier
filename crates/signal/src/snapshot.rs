@@ -21,7 +21,6 @@ pub struct Snapshot<'tick> {
 impl<'tick> Snapshot<'tick> {
     /// The view over `fair` (indexed by `AssetId`) at tick-entry time `t`, the only clock a
     /// signal or strategy may read.
-    #[must_use]
     pub fn new(fair: &'tick [Fair], t: MonoInstant) -> Self {
         Self { fair, feat: &[], t }
     }
@@ -31,7 +30,6 @@ impl<'tick> Snapshot<'tick> {
         Self { feat: features, ..self }
     }
 
-    #[must_use]
     pub fn t_engine(&self) -> MonoInstant {
         self.t
     }
@@ -99,7 +97,6 @@ impl<'tick> Snapshot<'tick> {
     }
 
     /// σ for `a` at `horizon`, in price units; `None` until a return is seen.
-    #[must_use]
     pub fn sigma(&self, a: AssetId, horizon: Horizon) -> Option<f64> {
         self.features(a).and_then(|f| f.sigma(horizon))
     }

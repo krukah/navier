@@ -20,7 +20,6 @@ pub struct DeadMansSwitch {
 
 impl DeadMansSwitch {
     /// A switch scheduling cancellation `lead_ms` ahead, clamped up to the 5s floor.
-    #[must_use]
     pub fn new(lead_ms: u64) -> Self {
         Self {
             lead: lead_ms.max(MIN_FUTURE_MS),

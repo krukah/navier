@@ -39,31 +39,26 @@ impl Instrument {
     }
 
     /// Venue asset index.
-    #[must_use]
     pub fn asset(&self) -> AssetId {
         self.asset
     }
 
     /// Human-readable coin symbol (e.g. `"BTC"`); never read on the hot path.
-    #[must_use]
     pub fn coin(&self) -> &str {
         &self.coin
     }
 
     /// Size-precision exponent: sizes round to `10^-szDecimals`.
-    #[must_use]
     pub fn sz_decimals(&self) -> u8 {
         self.decimals
     }
 
     /// Maximum leverage at entry for the smallest position; see [`Instrument::max_leverage_at`].
-    #[must_use]
     pub fn max_leverage(&self) -> u8 {
         self.leverage
     }
 
     /// The margin tiers, ascending by lower bound.
-    #[must_use]
     pub fn margin_tiers(&self) -> &[MarginTier] {
         &self.margin_tiers
     }
@@ -78,7 +73,6 @@ impl Instrument {
     }
 
     /// Maximum price decimal places (`MAX_DECIMALS - szDecimals`, saturating at zero).
-    #[must_use]
     pub fn max_price_decimals(&self) -> u32 {
         MAX_DECIMALS.saturating_sub(u32::from(self.decimals()))
     }

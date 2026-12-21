@@ -20,7 +20,6 @@ pub struct Panel {
 impl Panel {
     /// A panel at pixel rect `(x, y, w, h)` spanning data `xr` (left→right) and `yr`
     /// (bottom→top, so larger data values sit higher on screen).
-    #[must_use]
     pub fn new(rect: (f64, f64, f64, f64), xr: (f64, f64), yr: (f64, f64)) -> Self {
         let (x, y, w, h) = rect;
         Self {
@@ -34,13 +33,11 @@ impl Panel {
     }
 
     /// Map a data point to pixels.
-    #[must_use]
     pub fn at(&self, x: f64, y: f64) -> (f64, f64) {
         (self.sx().at(x), self.sy().at(y))
     }
 
     /// The pixel y of a data-y value (baselines, markers, labels).
-    #[must_use]
     pub fn y_at(&self, v: f64) -> f64 {
         self.sy().at(v)
     }

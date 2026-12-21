@@ -19,7 +19,6 @@ pub struct OrderRequest {
 
 impl OrderRequest {
     /// Assemble a request from already-validated parts.
-    #[must_use]
     pub fn new(instrument: Instrument, is_buy: bool, px: Pxx, sz: Qty, reduce_only: bool, tif: OrderTif) -> Self {
         Self {
             instrument,
@@ -32,37 +31,31 @@ impl OrderRequest {
     }
 
     /// The instrument being traded.
-    #[must_use]
     pub fn instrument(&self) -> &Instrument {
         &self.instrument
     }
 
     /// Buy (bid) when true, sell (ask) when false.
-    #[must_use]
     pub fn is_buy(&self) -> bool {
         self.is_buy
     }
 
     /// The venue-valid limit price.
-    #[must_use]
     pub fn px(&self) -> Pxx {
         self.px
     }
 
     /// The venue-valid size.
-    #[must_use]
     pub fn sz(&self) -> Qty {
         self.sz
     }
 
     /// Whether the order may only reduce an existing position.
-    #[must_use]
     pub fn reduce_only(&self) -> bool {
         self.reduce_only
     }
 
     /// The time-in-force.
-    #[must_use]
     pub fn tif(&self) -> OrderTif {
         self.tif
     }

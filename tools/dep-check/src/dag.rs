@@ -26,7 +26,6 @@ impl Dag {
     /// The internal crates `crate_name` may depend on; `None` for a crate missing from the table.
     /// `vitals` is foundational like `base`; `research` reads the journal via `record` and is a leaf
     /// `app` never pulls in; `tui` defines the `Venue` seam whose hyperliquid impl lives in `app`.
-    #[must_use]
     pub fn allowed(crate_name: &str) -> Option<&'static [&'static str]> {
         Some(match crate_name {
             "base" => &[],

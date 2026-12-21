@@ -30,7 +30,6 @@ pub struct Report {
 impl Report {
     /// Assemble a report from the aggregate ledger totals, the venue's `placed` count, the
     /// configured `maker_rate`, the sampled `equity` series, and per-asset attribution.
-    #[must_use]
     #[allow(clippy::too_many_arguments, reason = "the report assembles each ledger total the run produced")]
     pub fn new(
         realized: f64,
@@ -64,7 +63,6 @@ impl Report {
     }
 
     /// Fills per order placed.
-    #[must_use]
     pub fn fill_ratio(&self) -> f64 {
         if self.placed() == 0 {
             0.0
@@ -74,80 +72,67 @@ impl Report {
     }
 
     /// Realized + funding − fees + unrealized.
-    #[must_use]
     pub fn total(&self) -> f64 {
         self.total
     }
 
     /// Realized `PnL` from closed quantity.
-    #[must_use]
     pub fn realized(&self) -> f64 {
         self.realized
     }
 
     /// Mark-to-market `PnL` on the open position.
-    #[must_use]
     pub fn unrealized(&self) -> f64 {
         self.unrealized
     }
 
     /// Fees paid (signed; negative = net rebate).
-    #[must_use]
     pub fn fees(&self) -> f64 {
         self.fees
     }
 
     /// Funding accrued (signed; positive = received).
-    #[must_use]
     pub fn funding(&self) -> f64 {
         self.funding
     }
 
     /// Own fills.
-    #[must_use]
     pub fn fills(&self) -> u64 {
         self.fills
     }
 
     /// Orders placed (Place + `BatchModify` lines) — the fill-ratio denominator.
-    #[must_use]
     pub fn placed(&self) -> u64 {
         self.placed
     }
 
     /// Configured maker fee rate (fraction of notional; negative = rebate) — for the caveat.
-    #[must_use]
     pub fn maker_rate(&self) -> f64 {
         self.maker_rate
     }
 
     /// Maximum peak-to-trough equity decline (absolute).
-    #[must_use]
     pub fn max_drawdown(&self) -> f64 {
         self.max_drawdown
     }
 
     /// Annualized Sharpe on a 1s-resampled equity series (`None` if degenerate).
-    #[must_use]
     pub fn sharpe(&self) -> Option<f64> {
         self.sharpe
     }
 
     /// Number of 1s return periods behind `sharpe` (small ⇒ indicative only).
-    #[must_use]
     pub fn sharpe_n(&self) -> usize {
         self.sharpe_n
     }
 
     /// Whether the account was force-liquidated during the run — if so, `PnL` after the blow-up is
     /// meaningless and the run should not be compared against survivors.
-    #[must_use]
     pub fn liquidated(&self) -> bool {
         self.liquidated
     }
 
     /// Per-instrument attribution.
-    #[must_use]
     pub fn per_asset(&self) -> &[AssetReport] {
         &self.per_asset
     }

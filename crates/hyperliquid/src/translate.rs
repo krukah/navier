@@ -16,7 +16,6 @@ impl L1Action {
     /// Map one instrument's [`OrderPlan`] into the L1 actions that realize it, one per venue action
     /// in plan order; coalescing across instruments is the action sender's job. Quotes go out `Alo`,
     /// and requotes target the resting order **by cloid** (the OMS works in cloid-space).
-    #[must_use]
     pub fn translate(asset: AssetId, plan: &OrderPlan) -> Vec<Self> {
         plan.actions()
             .iter()

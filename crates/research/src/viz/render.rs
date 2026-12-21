@@ -4,14 +4,13 @@
 use std::fs;
 use std::path::PathBuf;
 
-use anyhow::{Context, Result};
-
 use super::encoder::*;
 use super::figure::*;
 use super::gif::*;
 use super::rasterizer::*;
 use super::resvg::*;
 use super::signals::*;
+use crate::ResearchError;
 
 /// Renders figures into a directory. Generic over the rasterizer/encoder seams; the defaults are
 /// [`Resvg`] + [`Gif`].
@@ -42,46 +41,37 @@ where
     E: Encoder,
 {
     /// Write the static SVG for `fig` (the full series); returns the path.
-    pub fn still(&self, fig: &dyn Figure, data: &Signals) -> Result<PathBuf> {
+    pub fn still(&self, fig: &dyn Figure, data: &Signals) -> Result<PathBuf, ResearchError> {
         fs::create_dir_all(&self.out)?;
         let path = self.out.join(format!("{}.svg", fig.name()));
-        fs::write(&path, fig.draw(data, 1.0)).with_context(|| format!("write {}", path.display()))?;
-        Ok(path)
+        match fs::write(&path, fig.draw(data, 1.0)) {
+            Ok(()) => Ok(path),
+            Err(source) => Err(ResearchError::Write { path, source }),
+        }
     }
 
     /// Rasterize the reveal sweep and encode the animation for `fig`; returns the path.
-    pub fn animate(&self, fig: &dyn Figure, data: &Signals) -> Result<PathBuf> {
+    pub fn animate(&self, fig: &dyn Figure, data: &Signals) -> Result<PathBuf, ResearchError> {
         fs::create_dir_all(&self.out)?;
-        let frames = schedule(self.frames)
+        let frames = Self::schedule(self.frames)
             .into_iter()
             .map(|r| self.raster.rasterize(&fig.draw(data, r)))
-            .collect::<Result<Vec<_>>>()?;
+            .collect::<Result<Vec<_>, _>>()?;
         let path = self.out.join(format!("{}.{}", fig.name(), self.enc.ext()));
         self.enc.encode(&frames, self.fps, &path)?;
         Ok(path)
     }
-}
 
-/// Writes both outputs for `fig` and reports the paths.
-pub fn render(r: &Renderer, fig: &dyn Figure, data: &Signals, still: bool, animate: bool) -> Result<()> {
-    if still {
-        println!("  still    {}", r.still(fig, data)?.display());
+    /// Reveal fractions for `n` frames: cosine ease-in to 1.0, then a short hold so the loop settles.
+    fn schedule(n: u16) -> Vec<f64> {
+        let n = n.max(2);
+        let mut out: Vec<f64> = (0..n)
+            .map(|k| {
+                let u = f64::from(k + 1) / f64::from(n);
+                0.5 - 0.5 * (std::f64::consts::PI * u).cos()
+            })
+            .collect();
+        out.extend(std::iter::repeat_n(1.0, usize::from((n / 12).max(4))));
+        out
     }
-    if animate {
-        println!("  animated {}", r.animate(fig, data)?.display());
-    }
-    Ok(())
-}
-
-/// Reveal fractions for `n` frames: cosine ease-in to 1.0, then a short hold so the loop settles.
-fn schedule(n: u16) -> Vec<f64> {
-    let n = n.max(2);
-    let mut out: Vec<f64> = (0..n)
-        .map(|k| {
-            let u = f64::from(k + 1) / f64::from(n);
-            0.5 - 0.5 * (std::f64::consts::PI * u).cos()
-        })
-        .collect();
-    out.extend(std::iter::repeat_n(1.0, (n / 12).max(4) as usize));
-    out
 }

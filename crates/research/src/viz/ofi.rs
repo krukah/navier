@@ -5,11 +5,12 @@
 use super::anchor::*;
 use super::canvas::*;
 use super::figure::*;
+use super::label::*;
 use super::panel::*;
-use super::scale::*;
 use super::signals::*;
 use super::stat::*;
 use super::theme::*;
+use crate::num::{Real, Whole};
 
 /// The OFI price-impact scatter.
 pub struct Ofi;
@@ -25,12 +26,12 @@ impl Figure for Ofi {
         // Symmetric half-extent from the 1/99th percentile, falling back to 1 only when the
         // spread is degenerate (a constant column) — not a floor (axes pin to the data).
         let bound = |a: &[f64]| {
-            let m = percentile(a, 1.0).abs().max(percentile(a, 99.0).abs());
+            let m = a.percentile(1.0).abs().max(a.percentile(99.0).abs());
             if m > 0.0 { m } else { 1.0 }
         };
         let xm = bound(&xa);
         let ym = bound(&ya);
-        let cut = ((xa.len() as f64 * reveal) as usize).clamp(2, xa.len());
+        let cut = (xa.len().real() * reveal).index().clamp(2, xa.len());
         let (xs, ys) = (&xa[..cut], &ya[..cut]);
         let p = Panel::new((78.0, 86.0, f64::from(W) - 130.0, f64::from(H) - 150.0), (-xm, xm), (-ym, ym));
         let mut c = Canvas::new(W, H);
@@ -38,10 +39,10 @@ impl Figure for Ofi {
             "OFI → price impact   (Cont–Kukanov–Stoikov)",
             "ΔP ≈ β·OFI + ε — each point one interval; bold = mean Δmid per OFI bin",
         );
-        p.grid(&mut c, Some(num), num);
+        p.grid(&mut c, Some(Label::Num), Label::Num);
         c.line(p.at(0.0, -ym), p.at(0.0, ym), SUB, 1.0, 1.0, Some("3 3"));
         c.line(p.at(-xm, 0.0), p.at(xm, 0.0), SUB, 1.0, 1.0, Some("3 3"));
-        for i in downsample(cut, 3500) {
+        for i in xs.downsample(3500) {
             if (-xm..=xm).contains(&xs[i]) && (-ym..=ym).contains(&ys[i]) {
                 c.dot(p.at(xs[i], ys[i]), 1.6, AXIS, 0.28);
             }
@@ -51,7 +52,7 @@ impl Figure for Ofi {
             let a = fit.intercept().unwrap_or(0.0);
             c.polyline([p.at(-xm, a + b * -xm), p.at(xm, a + b * xm)], BLUE, 2.2, 1.0);
         }
-        for (x, y) in binned_mean(xs, ys, -xm, xm, 16) {
+        for (x, y) in xs.binned_mean(ys, -xm, xm, 16) {
             if (-ym..=ym).contains(&y) {
                 c.dot(p.at(x, y), 3.6, GOLD, 1.0);
             }

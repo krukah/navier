@@ -1,11 +1,8 @@
-//! Signal visualizations — CVD/OFI/VPIN/microprice as SVG, with animated GIFs (the Rust port of
-//! the retired `research/viz.py`). Reads the `navier signals` CSV (never the venue), authors SVG
-//! by hand, and rasterizes animation frames with `resvg` → encodes GIF with `gif` — pure Rust, no
-//! external binary.
-//!
-//! [`Figure`] is the seam (one impl per signal — [`Cvd`]/[`Ofi`]/[`Vpin`]/[`Micro`]); [`Signals`]
-//! is the shared columnar reader; [`Scale`]/[`Panel`]/[`Canvas`] are the low-entropy drawing core;
-//! [`Rasterizer`] + [`Encoder`] are the swappable backends a [`Renderer`] drives (CONVENTIONS §11).
+//! Signal visualizations: CVD/OFI/VPIN/microprice as SVG plus animated GIFs, read from the
+//! `navier signals` CSV. Pure Rust: hand-authored SVG, `resvg` rasterizes, `gif` encodes.
+//! [`Figure`] is the seam (one impl per signal); [`Signals`] is the shared columnar reader;
+//! [`Scale`]/[`Panel`]/[`Canvas`] are the drawing core; [`Rasterizer`] + [`Encoder`] are the
+//! swappable backends a [`Renderer`] drives.
 
 mod anchor;
 mod canvas;
@@ -14,6 +11,7 @@ mod encoder;
 mod figure;
 mod frame;
 mod gif;
+mod label;
 mod micro;
 mod ofi;
 mod panel;
@@ -33,6 +31,7 @@ pub use encoder::*;
 pub use figure::*;
 pub use frame::*;
 pub use gif::*;
+pub use label::*;
 pub use micro::*;
 pub use ofi::*;
 pub use panel::*;

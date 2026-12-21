@@ -15,7 +15,7 @@ base = { workspace = true }
 record = { workspace = true }
 serde_json = { workspace = true }
 csv = { workspace = true }
-anyhow = { workspace = true }
+thiserror = { workspace = true }
 polars = { workspace = true } # lake transcode (Parquet write) + lazy scan
 duckdb = { workspace = true } # Reservoir VPIN refit: requester-pays S3 read
 resvg = { workspace = true }  # `viz`: SVG → pixmap (usvg + tiny-skia)

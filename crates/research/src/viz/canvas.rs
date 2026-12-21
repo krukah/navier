@@ -6,6 +6,7 @@ use std::fmt::Write;
 
 use super::anchor::*;
 use super::theme::*;
+use crate::num::Real;
 
 /// Figure pixel dimensions (even, GIF/MP4-friendly). The rasterizer reads the size back from the
 /// SVG, so this lives only where figures build their canvas.
@@ -33,7 +34,7 @@ impl Canvas {
         let _ = write!(
             self.body,
             r#"<text x="40" y="34" fill="{TITLE}" font-size="18" font-family="{FONT}" font-weight="bold">{}</text>"#,
-            esc(title)
+            Self::esc(title)
         );
         self.text((40.0, 54.0), sub, SUB, 12.0, Anchor::Start)
     }
@@ -77,7 +78,7 @@ impl Canvas {
         let _ = write!(
             self.body,
             r#"<polyline fill="none" stroke="{color}" stroke-width="{width}" opacity="{opacity}" stroke-linejoin="round" points="{}"/>"#,
-            points(pts)
+            Self::points(pts)
         );
         self
     }
@@ -95,7 +96,7 @@ impl Canvas {
             return self;
         };
         let mut poly = format!("{:.1},{:.1} ", first.0, base);
-        poly.push_str(&points(pts.iter().copied()));
+        poly.push_str(&Self::points(pts.iter().copied()));
         let _ = write!(poly, " {:.1},{:.1}", last.0, base);
         let _ = write!(self.body, r#"<polygon fill="{color}" opacity="{opacity}" points="{poly}"/>"#);
         self
@@ -119,7 +120,7 @@ impl Canvas {
             at.0,
             at.1,
             anchor.svg(),
-            esc(s)
+            Self::esc(s)
         );
         self
     }
@@ -134,7 +135,7 @@ impl Canvas {
                 y - 9.0
             );
             self.text((cx + 20.0, y), label, SUB, 12.0, Anchor::Start);
-            cx += 28.0 + label.len() as f64 * 7.4;
+            cx += 28.0 + label.len().real() * 7.4;
         }
         self
     }
@@ -146,17 +147,17 @@ impl Canvas {
             self.w, self.h, self.w, self.h, self.body
         )
     }
-}
 
-/// Format pixel points as an SVG `points="x,y x,y …"` list.
-fn points(pts: impl IntoIterator<Item = (f64, f64)>) -> String {
-    pts.into_iter()
-        .map(|(x, y)| format!("{x:.1},{y:.1}"))
-        .collect::<Vec<_>>()
-        .join(" ")
-}
+    /// Format pixel points as an SVG `points="x,y x,y …"` list.
+    fn points(pts: impl IntoIterator<Item = (f64, f64)>) -> String {
+        pts.into_iter()
+            .map(|(x, y)| format!("{x:.1},{y:.1}"))
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
 
-/// XML-escape text content.
-fn esc(s: &str) -> String {
-    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+    /// XML-escape text content.
+    fn esc(s: &str) -> String {
+        s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+    }
 }

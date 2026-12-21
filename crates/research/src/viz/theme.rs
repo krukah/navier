@@ -1,5 +1,5 @@
-//! The figure palette — a dark "quant terminal" theme. Plain named constants, not a seam
-//! (CONVENTIONS §11): a light theme would be another const block, not a trait.
+//! The figure palette — a dark "quant terminal" theme. Plain named constants, not a seam: a
+//! light theme would be another const block, not a trait.
 
 pub(crate) const BG: &str = "#0d1117";
 pub(crate) const GRID: &str = "#21262d";

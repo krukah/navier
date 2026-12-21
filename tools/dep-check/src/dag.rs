@@ -58,12 +58,12 @@ impl Dag {
         })
     }
 
-    /// The `navier-*` keys under `[dependencies]` in a parsed manifest.
-    fn internal_deps(manifest: &toml::Value) -> BTreeSet<String> {
+    /// The keys under `[dependencies]` in a parsed manifest; [`Dag::check`] keeps the workspace crates.
+    fn dependencies(manifest: &toml::Value) -> BTreeSet<String> {
         manifest
             .get("dependencies")
             .and_then(toml::Value::as_table)
-            .map_or_default(|t| t.keys().filter(|k| k.starts_with("navier-")).cloned().collect())
+            .map_or_default(|t| t.keys().cloned().collect())
     }
 
     /// Scan every crate under `crates/` and return all DAG violations: a crate missing from the
@@ -103,9 +103,10 @@ impl Dag {
                 .and_then(toml::Value::as_str)
                 .unwrap_or("<unknown>")
                 .to_string();
-            actual.insert(name, Self::internal_deps(&parsed));
+            actual.insert(name, Self::dependencies(&parsed));
         }
 
+        let workspace: BTreeSet<String> = actual.keys().cloned().collect();
         for (name, deps) in &actual {
             let Some(allowed) = Self::allowed(name) else {
                 violations.push(format!(
@@ -114,7 +115,7 @@ impl Dag {
                 continue;
             };
             let allowed: BTreeSet<&str> = allowed.iter().copied().collect();
-            for dep in deps {
+            for dep in deps.intersection(&workspace) {
                 if !allowed.contains(dep.as_str()) {
                     violations
                         .push(format!("`{name}` depends on `{dep}`, which violates the DAG (allowed: {allowed:?})"));

@@ -86,7 +86,7 @@ pub fn bbo(coin: &str, bid: Option<f64>, ask: Option<f64>) {
         gauge!("navier_bbo_ask_px", "coin" => coin.to_string()).set(ask);
     }
     if let (Some(bid), Some(ask)) = (bid, ask) {
-        let mid = (bid + ask) / 2.0;
+        let mid = f64::midpoint(bid, ask);
         gauge!("navier_bbo_mid_px", "coin" => coin.to_string()).set(mid);
         gauge!("navier_bbo_spread_bps", "coin" => coin.to_string()).set((ask - bid) / mid * 1e4);
     }
@@ -177,12 +177,12 @@ pub fn position(coin: &str, szi: f64) {
     gauge!("navier_position_szi", "coin" => coin.to_string()).set(szi);
 }
 
-/// Set unrealized PnL (USDC) for `coin`.
+/// Set unrealized `PnL` (USDC) for `coin`.
 pub fn unrealized_pnl(coin: &str, usdc: f64) {
     gauge!("navier_unrealized_pnl_usdc", "coin" => coin.to_string()).set(usdc);
 }
 
-/// Set cumulative realized (closed) PnL (USDC), summed from the venue's `userFills`. Venue-derived,
+/// Set cumulative realized (closed) `PnL` (USDC), summed from the venue's `userFills`. Venue-derived,
 /// so it survives a process restart (unlike a process-local counter).
 pub fn realized_pnl(usdc: f64) {
     gauge!("navier_realized_pnl_usdc").set(usdc);
@@ -241,12 +241,12 @@ pub fn account_poll_error() {
 /// Set the margin-guard posture as a severity level (0 Normal, 1 Widen, 2 Halt, 3 Kill) — the
 /// account-global liquidation guard's verdict from the latest margin summary (RISK §3.3).
 pub fn margin_posture(severity: u8) {
-    gauge!("navier_margin_posture").set(severity as f64);
+    gauge!("navier_margin_posture").set(f64::from(severity));
 }
 
 /// Set the engine's believed signed inventory (`szi`) for `coin` — the value pushed onto the
 /// feedback ring from the `clearinghouseState` poll. Grafana plots it against `navier_position_szi`
-/// (the venue gauge) so engine-vs-venue inventory agreement is visible (MM_SKEW_HANDOFF Feature A).
+/// (the venue gauge) so engine-vs-venue inventory agreement is visible (`MM_SKEW_HANDOFF` Feature A).
 pub fn engine_inventory(coin: &str, szi: f64) {
     gauge!("navier_engine_inventory_szi", "coin" => coin.to_string()).set(szi);
 }

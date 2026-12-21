@@ -76,8 +76,7 @@ fn internal_deps(manifest: &toml::Value) -> BTreeSet<String> {
     manifest
         .get("dependencies")
         .and_then(toml::Value::as_table)
-        .map(|t| t.keys().filter(|k| k.starts_with("navier-")).cloned().collect())
-        .unwrap_or_default()
+        .map_or_default(|t| t.keys().filter(|k| k.starts_with("navier-")).cloned().collect())
 }
 
 /// Scan every crate under `crates/` and return all DAG violations (empty = clean).

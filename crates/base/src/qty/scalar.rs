@@ -46,7 +46,7 @@ impl Qty {
         if !raw.is_finite() || raw <= 0.0 {
             return Err(CoreError::InvalidQty(raw));
         }
-        let v = round_to_decimals(raw, inst.sz_decimals() as i32, mode);
+        let v = round_to_decimals(raw, i32::from(inst.sz_decimals()), mode);
         let mantissa = (v * SCALE as f64).round() as i64;
         if mantissa <= 0 {
             return Err(CoreError::InvalidQty(raw));

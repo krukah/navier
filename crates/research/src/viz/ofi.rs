@@ -32,7 +32,7 @@ impl Figure for Ofi {
         let ym = bound(&ya);
         let cut = ((xa.len() as f64 * reveal) as usize).clamp(2, xa.len());
         let (xs, ys) = (&xa[..cut], &ya[..cut]);
-        let p = Panel::new((78.0, 86.0, W as f64 - 130.0, H as f64 - 150.0), (-xm, xm), (-ym, ym));
+        let p = Panel::new((78.0, 86.0, f64::from(W) - 130.0, f64::from(H) - 150.0), (-xm, xm), (-ym, ym));
         let mut c = Canvas::new(W, H);
         c.header(
             "OFI → price impact   (Cont–Kukanov–Stoikov)",

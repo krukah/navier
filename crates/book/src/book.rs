@@ -88,7 +88,7 @@ impl Book {
     /// Mid price `M = (P_bid + P_ask) / 2`. `None` unless both touches exist.
     pub fn mid(&self) -> Option<f64> {
         self.touch()
-            .map(|(b, a)| (b.price().as_f64() + a.price().as_f64()) / 2.0)
+            .map(|(b, a)| f64::midpoint(b.price().as_f64(), a.price().as_f64()))
     }
 
     /// Spread `S = P_ask - P_bid`. `None` unless both touches exist.

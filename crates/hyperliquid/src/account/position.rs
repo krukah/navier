@@ -36,7 +36,7 @@ impl AccountPosition {
         self.szi
     }
 
-    /// Unrealized PnL in USDC.
+    /// Unrealized `PnL` in USDC.
     pub fn unrealized_pnl(&self) -> f64 {
         self.unrealized_pnl
     }

@@ -3,7 +3,7 @@ use signal::SubstrateConfig;
 
 use crate::calibration::Calibration;
 
-const TOML: &str = r#"
+const TOML: &str = r"
 [vpin_bucket_usd]
 BTC = 46_411_681
 SOL = 3_313_728
@@ -24,7 +24,7 @@ ofi_window_secs = 10
 
 [ofi_impact]              # provenance only — ignored by the loader
 window_secs = 10
-"#;
+";
 
 /// BTC at index 0, SOL at index 5 (mirroring the real HL meta gaps); no ETH/DOGE.
 fn universe() -> Universe {

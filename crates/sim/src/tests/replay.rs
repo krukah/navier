@@ -172,7 +172,7 @@ mod journal_source {
     }
 
     /// A small recorded session: snapshot, a control frame (skipped on replay), trade, BBO,
-    /// asset-ctx — anchored at mono 1_000.
+    /// asset-ctx — anchored at mono `1_000`.
     fn journal() -> Vec<u8> {
         let mut buf = Vec::new();
         let mut w =

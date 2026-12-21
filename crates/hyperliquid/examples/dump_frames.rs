@@ -1,10 +1,10 @@
 //! Throwaway: connect to HL and print the first RAW json frame of each channel, so we can model
 //! the inbound WS DTOs against ground truth before turning on `deny_unknown_fields` (CONVENTIONS §9).
 //!
-//!   cargo run -p hyperliquid --example dump_frames -- [testnet|mainnet] [COIN] [0xUSER]
+//!   cargo run -p hyperliquid --example `dump_frames` -- [testnet|mainnet] [COIN] [0xUSER]
 //!
 //! Public channels (l2Book/bbo/trades/activeAssetCtx) need no auth. Pass a user address (or set
-//! NAVIER_ACCOUNT_ADDRESS) to also capture orderUpdates/userFills.
+//! `NAVIER_ACCOUNT_ADDRESS`) to also capture orderUpdates/userFills.
 
 use std::collections::HashSet;
 use std::env::{args, var};
@@ -18,7 +18,7 @@ use tokio_tungstenite::tungstenite::Message;
 #[tokio::main]
 async fn main() {
     let a: Vec<String> = args().collect();
-    let net = a.get(1).map(String::as_str).unwrap_or("testnet");
+    let net = a.get(1).map_or("testnet", String::as_str);
     let coin = a.get(2).cloned().unwrap_or_else(|| "BTC".into());
     let user = a.get(3).cloned().or_else(|| var("NAVIER_ACCOUNT_ADDRESS").ok());
     let url = if net == "mainnet" {
@@ -51,7 +51,7 @@ async fn main() {
     tokio::pin!(deadline);
     loop {
         tokio::select! {
-            _ = &mut deadline => break,
+            () = &mut deadline => break,
             msg = ws.next() => {
                 let Some(Ok(Message::Text(t))) = msg else { continue };
                 let v: Value = serde_json::from_str(&t).unwrap_or(Value::Null);
@@ -68,5 +68,5 @@ async fn main() {
             }
         }
     }
-    eprintln!("captured channels: {:?}", seen);
+    eprintln!("captured channels: {seen:?}");
 }

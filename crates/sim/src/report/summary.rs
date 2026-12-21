@@ -7,8 +7,8 @@ use crate::AssetReport;
 const SECS_PER_YEAR: f64 = 365.0 * 24.0 * 3600.0;
 const NS_PER_SEC: u64 = 1_000_000_000;
 
-/// A backtest run's P&L summary. Total PnL decomposes into realized + funding − fees +
-/// unrealized. Drawdown and total/realized PnL are the trustworthy headline; Sharpe is
+/// A backtest run's P&L summary. Total `PnL` decomposes into realized + funding − fees +
+/// unrealized. Drawdown and total/realized `PnL` are the trustworthy headline; Sharpe is
 /// resampled to a 1s grid and is only indicative on short sessions (`sharpe_n` is the period
 /// count). Fees are reported separately with the configured maker rate, since the maker-fee
 /// **sign is TODO-VERIFY** against the live HL schedule (a sign error flips the fee component).
@@ -16,9 +16,9 @@ const NS_PER_SEC: u64 = 1_000_000_000;
 pub struct Report {
     /// Realized + funding − fees + unrealized.
     pub total: f64,
-    /// Realized PnL from closed quantity.
+    /// Realized `PnL` from closed quantity.
     pub realized: f64,
-    /// Mark-to-market PnL on the open position.
+    /// Mark-to-market `PnL` on the open position.
     pub unrealized: f64,
     /// Fees paid (signed; negative = net rebate).
     pub fees: f64,
@@ -26,7 +26,7 @@ pub struct Report {
     pub funding: f64,
     /// Own fills.
     pub fills: u64,
-    /// Orders placed (Place + BatchModify lines) — the fill-ratio denominator.
+    /// Orders placed (Place + `BatchModify` lines) — the fill-ratio denominator.
     pub placed: u64,
     /// Configured maker fee rate (fraction of notional; negative = rebate) — for the caveat.
     pub maker_rate: f64,
@@ -36,7 +36,7 @@ pub struct Report {
     pub sharpe: Option<f64>,
     /// Number of 1s return periods behind `sharpe` (small ⇒ indicative only).
     pub sharpe_n: usize,
-    /// Whether the account was force-liquidated during the run — if so, PnL after the blow-up is
+    /// Whether the account was force-liquidated during the run — if so, `PnL` after the blow-up is
     /// meaningless and the run should not be compared against survivors.
     pub liquidated: bool,
     /// Per-instrument attribution.
@@ -83,7 +83,7 @@ impl Report {
     }
 }
 
-/// Maximum peak-to-trough decline of the equity series (absolute, in PnL units).
+/// Maximum peak-to-trough decline of the equity series (absolute, in `PnL` units).
 fn max_drawdown(equity: &[(MonoInstant, f64)]) -> f64 {
     let mut peak = f64::MIN;
     let mut worst: f64 = 0.0;

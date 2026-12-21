@@ -118,7 +118,7 @@ impl Position {
         self.entry_px
     }
 
-    /// Unrealized PnL in USDC.
+    /// Unrealized `PnL` in USDC.
     pub fn upnl(&self) -> f64 {
         self.upnl
     }

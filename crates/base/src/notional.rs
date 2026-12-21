@@ -52,7 +52,7 @@ impl Notional {
     /// Parse a venue USD decimal string (e.g. a margin-tier `lowerBound`) into a notional,
     /// exactly (no float round-trip). Startup metadata only — never the hot path.
     pub fn from_decimal(s: &str) -> Result<Self, CoreError> {
-        parse_scaled(s, SCALE_DECIMALS).map(|m| Notional(m as i128))
+        parse_scaled(s, SCALE_DECIMALS).map(|m| Notional(i128::from(m)))
     }
 
     /// The raw mantissa (scaled by `10^SCALE_DECIMALS`).

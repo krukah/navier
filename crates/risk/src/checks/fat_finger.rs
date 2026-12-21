@@ -18,7 +18,7 @@ impl RiskCheck for FatFinger {
         let mut verdict = Verdict::Passed;
         for level in levels.iter_mut() {
             let by_notional =
-                (limits.max_level_notional().mantissa() * scale / level.price().mantissa() as i128) as i64;
+                (limits.max_level_notional().mantissa() * scale / i128::from(level.price().mantissa())) as i64;
             let capped = level
                 .qty()
                 .mantissa()

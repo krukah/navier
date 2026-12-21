@@ -168,7 +168,7 @@ impl App {
             KeyCode::Left => order_form::move_left(self.form_mut()),
             KeyCode::Right => order_form::move_right(self.form_mut()),
             KeyCode::Char(c) if !key.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::SUPER) => {
-                order_form::input_char(self.form_mut(), c)
+                order_form::input_char(self.form_mut(), c);
             }
             _ => {}
         }

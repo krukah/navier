@@ -36,18 +36,15 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
 
     // Approve an externally generated agent (its key never leaves your keystore) when
     // `--agent-address` is given; otherwise mint a fresh agent here and print its key.
-    let request = match flag_value(&args, "--agent-address") {
-        Some(agent) => {
-            println!("agent address:  {agent} (external — key stays in your keystore)");
-            master.approve_agent_request_hex(&agent, &name, nonce)?
-        }
-        None => {
-            let (agent_key, agent) = generate_agent_key();
-            println!("agent address:  {agent:#x}");
-            println!("AGENT PRIVATE KEY — store it securely (e.g. $NAVIER_AGENT_KEY) and never reuse:");
-            println!("  {agent_key}");
-            master.approve_agent_request(agent, &name, nonce)?
-        }
+    let request = if let Some(agent) = flag_value(&args, "--agent-address") {
+        println!("agent address:  {agent} (external — key stays in your keystore)");
+        master.approve_agent_request_hex(&agent, &name, nonce)?
+    } else {
+        let (agent_key, agent) = generate_agent_key();
+        println!("agent address:  {agent:#x}");
+        println!("AGENT PRIVATE KEY — store it securely (e.g. $NAVIER_AGENT_KEY) and never reuse:");
+        println!("  {agent_key}");
+        master.approve_agent_request(agent, &name, nonce)?
     };
     println!("\napproveAgent request:\n{}", request.to_pretty_json());
 

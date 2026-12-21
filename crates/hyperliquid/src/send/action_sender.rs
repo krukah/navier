@@ -155,13 +155,10 @@ impl ActionSender {
                 Outcome::Filled => tracing::info!(?id, "order filled (post ack)"),
                 Outcome::Rejected(reason) => {
                     vitals::metrics::order_rejected();
-                    match cloids.get(i).copied() {
-                        Some(cloid) => {
-                            tracing::warn!(?id, %reason, ?cloid, "venue rejected order");
-                            (self.on_reject)(cloid);
-                        }
-                        None => tracing::warn!(?id, %reason, "venue rejected order"),
-                    }
+                    if let Some(cloid) = cloids.get(i).copied() {
+                        tracing::warn!(?id, %reason, ?cloid, "venue rejected order");
+                        (self.on_reject)(cloid);
+                    } else { tracing::warn!(?id, %reason, "venue rejected order") }
                 }
             }
         }

@@ -21,7 +21,7 @@ impl Figure for Cvd {
     fn draw(&self, d: &Signals, reveal: f64) -> String {
         let n = d.len();
         let cut = ((n as f64 * reveal) as usize).clamp(2, n);
-        let (px, pw) = (70.0, W as f64 - 110.0);
+        let (px, pw) = (70.0, f64::from(W) - 110.0);
         let (t0, t1) = (d.t()[0], d.t()[n - 1]);
         let top = Panel::new((px, 78.0, pw, 190.0), (t0, t1), range(d.mid()));
         let (clo, chi) = range(d.cvd());

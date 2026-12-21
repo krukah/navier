@@ -52,7 +52,7 @@ impl Strategy for PairQuoter {
         SignedQty::zero()
     }
 
-    fn reload(&mut self, _: ()) {}
+    fn reload(&mut self, (): ()) {}
 }
 
 fn spinner() -> Spinner<PairQuoter, ManualClock> {

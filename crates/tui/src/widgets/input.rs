@@ -56,8 +56,7 @@ impl InputState {
             let prev = self.value[..self.cursor]
                 .chars()
                 .next_back()
-                .map(char::len_utf8)
-                .unwrap_or(0);
+                .map_or(0, char::len_utf8);
             self.cursor -= prev;
             self.value.remove(self.cursor);
         }
@@ -83,8 +82,7 @@ impl InputState {
             let prev = self.value[..self.cursor]
                 .chars()
                 .next_back()
-                .map(char::len_utf8)
-                .unwrap_or(0);
+                .map_or(0, char::len_utf8);
             self.cursor -= prev;
         }
     }
@@ -95,8 +93,7 @@ impl InputState {
             let next = self.value[self.cursor..]
                 .chars()
                 .next()
-                .map(char::len_utf8)
-                .unwrap_or(0);
+                .map_or(0, char::len_utf8);
             self.cursor += next;
         }
     }

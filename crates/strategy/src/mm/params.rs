@@ -1,10 +1,10 @@
-//! Parameters for the placeholder microprice maker (MARKET_MAKING §5.2).
+//! Parameters for the placeholder microprice maker (`MARKET_MAKING` §5.2).
 
 use base::*;
 
 /// Ladder parameters for [`MicroPricer`](crate::MicroPricer) — a **placeholder**, not
 /// the calibrated AS/GLFT set. `half`/`step` are price offsets (in price units, not the
-/// reservation-price/`sigma`-derived `c1`/`c2` of MARKET_MAKING §1.3); `rungs` is `N` per
+/// reservation-price/`sigma`-derived `c1`/`c2` of `MARKET_MAKING` §1.3); `rungs` is `N` per
 /// side and `size` is a flat per-rung `base_size`. Injected config; the real MM replaces this
 /// with the calibrated parameter set when it lands.
 ///
@@ -25,7 +25,7 @@ impl MmParams {
     /// each subsequent rung `step` deeper, every rung sized `size`. `skew` is the inventory lean
     /// (price shift per unit of signed inventory): the ladder centers on `microprice − skew·q`, so a
     /// short book leans bids up to buy back and a long book leans asks down to sell. `skew = 0`
-    /// recovers the symmetric placeholder (MARKET_MAKING §1.2 — the AS inventory-skew intuition,
+    /// recovers the symmetric placeholder (`MARKET_MAKING` §1.2 — the AS inventory-skew intuition,
     /// linear pending the GLFT `q·σ·c2` form).
     pub fn new(half: Pxx, step: Pxx, rungs: u8, size: Qty, skew: Pxx) -> Self {
         Self {

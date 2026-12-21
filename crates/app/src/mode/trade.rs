@@ -49,7 +49,7 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
     let config = TradeConfig::load(config_path)?;
 
     let universe = network_universe(network, config.coins()).await?;
-    let assets: Vec<AssetId> = universe.instruments().iter().map(|i| i.asset()).collect();
+    let assets: Vec<AssetId> = universe.instruments().iter().map(base::Instrument::asset).collect();
 
     // Clean slate: cancel anything resting from a prior crashed/killed run so we never stack a new
     // ladder on top of orphans (the OMS starts with an empty believed book).
@@ -105,7 +105,7 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
     // Seed the OMS cloid cursor from the wall clock (×1e6 headroom) so this session's cloids never
     // collide with a prior session's still-resting orders or recent fills (HL cloids must be unique).
     let mut oms = config.oms();
-    oms.seed_cloids(SystemWall.now_unix_ms().millis() as u128 * 1_000_000);
+    oms.seed_cloids(u128::from(SystemWall.now_unix_ms().millis()) * 1_000_000);
     let pipeline = Pipeline::with_config(vec![maker], config.budget(), config.limits(), oms, substrate);
     let mut spinner = Spinner::new(pipeline, MonoClock::new());
 
@@ -175,7 +175,7 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
                         .positions()
                         .iter()
                         .find(|p| p.coin() == instrument.coin())
-                        .map_or(0.0, |p| p.szi());
+                        .map_or(0.0, hyperliquid::AccountPosition::szi);
                     vitals::metrics::engine_inventory(instrument.coin(), szi);
                     let position = SignedQty::from_mantissa((szi * 1e8) as i64);
                     if let Ok(mut tx) = poll_feedback.lock() {
@@ -322,7 +322,7 @@ async fn set_leverage(
     let wallet = AgentWallet::from_hex(agent_key, network)?;
     let base = SystemWall.now_unix_ms().millis();
     for (i, instrument) in universe.instruments().iter().enumerate() {
-        let lev = leverage.clamp(1, instrument.max_leverage() as u32);
+        let lev = leverage.clamp(1, u32::from(instrument.max_leverage()));
         let response =
             hyperliquid::update_leverage(&wallet, network, instrument.asset().index(), cross, lev, base + i as u64)
                 .await?;
@@ -348,18 +348,18 @@ fn log_event(event: &MarketEvent) {
             let (px, q) = (price.as_f64(), qty.as_f64());
             vitals::metrics::fill(if side.is_buy() { "bid" } else { "ask" }, px * q);
             vitals::metrics::fee_paid(fee.as_f64());
-            tracing::info!(asset = asset.index(), ?side, px, qty = q, fee = fee.as_f64(), "fill")
+            tracing::info!(asset = asset.index(), ?side, px, qty = q, fee = fee.as_f64(), "fill");
         }
         MarketEvent::OwnOrderUpdate { asset, cloid, oid, .. } => {
-            tracing::debug!(asset = asset.index(), ?cloid, ?oid, "own order update")
+            tracing::debug!(asset = asset.index(), ?cloid, ?oid, "own order update");
         }
         MarketEvent::Bbo { asset, .. } => tracing::trace!(asset = asset.index(), "bbo"),
         MarketEvent::L2Snapshot { asset, .. } => {
-            tracing::trace!(asset = asset.index(), "l2 snapshot")
+            tracing::trace!(asset = asset.index(), "l2 snapshot");
         }
         MarketEvent::Trade { .. } => tracing::trace!("trade print"),
         MarketEvent::FundingCtx { asset, .. } => {
-            tracing::trace!(asset = asset.index(), "funding ctx")
+            tracing::trace!(asset = asset.index(), "funding ctx");
         }
     }
 }

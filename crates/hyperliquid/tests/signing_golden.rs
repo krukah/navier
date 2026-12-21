@@ -64,7 +64,7 @@ fn every_vector_matches_the_sdk_byte_for_byte() {
             "order_gtc_eth" => check(vector, &fixture.key, &order(1, true, "100", "100", Tif::Gtc, None)),
             "order_ioc_production" => check(vector, &fixture.key, &order(4, true, "1670.1", "0.0147", Tif::Ioc, None)),
             "order_alo_btc_cloid" => {
-                check(vector, &fixture.key, &order(0, true, "50000", "0.001", Tif::Alo, Some(CLOID)))
+                check(vector, &fixture.key, &order(0, true, "50000", "0.001", Tif::Alo, Some(CLOID)));
             }
             "order_alo_vault" => check(vector, &fixture.key, &order(0, true, "50000", "0.001", Tif::Alo, None)),
             "cancel" => check(vector, &fixture.key, &L1Action::Cancel(CancelAction::new([(0u32, 77u64)]))),
@@ -90,13 +90,13 @@ fn every_vector_matches_the_sdk_byte_for_byte() {
                 )])),
             ),
             "schedule_cancel_none" => {
-                check(vector, &fixture.key, &L1Action::ScheduleCancel(ScheduleCancelAction::new(None)))
+                check(vector, &fixture.key, &L1Action::ScheduleCancel(ScheduleCancelAction::new(None)));
             }
             "schedule_cancel_time" => {
-                check(vector, &fixture.key, &L1Action::ScheduleCancel(ScheduleCancelAction::new(Some(123_456_789))))
+                check(vector, &fixture.key, &L1Action::ScheduleCancel(ScheduleCancelAction::new(Some(123_456_789))));
             }
             "update_leverage" => {
-                check(vector, &fixture.key, &L1Action::UpdateLeverage(UpdateLeverageAction::new(0, true, 5)))
+                check(vector, &fixture.key, &L1Action::UpdateLeverage(UpdateLeverageAction::new(0, true, 5)));
             }
             "update_isolated_margin" => check(
                 vector,

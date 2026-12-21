@@ -1,6 +1,6 @@
 //! Cross-margin parameters for the sim's forced-liquidation check. `sim` has no venue to poll for
 //! liquidation prices, so it computes maintenance margin locally from the universe's per-asset
-//! leverage (base::margin, HYPERLIQUID.md §12.4) — tier-aware via [`Instrument::max_leverage_at`].
+//! leverage (`base::margin`, HYPERLIQUID.md §12.4) — tier-aware via [`Instrument::max_leverage_at`].
 
 use std::collections::BTreeMap;
 

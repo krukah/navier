@@ -55,11 +55,11 @@ async fn main() -> Result<()> {
         Some("tui") => mode::tui::run(args.collect()).await,
         _ => usage(),
     }
-    .map(|_| std::mem::drop(telemetry))
+    .map(|()| std::mem::drop(telemetry))
 }
 
 fn usage() -> Result<()> {
-    eprintln!("{}", USAGE);
+    eprintln!("{USAGE}");
     Ok(())
 }
 

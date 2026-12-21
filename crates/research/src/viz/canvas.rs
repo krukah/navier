@@ -24,7 +24,7 @@ impl Canvas {
     /// An empty canvas of `w × h` pixels on the themed background.
     pub fn new(w: u32, h: u32) -> Self {
         let mut body = String::new();
-        let _ = write!(body, r##"<rect width="{w}" height="{h}" fill="{BG}"/>"##);
+        let _ = write!(body, r#"<rect width="{w}" height="{h}" fill="{BG}"/>"#);
         Self { w, h, body }
     }
 
@@ -48,7 +48,7 @@ impl Canvas {
         opacity: f64,
         dash: Option<&str>,
     ) -> &mut Self {
-        let dash = dash.map(|d| format!(r#" stroke-dasharray="{d}""#)).unwrap_or_default();
+        let dash = dash.map_or_default(|d| format!(r#" stroke-dasharray="{d}""#));
         let _ = write!(
             self.body,
             r#"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="{color}" stroke-width="{width}" opacity="{opacity}"{dash}/>"#,

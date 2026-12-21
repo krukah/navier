@@ -9,7 +9,7 @@ use base::{AssetId, Cloid, SignedQty};
 ///   the next fold re-places it (OMS §6).
 /// - [`Assign`](Self::Assign) — the authoritative position for an instrument, from the
 ///   `clearinghouseState` poll; overwrites the engine's believed inventory so it never drifts from
-///   the venue (seeds at startup, corrects across reconnects — MM_SKEW_HANDOFF Feature A).
+///   the venue (seeds at startup, corrects across reconnects — `MM_SKEW_HANDOFF` Feature A).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EngineFeedback {
     /// The venue refused an order — drop the optimistically-believed rung so the next fold re-places it.

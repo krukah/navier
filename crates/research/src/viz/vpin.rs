@@ -22,12 +22,12 @@ impl Figure for Vpin {
     fn draw(&self, d: &Signals, reveal: f64) -> String {
         let n = d.len();
         let cut = ((n as f64 * reveal) as usize).clamp(2, n);
-        let (px, pw) = (70.0, W as f64 - 110.0);
+        let (px, pw) = (70.0, f64::from(W) - 110.0);
         let (t0, t1) = (d.t()[0], d.t()[n - 1]);
         let vals: Vec<f64> = d.vpin()[..cut].iter().copied().filter(|v| v.is_finite()).collect();
         let vhi = vals.iter().copied().reduce(f64::max).unwrap_or(0.4);
-        let panel = Panel::new((px, 86.0, pw, H as f64 - 170.0), (t0, t1), (0.0, vhi * 1.12));
-        let midp = Panel::new((px, 86.0, pw, H as f64 - 170.0), (t0, t1), range(d.mid()));
+        let panel = Panel::new((px, 86.0, pw, f64::from(H) - 170.0), (t0, t1), (0.0, vhi * 1.12));
+        let midp = Panel::new((px, 86.0, pw, f64::from(H) - 170.0), (t0, t1), range(d.mid()));
         let mut c = Canvas::new(W, H);
         c.header(
             "VPIN — order-flow toxicity (volume clock)",

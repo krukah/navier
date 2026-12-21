@@ -6,7 +6,7 @@ use serde::Deserialize;
 
 use crate::errors::MetaError;
 
-/// Cumulative totals over the fills the venue returned: realized (closed) PnL, fees paid, traded
+/// Cumulative totals over the fills the venue returned: realized (closed) `PnL`, fees paid, traded
 /// notional, and the fill count. All USDC `f64` — reporting, off the order path.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct FillTotals {
@@ -17,7 +17,7 @@ pub struct FillTotals {
 }
 
 impl FillTotals {
-    /// Realized (closed) PnL summed across fills, USDC.
+    /// Realized (closed) `PnL` summed across fills, USDC.
     pub fn realized_pnl(&self) -> f64 {
         self.realized_pnl
     }

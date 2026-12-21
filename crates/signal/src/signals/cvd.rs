@@ -58,7 +58,7 @@ impl CVD {
     /// Fold one trade in event order: add `+size` for a buy-initiated (`Bid`) aggressor,
     /// `−size` for a sell-initiated (`Ask`) one.
     pub fn update(&mut self, aggressor: Side, size: Qty, t: MonoInstant) {
-        let signed = size.mantissa() as i128;
+        let signed = i128::from(size.mantissa());
         self.total += if aggressor.is_buy() { signed } else { -signed };
         self.history.push_back((t, self.total));
     }

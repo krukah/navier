@@ -60,7 +60,7 @@ struct Microprice {
 
 /// Notional (USDC) from an integer-dollar bucket value (TOML integers are `i64`; a bucket fits).
 fn notional(usd: i64) -> Notional {
-    Notional::from_mantissa(usd as i128 * 10i128.pow(SCALE_DECIMALS))
+    Notional::from_mantissa(i128::from(usd) * 10i128.pow(SCALE_DECIMALS))
 }
 
 impl Calibration {
@@ -119,7 +119,7 @@ mod tests {
     use super::*;
     use base::{AssetId, Instrument};
 
-    const TOML: &str = r#"
+    const TOML: &str = r"
 [vpin_bucket_usd]
 BTC = 46_411_681
 SOL = 3_313_728
@@ -148,7 +148,7 @@ bins = 4
 BTC = [-2.0, -1.0, 1.0, 2.0]      # 4 bins, resolved → applied
 SOL = [0.0, 1.0]                  # wrong length (≠ bins) → skipped, weighted-mid fallback
 DOGE = [-1.0, 0.0, 0.0, 1.0]      # not in the universe → skipped
-"#;
+";
 
     /// BTC at index 0, SOL at index 5 (mirroring the real HL meta gaps); no ETH/DOGE.
     fn universe() -> Universe {

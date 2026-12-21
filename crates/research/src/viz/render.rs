@@ -78,7 +78,7 @@ fn schedule(n: u16) -> Vec<f64> {
     let n = n.max(2);
     let mut out: Vec<f64> = (0..n)
         .map(|k| {
-            let u = (k + 1) as f64 / n as f64;
+            let u = f64::from(k + 1) / f64::from(n);
             0.5 - 0.5 * (std::f64::consts::PI * u).cos()
         })
         .collect();

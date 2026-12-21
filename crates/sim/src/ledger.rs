@@ -1,4 +1,4 @@
-//! Backtest P&L accounting (RESEARCH §3): position, realized/unrealized PnL, fees, and funding,
+//! Backtest P&L accounting (RESEARCH §3): position, realized/unrealized `PnL`, fees, and funding,
 //! per instrument. `f64` is appropriate here — this is accounting, off the order path (CONVENTIONS).
 
 use std::collections::BTreeMap;
@@ -15,7 +15,7 @@ fn scale() -> f64 {
 }
 
 /// One instrument's running book in the sim: signed position + average entry, plus the realized
-/// PnL, fees, and funding accrued, and the last mark for unrealized.
+/// `PnL`, fees, and funding accrued, and the last mark for unrealized.
 struct Account {
     position: SignedQty,
     avg_entry: Pxx,
@@ -45,7 +45,7 @@ impl Default for Account {
 }
 
 impl Account {
-    /// Unrealized PnL at the last mark: `position · (mark − avg_entry)` (0 while flat or unmarked).
+    /// Unrealized `PnL` at the last mark: `position · (mark − avg_entry)` (0 while flat or unmarked).
     fn unrealized(&self) -> f64 {
         match self.mark {
             Some(mark) if self.position.mantissa() != 0 => {
@@ -56,15 +56,15 @@ impl Account {
         }
     }
 
-    /// Total PnL: realized + funding − fees + unrealized.
+    /// Total `PnL`: realized + funding − fees + unrealized.
     fn pnl(&self) -> f64 {
         self.realized + self.funding - self.fees + self.unrealized()
     }
 }
 
-/// The backtest ledger: folds own fills, funding, and marks into per-instrument PnL, and samples
+/// The backtest ledger: folds own fills, funding, and marks into per-instrument `PnL`, and samples
 /// an equity series for drawdown/Sharpe. It owns realized-PnL accounting in full — the engine's
-/// inventory view tracks position only, not cost basis or realized PnL.
+/// inventory view tracks position only, not cost basis or realized `PnL`.
 #[derive(Default)]
 pub struct Ledger {
     accounts: BTreeMap<AssetId, Account>,
@@ -104,9 +104,9 @@ impl Ledger {
         }
         if pos == 0 || (pos > 0) == (signed > 0) {
             // Opening or adding to the same side: weighted-average the entry (in mantissa space).
-            let denom = (pos.unsigned_abs() + signed.unsigned_abs()) as i128;
-            let blended = (pos.unsigned_abs() as i128 * account.avg_entry.mantissa() as i128
-                + signed.unsigned_abs() as i128 * price.mantissa() as i128)
+            let denom = i128::from(pos.unsigned_abs() + signed.unsigned_abs());
+            let blended = (i128::from(pos.unsigned_abs()) * i128::from(account.avg_entry.mantissa())
+                + i128::from(signed.unsigned_abs()) * i128::from(price.mantissa()))
                 / denom;
             account.avg_entry = Pxx::from_mantissa(blended as i64);
         } else if signed.unsigned_abs() > pos.unsigned_abs() {
@@ -131,7 +131,7 @@ impl Ledger {
         account.funding += Funding::accrue(account.position, oracle, funding);
     }
 
-    /// Update the mark used for unrealized PnL (from `FundingCtx`, per the engine's own mark).
+    /// Update the mark used for unrealized `PnL` (from `FundingCtx`, per the engine's own mark).
     pub fn mark(&mut self, asset: AssetId, mark: Pxx) {
         self.accounts.entry(asset).or_default().mark = Some(mark);
     }
@@ -174,7 +174,7 @@ impl Ledger {
 
     /// Force-liquidate: flatten every open position at its last mark (realizing the loss), marking
     /// the account liquidated. Returns `true` if anything was closed. The caller stops trading after
-    /// — a liquidated backtest's downstream PnL is meaningless.
+    /// — a liquidated backtest's downstream `PnL` is meaningless.
     pub fn liquidate(&mut self) -> bool {
         let closes: Vec<(AssetId, Side, Pxx, Qty)> = self
             .accounts

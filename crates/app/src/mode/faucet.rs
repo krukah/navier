@@ -13,9 +13,7 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
         Some("testnet") | None => Network::Testnet,
         Some(other) => bail!("unknown network {other:?} — expected testnet|mainnet"),
     };
-    let address = flag_value(&args, "--address")
-        .map(Ok)
-        .unwrap_or_else(|| std::env::var("NAVIER_ACCOUNT_ADDRESS"))
+    let address = flag_value(&args, "--address").map_or_else(|| std::env::var("NAVIER_ACCOUNT_ADDRESS"), Ok)
         .context("pass --address 0x.. or set NAVIER_ACCOUNT_ADDRESS to the account to fund")?;
 
     println!("claiming testnet drip for {address} via {}/info …", network.rest_url());

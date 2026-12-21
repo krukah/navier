@@ -105,8 +105,8 @@ where
         FeatureRow {
             t_mono: t,
             asset,
-            best_bid: touch.and_then(Book::best_bid).map(|l| l.price()),
-            best_ask: touch.and_then(Book::best_ask).map(|l| l.price()),
+            best_bid: touch.and_then(Book::best_bid).map(base::Level::price),
+            best_ask: touch.and_then(Book::best_ask).map(base::Level::price),
             mid: f.mid(),
             spread: f.spread(),
             imbalance: f.imbalance(),

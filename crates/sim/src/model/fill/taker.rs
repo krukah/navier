@@ -7,7 +7,7 @@ use super::{FillModel, reaches};
 /// An optimistic [`FillModel`] that fills the **entire** remaining order on the first trade
 /// that reaches the level, ignoring queue position — the **upper bound** on fill probability,
 /// the mirror of [`MakerFill`](crate::MakerFill)'s conservative FIFO-back lower bound. Useful
-/// for bracketing PnL and stress scenarios; **not** for edge estimation (it fills for free,
+/// for bracketing `PnL` and stress scenarios; **not** for edge estimation (it fills for free,
 /// the backtest lie §3.1 warns against). It exists to demonstrate the [`FillModel`] seam: an
 /// alternate model drops in with no change to the execution loop.
 pub struct TakerFill {

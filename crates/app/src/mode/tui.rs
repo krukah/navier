@@ -106,7 +106,7 @@ impl Venue for HlVenue {
     async fn submit(&self, order: &OrderRequest) -> Result<String, VenueError> {
         let wallet = self.wallet()?;
         let nonce = SystemWall.now_unix_ms().millis();
-        let cloid = Cloid::new(nonce as u128);
+        let cloid = Cloid::new(u128::from(nonce));
         let tif = match order.tif() {
             OrderTif::Alo => Tif::Alo,
             OrderTif::Ioc => Tif::Ioc,

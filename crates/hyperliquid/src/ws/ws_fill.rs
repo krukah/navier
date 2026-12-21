@@ -22,7 +22,7 @@ pub struct WsFill {
     pub fee: String,
     /// Token the fee is denominated in (e.g. `"USDC"`).
     pub fee_token: String,
-    /// Realized PnL closed by this fill, decimal string.
+    /// Realized `PnL` closed by this fill, decimal string.
     pub closed_pnl: String,
     /// Signed position before this fill, decimal string.
     pub start_position: String,

@@ -18,8 +18,8 @@ fn contribution(prior: Option<Level>, cur: Option<Level>, bid: bool) -> i128 {
     let (Some(p), Some(c)) = (prior, cur) else {
         return 0;
     };
-    let (pp, pq) = (p.price(), p.qty().mantissa() as i128);
-    let (cp, cq) = (c.price(), c.qty().mantissa() as i128);
+    let (pp, pq) = (p.price(), i128::from(p.qty().mantissa()));
+    let (cp, cq) = (c.price(), i128::from(c.qty().mantissa()));
     let magnitude = if cp == pp {
         cq - pq // size change at the same price
     } else if (cp > pp) == bid {

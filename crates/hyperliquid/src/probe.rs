@@ -21,7 +21,7 @@ pub async fn probe_frames(endpoint: &str, channel: &str, coin: &str, max: usize)
     let mut frames = Vec::new();
     while frames.len() < max {
         match ws.next().await {
-            Some(Ok(Message::Text(text))) if text.contains(&marker) => frames.push(text.to_string()),
+            Some(Ok(Message::Text(text))) if text.contains(&marker) => frames.push(text.clone()),
             Some(Ok(_)) => continue,
             Some(Err(e)) => return Err(WsError::Transport(e.to_string())),
             None => break,

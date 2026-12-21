@@ -50,7 +50,7 @@ where
         }
     }
 
-    /// Orders placed so far (Place + BatchModify lines) — the denominator for the fill ratio.
+    /// Orders placed so far (Place + `BatchModify` lines) — the denominator for the fill ratio.
     pub fn placed(&self) -> u64 {
         self.placed
     }
@@ -75,14 +75,14 @@ where
                     // The OMS keys cancels by Cloid and never emits Oid cancels (no Oids exist
                     // in sim); a BatchModify reuses its Cloid, handled above as overwrite.
                     OrderAction::Cancel(_) => {
-                        debug_assert!(false, "sim venue keys by cloid; the OMS emits no Oid cancels")
+                        debug_assert!(false, "sim venue keys by cloid; the OMS emits no Oid cancels");
                     }
                 }
             }
         }
     }
 
-    /// Place or replace one order (BatchModify reuses the Cloid → overwrite, resetting the
+    /// Place or replace one order (`BatchModify` reuses the Cloid → overwrite, resetting the
     /// queue, which models a modify losing HL queue priority).
     fn place(&mut self, order: &PlaceOrder, live_at: MonoInstant) {
         let queue_ahead = self.queue_ahead(order.asset, order.side, order.exec.price());
@@ -162,7 +162,7 @@ where
             self.depth.insert((asset, a.price().mantissa()), a.qty());
         }
         self.touch
-            .insert(asset, (bid.map(|b| b.price()), ask.map(|a| a.price())));
+            .insert(asset, (bid.map(base::Level::price), ask.map(base::Level::price)));
     }
 
     /// Match one public trade against the live resting orders on its instrument (those whose
@@ -171,7 +171,7 @@ where
     fn match_trade(&mut self, trade: &Trade, now: MonoInstant) -> Vec<MarketEvent> {
         let mut fills = Vec::new();
         let mut filled = Vec::new();
-        for (cloid, order) in self.resting.iter_mut() {
+        for (cloid, order) in &mut self.resting {
             if order.asset != trade.asset || now <= order.live_at {
                 continue;
             }

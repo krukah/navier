@@ -9,7 +9,7 @@ pub struct AssetReport {
     pub position: f64,
     /// Largest absolute position held (units).
     pub max_abs_position: f64,
-    /// Realized PnL.
+    /// Realized `PnL`.
     pub realized: f64,
     /// Fees paid (signed; negative = net rebate).
     pub fees: f64,

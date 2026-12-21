@@ -60,8 +60,7 @@ fn transcode(journal: String, lake: String, rest: Vec<String>) -> Result<()> {
         .iter()
         .position(|a| a == "--assets")
         .and_then(|i| rest.get(i + 1))
-        .map(|v| v.split(',').map(str::to_string).collect())
-        .unwrap_or_default();
+        .map_or_default(|v| v.split(',').map(str::to_string).collect());
     let records = research::load(&journal)?;
     let parts = research::transcode(&records, Path::new(&lake), &symbols)?;
     println!("{journal} → {lake}: {parts} part files");

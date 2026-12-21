@@ -82,7 +82,7 @@ impl Instrument {
     /// Maximum decimal places a price for this instrument may carry
     /// (`MAX_DECIMALS - szDecimals`, saturating at zero).
     pub fn max_price_decimals(&self) -> u32 {
-        MAX_DECIMALS.saturating_sub(self.decimals as u32)
+        MAX_DECIMALS.saturating_sub(u32::from(self.decimals))
     }
 }
 

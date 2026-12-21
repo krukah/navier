@@ -123,7 +123,7 @@ impl Base {
         self.dt.push(dt_utc(s.wall().millis()));
         self.mono.push(s.mono().nanos());
         self.wall.push(s.wall().millis());
-        self.venue.push(s.venue().map(|v| v.millis()));
+        self.venue.push(s.venue().map(base::WallMs::millis));
     }
 
     fn columns(self) -> Vec<Column> {

@@ -128,10 +128,10 @@ fn row<W: Write>(w: &mut W, r: &FeatureRow) -> std::io::Result<()> {
 
 /// CSV cell for an optional `f64` feature: empty when the feature is absent.
 fn cell(x: Option<f64>) -> String {
-    x.map(|v| v.to_string()).unwrap_or_default()
+    x.map_or_default(|v| v.to_string())
 }
 
 /// CSV cell for an optional fixed-point price: its `f64` value, empty when absent.
 fn pxcell(p: Option<Pxx>) -> String {
-    p.map(|v| v.as_f64().to_string()).unwrap_or_default()
+    p.map_or_default(|v| v.as_f64().to_string())
 }

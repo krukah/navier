@@ -1,4 +1,4 @@
-//! A microprice-centered maker with linear inventory skew (MARKET_MAKING §1.2, §5.2) — the
+//! A microprice-centered maker with linear inventory skew (`MARKET_MAKING` §1.2, §5.2) — the
 //! simple always-works MM baseline ahead of full GLFT.
 
 use base::*;
@@ -12,7 +12,7 @@ use crate::mm::MmParams;
 
 /// A [`Strategy`] that rests a maker ladder centered on the inventory-skewed reservation price
 /// `r = microprice − skew·q`: `rungs` per side at `r ± (half + i·step)`, each sized
-/// `size`, all `Alo` (MARKET_MAKING §1.2, §5.2). The skew leans quotes to mean-revert inventory
+/// `size`, all `Alo` (`MARKET_MAKING` §1.2, §5.2). The skew leans quotes to mean-revert inventory
 /// (`skew = 0` recovers the symmetric ladder). It is **not yet calibrated**: the skew is linear,
 /// not the GLFT `q·σ·c2` form, and there is no adverse-selection widening. Full GLFT replaces the
 /// linear skew/fixed spread; the gate/Allocator/OMS see no difference, which is the point of the
@@ -51,7 +51,7 @@ impl Strategy for MicroPricer {
             let q = inv.position(asset).as_f64();
             let r = micro - self.params.skew().as_f64() * q;
             let anchor = (r * 1e8) as i64;
-            'rungs: for i in 0..self.params.rungs() as i64 {
+            'rungs: for i in 0..i64::from(self.params.rungs()) {
                 let offset = self.params.half().mantissa() + i * self.params.step().mantissa();
                 let bid = anchor - offset;
                 let ask = anchor + offset;

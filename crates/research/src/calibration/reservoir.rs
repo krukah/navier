@@ -5,7 +5,7 @@
 //! volume is **one-sided** — Reservoir's `all` fills record both counterparties (a buy fill and
 //! a sell fill per trade), so `sum(price·size)` is 2× traded volume and we halve it.
 //!
-//! Reads the requester-pays Parquet directly over S3 with DuckDB (column/row projection via
+//! Reads the requester-pays Parquet directly over S3 with `DuckDB` (column/row projection via
 //! ranged reads, so it transfers a few hundred MB, not the ~2.5 GB of full daily files). The
 //! S3 path is offline and not CI-tested; only [`bucket_usd`] is unit-tested. Credentials come
 //! from the standard chain (set `AWS_PROFILE`); requester-pays egress is ~cents.
@@ -38,7 +38,7 @@ pub fn bucket_usd(both_sides: f64, days: usize) -> f64 {
 }
 
 /// Aggregate fills over `dates` and derive each asset's daily notional + VPIN bucket, as the
-/// JSON `reservoir_vpin.py` prints. Hits requester-pays S3 via DuckDB.
+/// JSON `reservoir_vpin.py` prints. Hits requester-pays S3 via `DuckDB`.
 pub fn fit(dates: &[&str]) -> Result<Value> {
     let con = duckdb::Connection::open_in_memory().context("open DuckDB")?;
     con.execute_batch(

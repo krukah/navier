@@ -43,8 +43,8 @@ impl RiskContext {
 
     /// The `[lo, hi]` mark-relative price-sanity band, as price mantissas (RISK §2.1).
     pub fn band(self) -> (i64, i64) {
-        let bps = self.limits().price_band_bps() as i128;
-        let m = self.mark().mantissa() as i128;
+        let bps = i128::from(self.limits().price_band_bps());
+        let m = i128::from(self.mark().mantissa());
         ((m * (10_000 - bps) / 10_000) as i64, (m * (10_000 + bps) / 10_000) as i64)
     }
 }

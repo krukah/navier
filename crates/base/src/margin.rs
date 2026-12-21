@@ -12,7 +12,7 @@ use crate::side::Side;
 /// initial margin at max leverage (i.e. liquidation leverage is `2 ·` max leverage). `0` for a
 /// nonsensical `max_leverage = 0`.
 pub fn maintenance_margin_fraction(max_leverage: u8) -> f64 {
-    if max_leverage == 0 { 0.0 } else { 1.0 / (2.0 * max_leverage as f64) }
+    if max_leverage == 0 { 0.0 } else { 1.0 / (2.0 * f64::from(max_leverage)) }
 }
 
 /// Maintenance margin required (USD) for a position of `notional` (USD) at `max_leverage` — the

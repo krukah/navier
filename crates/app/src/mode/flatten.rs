@@ -36,8 +36,7 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
         .positions()
         .iter()
         .find(|p| p.coin() == coin)
-        .map(|p| p.szi())
-        .unwrap_or(0.0);
+        .map_or(0.0, hyperliquid::AccountPosition::szi);
     if szi == 0.0 {
         println!("no open {coin} position — nothing to flatten");
         return Ok(());
@@ -80,7 +79,7 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
 
     let wallet = AgentWallet::from_hex(&agent_key, network)?;
     let nonce = SystemWall.now_unix_ms().millis();
-    let cloid = Cloid::new(nonce as u128);
+    let cloid = Cloid::new(u128::from(nonce));
     println!("\nsubmitting to {}/exchange …", network.rest_url());
     let response =
         place_order(&wallet, network, instrument.asset().index(), is_buy, px, sz, true, Tif::Ioc, cloid, nonce).await?;

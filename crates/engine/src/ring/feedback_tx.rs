@@ -6,7 +6,7 @@ use rtrb::Producer;
 use venue::EngineFeedback;
 
 /// The producer side of the feedback ring: [`EngineFeedback`] flowing control plane → engine, so
-/// the spinner folds venue rejections (OMS §6) and authoritative inventory (MM_SKEW_HANDOFF
+/// the spinner folds venue rejections (OMS §6) and authoritative inventory (`MM_SKEW_HANDOFF`
 /// Feature A) into the pipeline.
 pub struct FeedbackTx(Producer<EngineFeedback>);
 

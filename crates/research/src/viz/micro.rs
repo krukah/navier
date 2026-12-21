@@ -24,7 +24,7 @@ impl Figure for Micro {
         let (lo, hi) = window(d, 600.min(d.len()));
         let span = hi - lo;
         let cut = lo + ((span as f64 * reveal) as usize).clamp(2, span);
-        let (px, pw) = (78.0, W as f64 - 120.0);
+        let (px, pw) = (78.0, f64::from(W) - 120.0);
         let g: Vec<f64> = (lo..hi).map(|i| d.micro()[i] - d.mid()[i]).collect();
         let m = percentile(&g, 2.0).abs().max(percentile(&g, 98.0).abs()).max(1e-3);
         let pad = 2.0 * m * 0.18;

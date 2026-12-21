@@ -47,7 +47,7 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
                     .next()
                     .as_deref()
                     .and_then(|s| s.parse().ok())
-                    .context("--collateral expects a USD number")?
+                    .context("--collateral expects a USD number")?;
             }
             other => bail!("unknown backtest flag {other:?}"),
         }
@@ -55,7 +55,7 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
 
     let universe = configured_universe(network).await?;
     let config = Calibration::load("config/calibration.toml")?.to_substrate_config(&universe);
-    let assets: Vec<AssetId> = universe.instruments().iter().map(|i| i.asset()).collect();
+    let assets: Vec<AssetId> = universe.instruments().iter().map(base::Instrument::asset).collect();
 
     // Placeholder ladder + risk/budget/oms — proves the loop, not a calibrated strategy.
     let px = |v: f64| Pxx::from_mantissa((v * 1e8) as i64);

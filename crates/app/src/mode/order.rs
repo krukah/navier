@@ -48,15 +48,12 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
         .context("coin not in universe")?;
 
     // Use the explicit limit when given; otherwise cross the mid by `slippage` for a marketable IOC.
-    let raw_px = match flag_value(&args, "--px") {
-        Some(px) => px.parse().context("--px must be a number")?,
-        None => {
-            let mid = *all_mids(&info_url)
-                .await?
-                .get(&coin)
-                .context("coin mid missing from allMids")?;
-            if is_buy { mid * (1.0 + slippage) } else { mid * (1.0 - slippage) }
-        }
+    let raw_px = if let Some(px) = flag_value(&args, "--px") { px.parse().context("--px must be a number")? } else {
+        let mid = *all_mids(&info_url)
+            .await?
+            .get(&coin)
+            .context("coin mid missing from allMids")?;
+        if is_buy { mid * (1.0 + slippage) } else { mid * (1.0 - slippage) }
     };
     // Round away from the cross (buy up, sell down) so a marketable limit still crosses.
     let px = if is_buy {
@@ -86,7 +83,7 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
 
     let wallet = AgentWallet::from_hex(&agent_key, network)?;
     let nonce = SystemWall.now_unix_ms().millis();
-    let cloid = Cloid::new(nonce as u128);
+    let cloid = Cloid::new(u128::from(nonce));
     println!("\nsubmitting to {}/exchange …", network.rest_url());
     let response =
         place_order(&wallet, network, instrument.asset().index(), is_buy, px, sz, reduce_only, tif, cloid, nonce)

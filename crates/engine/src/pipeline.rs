@@ -90,7 +90,7 @@ where
 
     /// Believed inventory position for `asset` (zero if unseen) — exposed for inspection.
     pub fn position(&self, asset: AssetId) -> SignedQty {
-        self.inventories.get(&asset).map_or(SignedQty::zero(), |i| i.position())
+        self.inventories.get(&asset).map_or(SignedQty::zero(), strategy::Inventory::position)
     }
 
     /// Run one engine iteration over `events` at engine time `now`: stages 1–8 of RUNTIME §3.
@@ -104,7 +104,7 @@ where
         let snapshot = Snapshot::new(&fair, now).with_features(&features);
         let view = InventoryView::new(&inventory);
         self.intents.clear();
-        for strategy in self.strategies.iter_mut() {
+        for strategy in &mut self.strategies {
             strategy.on_features(&snapshot, &view, &mut self.intents);
         }
         let targets = self.allocator.compose(&self.intents, &self.budget);
@@ -121,7 +121,7 @@ where
     /// Overwrite the believed inventory for `asset` with the authoritative `position` from the
     /// control plane's `clearinghouseState` poll (looped in via the feedback ring). This is the
     /// source of truth — it seeds inventory at startup and corrects any drift the low-latency
-    /// fill-fold accrued across a reconnect (MM_SKEW_HANDOFF Feature A). `basis` is preserved
+    /// fill-fold accrued across a reconnect (`MM_SKEW_HANDOFF` Feature A). `basis` is preserved
     /// (not needed for linear skew); the per-fill fold keeps running between polls.
     pub fn set_inventory(&mut self, asset: AssetId, position: SignedQty) {
         let entry = self.inventories.entry(asset).or_default();

@@ -50,13 +50,13 @@ fn mid_series(recs: &[&Record]) -> Vec<f64> {
         match r {
             Record::Bbo(b) => {
                 if let (Some(bid), Some(ask)) = (b.bid(), b.ask()) {
-                    mids.push((bid.price().as_f64() + ask.price().as_f64()) / 2.0);
+                    mids.push(f64::midpoint(bid.price().as_f64(), ask.price().as_f64()));
                 }
             }
             Record::Snapshot(s) if !s.bids().is_empty() && !s.asks().is_empty() => {
                 let bid = s.bids().iter().map(|l| l.price().as_f64()).fold(f64::MIN, f64::max);
                 let ask = s.asks().iter().map(|l| l.price().as_f64()).fold(f64::MAX, f64::min);
-                mids.push((bid + ask) / 2.0);
+                mids.push(f64::midpoint(bid, ask));
             }
             _ => {}
         }

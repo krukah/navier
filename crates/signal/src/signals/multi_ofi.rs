@@ -16,8 +16,8 @@ fn units(mantissa: f64) -> f64 {
 fn contribution(prior: Option<&Level>, cur: Option<&Level>, bid: bool) -> i128 {
     let mantissa = match (prior, cur) {
         (Some(p), Some(c)) => {
-            let (pp, pq) = (p.price(), p.qty().mantissa() as i128);
-            let (cp, cq) = (c.price(), c.qty().mantissa() as i128);
+            let (pp, pq) = (p.price(), i128::from(p.qty().mantissa()));
+            let (cp, cq) = (c.price(), i128::from(c.qty().mantissa()));
             if cp == pp {
                 cq - pq
             } else if (cp > pp) == bid {
@@ -26,8 +26,8 @@ fn contribution(prior: Option<&Level>, cur: Option<&Level>, bid: bool) -> i128 {
                 -pq // moved away → queue pulled
             }
         }
-        (None, Some(c)) => c.qty().mantissa() as i128, // level appeared (book grew)
-        (Some(p), None) => -(p.qty().mantissa() as i128), // level disappeared (book shrank)
+        (None, Some(c)) => i128::from(c.qty().mantissa()), // level appeared (book grew)
+        (Some(p), None) => -i128::from(p.qty().mantissa()), // level disappeared (book shrank)
         (None, None) => 0,
     };
     if bid { mantissa } else { -mantissa }

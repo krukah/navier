@@ -4,12 +4,12 @@ use std::io::{Read, Write};
 
 use base::{MonoInstant, WallMs};
 
-use crate::journal::{FORMAT_VERSION, MAGIC, read_array};
+use crate::journal::{FORMAT_VERSION, MAGIC, ReadExt};
 use crate::record_error::RecordError;
 
 /// The opener of every journal segment: format version plus the monotonic/wall anchor
 /// pair that lets a reader convert monotonic deltas to absolute time. Instrument set and
-/// content hash are deferred (RESEARCH §1.3, TODO).
+/// content hash are not yet recorded.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SegmentHeader {
     version: u16,
@@ -61,12 +61,12 @@ impl SegmentHeader {
         if magic != MAGIC {
             return Err(RecordError::BadMagic);
         }
-        let version = u16::from_le_bytes(read_array(r)?);
+        let version = u16::from_le_bytes(r.read_fixed()?);
         if version != FORMAT_VERSION {
             return Err(RecordError::UnsupportedVersion(version));
         }
-        let mono = MonoInstant::new(u64::from_le_bytes(read_array(r)?));
-        let wall = WallMs::new(u64::from_le_bytes(read_array(r)?));
+        let mono = MonoInstant::new(u64::from_le_bytes(r.read_fixed()?));
+        let wall = WallMs::new(u64::from_le_bytes(r.read_fixed()?));
         Ok(Self {
             version,
             mono_anchor: mono,

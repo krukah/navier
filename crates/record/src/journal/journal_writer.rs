@@ -23,7 +23,8 @@ where
 
     /// Append one framed record: `[u32 len][u8 tag][u8 version][payload]`.
     pub fn append(&mut self, tag: u8, version: u8, payload: &[u8]) -> Result<(), RecordError> {
-        self.inner.write_all(&(payload.len() as u32).to_le_bytes())?;
+        let len = u32::try_from(payload.len()).map_err(|_| RecordError::FrameTooLarge(payload.len()))?;
+        self.inner.write_all(&len.to_le_bytes())?;
         self.inner.write_all(&[tag, version])?;
         self.inner.write_all(payload)?;
         Ok(())

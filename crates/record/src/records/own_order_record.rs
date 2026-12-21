@@ -97,11 +97,13 @@ impl OwnOrderRecord {
     /// Decode from a payload body.
     pub fn decode(bytes: &[u8]) -> Option<Self> {
         let mut r = Reader::new(bytes);
+        let (stamps, asset, cloid) = (r.stamps()?, r.asset()?, r.cloid()?);
+        let (has_oid, oid) = (r.bool()?, r.oid()?);
         Some(Self {
-            stamps: r.stamps()?,
-            asset: r.asset()?,
-            cloid: r.cloid()?,
-            oid: r.opt_oid()?,
+            stamps,
+            asset,
+            cloid,
+            oid: has_oid.then_some(oid),
             status: OrderStatus::from_code(r.u8()?)?,
             side: r.side()?,
             exec: r.exec()?,

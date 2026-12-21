@@ -80,7 +80,8 @@ impl<'a> Writer<'a> {
     }
 
     pub(crate) fn levels(&mut self, ls: &[Level]) -> &mut Self {
-        ls.iter().fold(self.u16(ls.len() as u16), |w, l| w.level(*l))
+        let n = u16::try_from(ls.len()).expect("an L2 side holds far fewer than 65536 levels");
+        ls.iter().fold(self.u16(n), |w, l| w.level(*l))
     }
 
     pub(crate) fn stamps(&mut self, s: Stamps) -> &mut Self {

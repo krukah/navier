@@ -64,11 +64,14 @@ impl BboRecord {
     /// Decode from a payload body.
     pub fn decode(bytes: &[u8]) -> Option<Self> {
         let mut r = Reader::new(bytes);
+        let (stamps, asset) = (r.stamps()?, r.asset()?);
+        let (has_bid, bid) = (r.bool()?, r.level()?);
+        let (has_ask, ask) = (r.bool()?, r.level()?);
         Some(Self {
-            stamps: r.stamps()?,
-            asset: r.asset()?,
-            bid: r.opt_level()?,
-            ask: r.opt_level()?,
+            stamps,
+            asset,
+            bid: has_bid.then_some(bid),
+            ask: has_ask.then_some(ask),
         })
     }
 }

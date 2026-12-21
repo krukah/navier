@@ -1,5 +1,5 @@
 //! The recorder drain: maps normalized `MarketEvent`s onto journal frames. Consumes the
-//! event stream off the hot path (a control-plane / low-priority drain — RESEARCH §1) and
+//! event stream off the hot path (a control-plane / low-priority drain) and
 //! never perturbs the engine. Events the read path does not yet produce are ignored.
 
 use std::io::Write;

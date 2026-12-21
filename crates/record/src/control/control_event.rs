@@ -1,6 +1,6 @@
-//! A control-plane state transition worth recording (RESEARCH §1.1).
+//! A control-plane state transition worth recording.
 
-/// A control-plane state transition worth recording (RESEARCH §1.1) so sim/post-mortem
+/// A control-plane state transition worth recording so sim/post-mortem
 /// know when we were blind or defensive.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ControlEvent {

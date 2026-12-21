@@ -3,20 +3,20 @@ mod journal_reader {
 
     use crate::{JournalReader, JournalWriter, RecordError, SegmentHeader, kind};
 
-    fn header() -> SegmentHeader {
-        SegmentHeader::new(MonoInstant::new(1_000), WallMs::new(1_700_000_000_000))
-    }
-
     #[test]
     fn header_and_frames_round_trip() {
         let mut buf = Vec::new();
-        let mut w = JournalWriter::create(&mut buf, header()).unwrap();
+        let mut w = JournalWriter::create(
+            &mut buf,
+            SegmentHeader::new(MonoInstant::new(1_000), WallMs::new(1_700_000_000_000)),
+        )
+        .unwrap();
         w.append(kind::TRADE, 1, b"hello").unwrap();
         w.append(kind::BBO, 2, b"").unwrap();
         w.append(kind::L2_SNAPSHOT, 1, &[0xde, 0xad, 0xbe, 0xef]).unwrap();
         w.flush().unwrap();
         let (got_header, mut r) = JournalReader::open(buf.as_slice()).unwrap();
-        assert_eq!(got_header, header());
+        assert_eq!(got_header, SegmentHeader::new(MonoInstant::new(1_000), WallMs::new(1_700_000_000_000)));
         let f0 = r.next_frame().unwrap().unwrap();
         assert_eq!((f0.tag(), f0.version(), f0.payload()), (kind::TRADE, 1, b"hello".as_slice()));
         let f1 = r.next_frame().unwrap().unwrap();
@@ -29,7 +29,11 @@ mod journal_reader {
     #[test]
     fn truncated_trailing_frame_reads_as_clean_end() {
         let mut buf = Vec::new();
-        let mut w = JournalWriter::create(&mut buf, header()).unwrap();
+        let mut w = JournalWriter::create(
+            &mut buf,
+            SegmentHeader::new(MonoInstant::new(1_000), WallMs::new(1_700_000_000_000)),
+        )
+        .unwrap();
         w.append(kind::TRADE, 1, b"intact").unwrap();
         w.flush().unwrap();
         // Append a half-written frame: length says 8 bytes, only 3 follow.
@@ -53,10 +57,6 @@ mod recorder {
 
     use crate::{JournalReader, Recorder, SegmentHeader, TradeRecord, kind};
 
-    fn header() -> SegmentHeader {
-        SegmentHeader::new(MonoInstant::new(0), WallMs::new(0))
-    }
-
     #[test]
     fn records_then_reads_back() {
         let snapshot = MarketEvent::L2Snapshot {
@@ -70,7 +70,7 @@ mod recorder {
             trade: Trade::new(AssetId::new(0), Side::Bid, Exec::new(Pxx::from_mantissa(100), Qty::from_mantissa(3))),
             t_mono: MonoInstant::new(2),
         };
-        let mut recorder = Recorder::new(Vec::new(), header()).unwrap();
+        let mut recorder = Recorder::new(Vec::new(), SegmentHeader::new(MonoInstant::new(0), WallMs::new(0))).unwrap();
         recorder.record(&snapshot, WallMs::new(9)).unwrap();
         recorder.record(&trade, WallMs::new(9)).unwrap();
         recorder.flush().unwrap();

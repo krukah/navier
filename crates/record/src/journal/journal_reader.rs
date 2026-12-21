@@ -3,13 +3,13 @@
 use std::io::Read;
 
 use crate::journal::Frame;
-use crate::journal::read_exact_opt;
+use crate::journal::ReadExt;
 use crate::record_error::RecordError;
 use crate::segment_header::SegmentHeader;
 
 /// Journal reader. Opens the segment header, then yields frames until clean (or
 /// truncated) end-of-stream — a truncated trailing frame (process killed mid-append)
-/// reads as clean end-of-stream rather than an error (RESEARCH §1.3).
+/// reads as clean end-of-stream rather than an error.
 pub struct JournalReader<R> {
     inner: R,
 }
@@ -34,11 +34,15 @@ where
             return Ok(None);
         };
         let mut payload = vec![0u8; len as usize];
-        if read_exact_opt(&mut self.inner, &mut payload)? { Ok(Some(Frame::new(head[0], head[1], payload))) } else { Ok(None) }
+        if self.inner.read_exact_opt(&mut payload)? {
+            Ok(Some(Frame::new(head[0], head[1], payload)))
+        } else {
+            Ok(None)
+        }
     }
 
     fn read_opt<const N: usize>(&mut self) -> Result<Option<[u8; N]>, RecordError> {
         let mut buf = [0u8; N];
-        Ok(read_exact_opt(&mut self.inner, &mut buf)?.then_some(buf))
+        Ok(self.inner.read_exact_opt(&mut buf)?.then_some(buf))
     }
 }

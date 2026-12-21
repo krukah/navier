@@ -7,8 +7,8 @@ use crate::journal::Writer;
 use crate::stamps::Stamps;
 
 /// A recorded fill of one of our orders ([`kind::OWN_FILL`](crate::kind::OWN_FILL)), from
-/// `userFills`. `fee` is a signed mantissa scaled by `10^SCALE_DECIMALS` (sign convention
-/// — maker rebate vs fee — is TODO-VERIFY, HYPERLIQUID §7).
+/// `userFills`. `fee` is a signed mantissa scaled by `10^SCALE_DECIMALS`; whether a maker rebate
+/// is negative is unverified against the venue.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct OwnFillRecord {
     stamps: Stamps,
@@ -62,7 +62,7 @@ impl OwnFillRecord {
         self.exec
     }
 
-    /// The fee paid (signed mantissa; sign convention TODO-VERIFY).
+    /// The fee paid (signed mantissa; sign convention unverified).
     pub fn fee(&self) -> i64 {
         self.fee
     }

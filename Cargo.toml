@@ -40,11 +40,9 @@ engine = { path = "crates/engine" }
 vitals = { path = "crates/vitals" }
 hyperliquid = { path = "crates/hyperliquid" }
 sim = { path = "crates/sim" }
-research = { path = "crates/research" }
 tui = { path = "crates/tui" }
 # Third-party.
 thiserror = "2"
-anyhow = "1"
 toml = "0.8"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

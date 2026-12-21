@@ -8,7 +8,6 @@ publish.workspace = true
 
 [dependencies]
 base = { workspace = true }
-signal = { workspace = true }
 
 [lints]
 workspace = true

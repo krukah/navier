@@ -1,4 +1,4 @@
-//! Wall-clock edge source (Unix ms), used only at the edge per CONVENTIONS §3.
+//! Wall-clock edge source (Unix ms), used only at the edge.
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -12,7 +12,7 @@ impl WallClock for SystemWall {
         WallMs::new(
             SystemTime::now()
                 .duration_since(UNIX_EPOCH)
-                .map_or(0, |d| d.as_millis() as u64),
+                .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX)),
         )
     }
 }

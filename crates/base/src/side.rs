@@ -1,7 +1,7 @@
 //! Order direction.
 
 /// Which side of the book. An enum, never a `bool` or a sign-carrying integer at API
-/// boundaries (CONVENTIONS §1). Maps to the order-wire `b` (isBuy) field.
+/// boundaries. Maps to the order-wire `b` (isBuy) field.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Side {
     /// Buy side / bid.
@@ -17,6 +17,7 @@ impl Side {
     }
 
     /// The opposing side.
+    #[must_use]
     pub fn opposite(self) -> Side {
         match self {
             Side::Bid => Side::Ask,
@@ -25,7 +26,7 @@ impl Side {
     }
 
     /// Position-direction sign: `+1.0` for [`Side::Bid`] (long), `−1.0` for [`Side::Ask`] (short).
-    /// For margin/PnL math off the order path (CONVENTIONS §5.2).
+    /// For margin/PnL math off the order path.
     pub fn sign(self) -> f64 {
         match self {
             Side::Bid => 1.0,

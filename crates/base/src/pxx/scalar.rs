@@ -1,34 +1,27 @@
 //! The venue-valid, tick-aware price newtype.
 //!
-//! The single most load-bearing convention in the codebase (CONVENTIONS §1): no `f64`
-//! ever represents a price on the order path. [`Pxx`] is an integer-mantissa fixed-
-//! point type, and venue rounding is enforced *in the constructor, exactly once* — float
-//! math is permitted only inside signal/strategy code and is converted via
-//! [`Instrument::price`](crate::Instrument::price) before any intent leaves a strategy.
+//! No `f64` ever represents a price on the order path: venue rounding happens in the
+//! constructor, exactly once, via [`Instrument::price`](crate::Instrument::price).
 
 use crate::error::CoreError;
-use crate::fixed::{Rounding, SCALE, SCALE_DECIMALS, parse_scaled, round_to_decimals, round_to_sig_figs};
+use crate::fixed::{Mantissa, Rounding};
 use crate::instrument::{Instrument, MAX_SIG_FIGS};
 
-/// A venue-valid, tick-aware price. Integer-mantissa fixed point; built from raw math via
-/// [`Instrument::price`](crate::Instrument::price), from a venue string via
-/// [`Pxx::from_decimal_str`], or directly via [`Pxx::from_mantissa`].
+/// A venue-valid, tick-aware price with an integer mantissa.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Pxx(i64);
 
 impl Pxx {
-    /// Normalize a venue decimal string (`px`) into a price, exactly. The venue already
-    /// sends venue-valid prices, so this parses without re-rounding (CONVENTIONS §1).
-    /// Rejects non-positive or malformed input.
+    /// Normalize a venue decimal string (`px`) exactly, without re-rounding. Rejects
+    /// non-positive or malformed input.
     pub fn from_decimal_str(s: &str) -> Result<Self, CoreError> {
-        match parse_scaled(s, SCALE_DECIMALS)? {
+        match Mantissa::parse(s)? {
             m if m > 0 => Ok(Pxx(m)),
-            m => Err(CoreError::InvalidPrice(m as f64 / SCALE as f64)),
+            m => Err(CoreError::InvalidPrice(Mantissa::new(m).as_f64())),
         }
     }
 
-    /// Construct directly from a mantissa scaled by `10^SCALE_DECIMALS`. For
-    /// deserialization / venue normalization where the value is already venue-valid.
+    /// Construct directly from a mantissa scaled by `10^SCALE_DECIMALS`, already venue-valid.
     pub const fn from_mantissa(mantissa: i64) -> Self {
         Pxx(mantissa)
     }
@@ -38,34 +31,28 @@ impl Pxx {
         self.0
     }
 
-    /// Lossy conversion to `f64`, for signal math and display only — never for the
-    /// order path.
+    /// Lossy conversion to `f64`, for signal math and display only — never the order path.
     pub fn as_f64(self) -> f64 {
-        self.mantissa() as f64 / SCALE as f64
+        Mantissa::new(self.mantissa()).as_f64()
     }
 
-    /// Round `raw` to venue validity for `inst`: at most `MAX_DECIMALS - szDecimals`
-    /// decimal places **and**, for non-integer prices, at most [`MAX_SIG_FIGS`]
-    /// significant figures. Rounding happens here and nowhere else (CONVENTIONS §1).
-    /// Reached via [`Instrument::price`](crate::Instrument::price).
-    ///
-    /// Note (Phase-0, provisional): precision handling is `f64`-based; exact `MAX_DECIMALS`
-    /// perp edge cases are TODO-VERIFY against the live SDK (`docs/venue/HYPERLIQUID.md`).
+    /// Round `raw` to venue validity for `inst`: at most `MAX_DECIMALS - szDecimals` places and,
+    /// for non-integers, at most [`MAX_SIG_FIGS`] significant figures. Precision handling is
+    /// `f64`-based; exact `MAX_DECIMALS` edge cases are unverified against the live SDK.
     pub(crate) fn round(raw: f64, inst: &Instrument, mode: Rounding) -> Result<Self, CoreError> {
         if !raw.is_finite() || raw <= 0.0 {
             return Err(CoreError::InvalidPrice(raw));
         }
-        let max_decimals = inst.max_price_decimals() as i32;
-        let mut v = round_to_decimals(raw, max_decimals, mode);
-        // Integer prices are always venue-valid regardless of significant figures; only
-        // non-integers are constrained to MAX_SIG_FIGS.
+        let max_decimals = i32::try_from(inst.max_price_decimals()).unwrap_or(i32::MAX);
+        let mut v = mode.to_decimals(raw, max_decimals);
+        // Integer prices are venue-valid at any significant figures; only non-integers are capped.
         if v.fract() != 0.0 {
-            v = round_to_sig_figs(v, MAX_SIG_FIGS, mode);
-            v = round_to_decimals(v, max_decimals, mode);
+            v = mode.to_sig_figs(v, MAX_SIG_FIGS);
+            v = mode.to_decimals(v, max_decimals);
         }
-        match (v * SCALE as f64).round() as i64 {
-            mantissa if mantissa <= 0 => Err(CoreError::InvalidPrice(raw)),
-            mantissa => Ok(Pxx(mantissa)),
+        match Mantissa::round(v) {
+            Some(mantissa) if mantissa > 0 => Ok(Pxx(mantissa)),
+            _ => Err(CoreError::InvalidPrice(raw)),
         }
     }
 }

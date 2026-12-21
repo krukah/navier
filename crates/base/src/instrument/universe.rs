@@ -1,5 +1,5 @@
 //! The tradable instrument set: config-driven, validated against the venue `meta` at
-//! startup (ADR-0005). Resolves `coin → AssetId` for the WS reader and names assets back
+//! startup. Resolves `coin → AssetId` for the WS reader and names assets back
 //! for display/telemetry. Small (a curated handful), so lookups scan.
 
 use crate::instrument::{AssetId, Instrument};

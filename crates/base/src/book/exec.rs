@@ -1,7 +1,6 @@
 //! A price paired with a size for an execution, fill, or order line — distinct from a
 //! resting book rung ([`Level`](crate::book::Level)). Same shape, different meaning: a
-//! `Level` is aggregated depth at a price; an `Exec` is a single traded/quoted quantity
-//! (CONVENTIONS §10, "Types are all you need").
+//! `Level` is aggregated depth at a price; an `Exec` is a single traded/quoted quantity.
 
 use crate::book::Priced;
 use crate::pxx::Pxx;

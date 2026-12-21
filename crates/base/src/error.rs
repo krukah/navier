@@ -1,11 +1,9 @@
-//! The crate-level typed error (CONVENTIONS §2: library crates return `thiserror`
-//! errors, never `anyhow`, never stringly-typed errors across a boundary).
+//! The crate-level typed error.
 
 /// Errors produced when constructing `base` value types from raw math.
 ///
-/// These are the type-level guards that make venue rounding rules and the `$10`
-/// min-notional *unrepresentable-when-wrong* rather than asserted at the wire
-/// (CONVENTIONS §1).
+/// These guards make venue rounding rules and the `$10` min-notional unrepresentable-when-wrong
+/// rather than asserted at the wire.
 #[derive(thiserror::Error, Debug, Clone, PartialEq)]
 pub enum CoreError {
     /// A price was not finite, or was not strictly positive.
@@ -25,8 +23,18 @@ pub enum CoreError {
         min: f64,
     },
 
-    /// A venue decimal string could not be parsed exactly into a fixed-point mantissa
-    /// (malformed, too many fractional digits, or out of range).
-    #[error("malformed decimal string: {0:?}")]
-    MalformedDecimal(String),
+    /// A venue decimal string held something other than digits around one point.
+    #[error("malformed decimal string")]
+    MalformedDecimal,
+
+    /// A venue decimal string carried more fractional digits than the mantissa holds.
+    #[error("decimal string has {digits} fractional digits; the mantissa holds 8")]
+    ExcessDecimals {
+        /// The fractional digits the string carried.
+        digits: usize,
+    },
+
+    /// A venue decimal string's value does not fit the mantissa.
+    #[error("decimal string overflows the fixed-point mantissa")]
+    DecimalOverflow,
 }

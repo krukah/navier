@@ -5,11 +5,9 @@ use crate::pxx::Pxx;
 use crate::qty::Qty;
 
 /// The one read interface over a `(price, size)` carrier — an order line ([`Exec`](crate::Exec))
-/// or a book rung ([`Level`](crate::Level)). `notional` (`price · qty`) is defined once, here, so
-/// neither carrier restates the formula. A vocabulary trait, not a policy seam: it unifies how
-/// price and size are read, it does not swap behavior. Implemented by the two leaves; a carrier
-/// that holds one of them (e.g. `TargetLevel`) reads through it rather than implementing it, until
-/// a generic consumer needs the bound.
+/// or a book rung ([`Level`](crate::Level)) — so `notional` is defined once. A vocabulary trait,
+/// not a policy seam; a carrier holding one of them (e.g. `TargetLevel`) reads through it rather
+/// than implementing it until a generic consumer needs the bound.
 pub trait Priced: Copy {
     /// The price.
     fn pxx(self) -> Pxx;

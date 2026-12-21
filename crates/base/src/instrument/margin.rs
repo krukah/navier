@@ -1,5 +1,5 @@
 //! Per-asset margin tiers: max leverage steps down as position notional grows. Sourced from the
-//! HL `meta` `marginTables` at startup (ADR-0005), keyed onto each [`Instrument`].
+//! venue `meta` `marginTables` at startup, keyed onto each [`Instrument`].
 //!
 //! [`Instrument`]: crate::instrument::Instrument
 

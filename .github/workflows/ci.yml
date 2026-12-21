@@ -131,8 +131,8 @@ jobs:
       # must match its source, so a stale dashboards/*.json fails the build.
       - name: Install Jsonnet
         run: |
-          go install github.com/google/go-jsonnet/cmd/jsonnet@latest
-          go install github.com/jsonnet-bundler/jsonnet-bundler/cmd/jb@latest
+          go install github.com/google/go-jsonnet/cmd/jsonnet@v0.22.0
+          go install github.com/jsonnet-bundler/jsonnet-bundler/cmd/jb@v0.6.0
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
       - name: Check Dashboards Are Up to Date
         run: |

@@ -1,4 +1,4 @@
-//! Hourly funding accrual on the oracle price (RESEARCH §3.1, CLAUDE.md §5.5).
+//! Hourly funding accrual on the oracle price (RESEARCH §3.1, HYPERLIQUID §8).
 
 use base::{Pxx, SCALE_DECIMALS, SignedQty};
 

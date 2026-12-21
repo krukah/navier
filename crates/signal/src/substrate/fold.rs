@@ -117,7 +117,7 @@ where
         s.vpin.update(exec.price(), exec.qty());
     }
 
-    /// Update `asset`'s funding context (oracle/mark kept distinct, CLAUDE.md §5.5).
+    /// Update `asset`'s funding context (oracle/mark kept distinct, HYPERLIQUID §8).
     pub fn apply_funding(&mut self, asset: AssetId, oracle: Pxx, mark: Pxx, rate: i64) {
         self.signals(asset).funding = Some(Funding::new(oracle, mark, rate));
     }

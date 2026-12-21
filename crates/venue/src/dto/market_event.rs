@@ -44,7 +44,7 @@ pub enum MarketEvent {
         t_mono: MonoInstant,
     },
     /// Funding / asset-context update. Mark, oracle, and funding kept distinct — never
-    /// conflated (CLAUDE.md §5.5). Funding is the hourly rate on the oracle price.
+    /// conflated (HYPERLIQUID §8). Funding is the hourly rate on the oracle price.
     FundingCtx {
         /// Instrument.
         asset: AssetId,

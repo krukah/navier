@@ -3,7 +3,7 @@
 use base::{AssetId, Cloid, Exec, Side};
 
 /// A single new resting order to place. Quoted post-only (`Alo`) by construction; the
-/// `maker_only` invariant lives upstream in the intent/target-book (CLAUDE.md §5.4).
+/// `maker_only` invariant lives upstream in the intent/target-book (CONVENTIONS §9).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PlaceOrder {
     /// Instrument.

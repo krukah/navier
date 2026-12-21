@@ -4,7 +4,7 @@ use base::{Pxx, SCALE_DECIMALS};
 
 /// The read-only funding feature for one instrument (SIGNALS §7). Carries what the snapshot
 /// _holds_; the carry math itself is CARRY's (FUNDING_CARRY.md). Mark and oracle are kept
-/// distinct and never conflated (CLAUDE.md §5.5): funding is **hourly on the oracle price**,
+/// distinct and never conflated (HYPERLIQUID §8): funding is **hourly on the oracle price**,
 /// `F > 0 ⇒ longs pay shorts`. Mirrors the recorded `asset_ctx` fields, so the live feature
 /// and the Python research view are the same values.
 ///

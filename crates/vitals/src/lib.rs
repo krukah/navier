@@ -5,8 +5,8 @@
 //! 1. **Control plane** — structured [`tracing`] logs + the [`metrics`] facade, exported
 //!    over a Prometheus scrape endpoint. Library crates call the typed helpers in
 //!    [`metrics`] (this module's [`mod@metrics`]); they never write a raw metric string,
-//!    so names can't drift and cardinality stays bounded (rbp's central-registry
-//!    discipline, expressed over the facade navier chose).
+//!    so names can't drift and cardinality stays bounded (a central registry, expressed
+//!    over the facade navier chose).
 //! 2. **Hot path** — the engine spin loop must never call a `tracing`/`metrics` macro
 //!    (alloc/lock/syscall free, §3). Its only telemetry act is a wait-free
 //!    [`SampleTx::push`] of an [`IterSample`] onto an SPSC ring; a low-priority [`Drain`]
@@ -71,8 +71,7 @@ impl Config {
 /// `OTEL_EXPORTER_OTLP_ENDPOINT` is set) and, when `config.metrics_addr` is set, the Prometheus
 /// recorder + scrape endpoint. Must be called inside a tokio runtime when a metrics address is
 /// given (the scrape listener spawns a task) or OTLP traces are enabled (the batch span
-/// processor spawns a task). Hold the returned guard for the process lifetime — mirrors rbp's
-/// `TelemetryGuard`.
+/// processor spawns a task). Hold the returned guard for the process lifetime.
 pub fn init(config: Config) -> Guard {
     logs(config.format);
     if let Some(addr) = config.metrics_addr {

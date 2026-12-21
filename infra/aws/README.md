@@ -6,12 +6,12 @@ credentials, no live AWS until Phase 4 (ADR-0004 SKETCH discipline, ADR-0007, an
 [ROADMAP](../../docs/ROADMAP.md)). navier is read-only through Phase 1 and sends no orders until
 Phase 3+; building cloud IaC for it earlier would be premature, so the scaffold stays un-applied.
 
-It mirrors the sibling `rbp` repo's `infra/pulumi`: Pulumi + TypeScript, **state in S3 + KMS**.
+Pulumi + TypeScript, **state in S3 + KMS**.
 Deployment region is **`ap-northeast-1`** (Tokyo, near HL validators —
-[CLAUDE.md](../../CLAUDE.md) §2). State + secrets-provider wiring is documented in
+[README](../../README.md)). State + secrets-provider wiring is documented in
 [`pulumi/Pulumi.yaml`](./pulumi/Pulumi.yaml).
 
-## Modules (under `pulumi/`, mirroring rbp/infra/pulumi)
+## Modules (under `pulumi/`)
 
 | Module | Purpose |
 | --- | --- |
@@ -32,8 +32,8 @@ call sites and the same dashboard JSON are reused verbatim; only the exporter ch
 - Enable the `vitals` **`otlp` feature** ([crates/vitals/src/otlp.rs](../../crates/vitals/src/otlp.rs))
   so metrics/spans ship over OTLP to the ADOT sidecar at `OTEL_EXPORTER_OTLP_ENDPOINT` instead of
   (or alongside) the local Prometheus scrape endpoint. That module is a documented stub today;
-  implement it mirroring `rbp/crates/telemetry` (`install_meter`, the `PeriodicReader`, the
-  resource attributes).
+  implement it with an OTLP meter (`install_meter`, the `PeriodicReader`, the resource
+  attributes).
 
 ## No-deploy discipline
 

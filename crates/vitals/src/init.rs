@@ -3,7 +3,7 @@
 //! Structured events go to **stderr**, never stdout — `app` writes data (the signal CSV,
 //! the tape, the backtest report) to stdout, and a log line on stdout would corrupt it.
 //! Level is governed by `RUST_LOG` (default `info`); format is JSON for prod ingestion,
-//! pretty for a dev TTY. Mirrors rbp's `telemetry::init` (`.with_writer(std::io::stderr)`).
+//! pretty for a dev TTY.
 
 use std::io::IsTerminal;
 

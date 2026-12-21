@@ -2,7 +2,7 @@
 
 > Canon: [HYPERLIQUID.md](./HYPERLIQUID.md) is the authoritative wire spec (§4 signing, §5 action catalog,
 > §6 order params, §10 scheduleCancel). [ROADMAP.md](../ROADMAP.md) Phase 3 and [BUILD.md](../BUILD.md)
-> Phase 6 gate this work. CLAUDE.md §5.4 is the binding wire-correctness summary. This doc is the
+> Phase 6 gate this work. [CONVENTIONS](../CONVENTIONS.md) §9 is the binding wire-correctness summary. This doc is the
 > **execution plan** for the `hyperliquid` write path — the sub-tasks, file layout, test strategy, and the
 > TODO-VERIFY checklist — not new canon.
 
@@ -14,7 +14,7 @@ Python SDK before it ships.
 
 ## Latency frame
 
-Unchanged (§2 of CLAUDE.md): RTT dominates the wire. The write path optimizes for **determinism, reliability,
+Unchanged (see the [README](../../README.md)): RTT dominates the wire. The write path optimizes for **determinism, reliability,
 and headroom** — send over WS `post` (skip per-action TLS), batch requotes via `batchModify`, never pay taker,
 bound exposure with `scheduleCancel`. Signing is CPU-only (msgpack + keccak + secp256k1); the network send is
 async on the control plane. Neither is a tick-to-trade race.

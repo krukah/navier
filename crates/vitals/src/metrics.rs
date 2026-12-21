@@ -3,7 +3,7 @@
 //! This module is the **single source of truth** for metric names and labels. Emitting
 //! crates call these helpers, never `metrics::counter!("...")` with a raw string, so a typo
 //! can't mint a phantom series and per-request identifiers can't sneak into a label and blow
-//! up cardinality. It is navier's analogue of rbp's central `Handles` registry, expressed
+//! up cardinality. It is a central `Handles` registry, expressed
 //! over the `metrics`-rs facade navier chose (CONVENTIONS §5).
 //!
 //! All names are `navier_`-prefixed. When no recorder is installed (offline subcommands,

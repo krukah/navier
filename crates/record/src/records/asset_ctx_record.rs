@@ -7,7 +7,7 @@ use crate::journal::Writer;
 use crate::stamps::Stamps;
 
 /// A recorded funding / asset-context update ([`kind::ASSET_CTX`](crate::kind::ASSET_CTX)).
-/// Keeps mark, oracle, and funding distinct — never conflated (CLAUDE.md §5.5). `funding`
+/// Keeps mark, oracle, and funding distinct — never conflated (HYPERLIQUID §8). `funding`
 /// is the hourly rate as a signed mantissa scaled by `10^SCALE_DECIMALS`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AssetCtxRecord {

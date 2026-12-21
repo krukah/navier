@@ -2,7 +2,7 @@
 
 use serde::Deserialize;
 
-/// One own fill from the `userFills` channel. navier always quotes with a `cloid` (CLAUDE §5.4),
+/// One own fill from the `userFills` channel. navier always quotes with a `cloid` (CONVENTIONS §9),
 /// so our fills carry it back; `side` is the resting side (`"B"`/`"A"`). Field set verified against
 /// a live testnet `userFills` frame; `rename_all = "camelCase"` maps `closedPnl`/`feeToken`/… and
 /// `deny_unknown_fields` makes a new venue field a loud parse error rather than a silent drop.

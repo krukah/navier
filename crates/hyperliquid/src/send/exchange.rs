@@ -12,7 +12,7 @@ use crate::Signature;
 /// A signed exchange action ready for the wire (HYPERLIQUID §5): the action, its nonce, the
 /// `{r,s,v}` signature, and the optional `vaultAddress`/`expiresAfter`. Serializes to the JSON the
 /// `/exchange` endpoint takes — and the WS `post` payload wraps (`post_request`). Built once on the
-/// control plane; the engine never constructs wire JSON (CLAUDE §5.4).
+/// control plane; the engine never constructs wire JSON (CONVENTIONS §9).
 #[derive(Clone, Debug, Serialize)]
 pub struct ExchangeRequest {
     action: L1Action,

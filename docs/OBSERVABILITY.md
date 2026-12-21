@@ -1,7 +1,7 @@
 # Observability
 
 How navier watches itself. The mission is to **never stall, reconnect cleanly, keep the tail
-tight** ([CLAUDE.md](../CLAUDE.md) §2) — none of which is real until it is measured. This doc is
+tight** ([README](../README.md)) — none of which is real until it is measured. This doc is
 the contract for that measurement: what we emit, from where, how it leaves the box, and how to
 look at it. It realizes [CONVENTIONS](./CONVENTIONS.md) §5 and [RUNTIME](./RUNTIME.md) §10; the
 [`vitals`](../crates/vitals) crate is the implementation.
@@ -70,7 +70,7 @@ Emitting crates call the **typed helpers** in [`vitals::metrics`](../crates/vita
 — `vitals::metrics::ws_reconnect()`, `vitals::metrics::feed_event("trades")` — never the facade
 macros with a raw string. That module is the **single source of truth** for metric names and
 labels, so a typo can't mint a phantom series and a per-request id can't sneak into a label and
-blow up cardinality (rbp's central-registry discipline, over the facade navier chose). When no
+blow up cardinality (a central registry, over the facade navier chose). When no
 recorder is installed (offline subcommands, tests) every helper is a silent no-op.
 
 The catalog (all `navier_`-prefixed) — the [CONVENTIONS](./CONVENTIONS.md) §5 mandatory surfaces:
@@ -158,7 +158,7 @@ Never edit JSON by hand or click-op in the UI — UI edits are discarded on the 
 
 ## 6. Deferred: AWS
 
-Deployment is consumer metal now, AWS `ap-northeast-1` later ([CLAUDE.md](../CLAUDE.md) §2); live
+Deployment is consumer metal now, AWS `ap-northeast-1` later ([README](../README.md)); live
 observability infra is a Phase-4 deliverable ([ROADMAP](./ROADMAP.md), ADR-0007).
 
 **arm64 everywhere (ADR-0008).** The deploy target is AWS Graviton (Fargate ARM64); the dev metal
@@ -176,7 +176,7 @@ The substrate swaps behind a seam; the instrumentation and dashboards do not cha
 - **Metrics stay scraped in both environments** — local Prometheus and the cloud ADOT collector's
   prometheus-receiver both scrape `/metrics`; no code fork. The ADOT collector is the unifying
   component, present locally and in AWS (ADR-0008).
-- The cloud topology mirrors the sibling `rbp` repo: an ADOT sidecar → AMP (managed Prometheus)
+- The cloud topology: an ADOT sidecar → AMP (managed Prometheus)
   + CloudWatch Logs + X-Ray (traces), dashboards in AMG (managed Grafana) reusing **the same
   compiled JSON** as the local stack (ADR-0007).
 - The Pulumi + TypeScript scaffold now **exists** under

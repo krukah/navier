@@ -20,7 +20,7 @@ use crate::translate;
 /// onto a bounded channel. The async transport task drains the channel and sends over WS `post` /
 /// REST (WP-8, needs a live endpoint). Keeping `submit` synchronous puts the only async↔sync seam
 /// at the channel: the caller never blocks on I/O and the network send stays fully off the decision
-/// path (CLAUDE §5.2). A full channel is backpressure — surfaced as [`VenueError::Transport`], which
+/// path (CONVENTIONS §3). A full channel is backpressure — surfaced as [`VenueError::Transport`], which
 /// [RISK](../../docs/RISK.md) reads as connectivity-degraded.
 ///
 /// `venue::OrderPlan` carries no `AssetId`, so the asset is resolved from the plan's order-bearing

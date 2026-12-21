@@ -1,7 +1,7 @@
 # infra
 
 Infrastructure-as-code for navier. **Local-first**: navier runs on the host (consumer metal,
-[CLAUDE.md](../CLAUDE.md) §2); the observability stack runs in Docker and scrapes/tails it. The
+[README](../README.md)); the observability stack runs in Docker and scrapes/tails it. The
 full contract is [docs/OBSERVABILITY.md](../docs/OBSERVABILITY.md); the settled decisions are
 ADR-0007 ([docs/DECISIONS.md](../docs/DECISIONS.md)).
 
@@ -54,7 +54,7 @@ provision (ADR-0007, [OBSERVABILITY](../docs/OBSERVABILITY.md) §5).
 ## Deferred: AWS
 
 [`aws/`](./aws) holds the AWS deployment + managed-observability IaC: **Pulumi + TypeScript**,
-state in S3 + KMS, region `ap-northeast-1`, mirroring the sibling `rbp` repo. The scaffold under
+state in S3 + KMS, region `ap-northeast-1`. The scaffold under
 [`aws/pulumi/`](./aws/pulumi) **compiles but is never applied** this pass — no `pulumi up` until
 Phase 4 (no live trader yet, ADR-0004 SKETCH discipline). See [`aws/README.md`](./aws/README.md).
 

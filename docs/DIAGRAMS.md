@@ -2,7 +2,7 @@
 
 The visual map of `navier`: how the crates layer, how one tick flows, where the trait seams
 are, and how the signal substrate composes. Prose specs live in the docs indexed by
-[`CLAUDE.md`](../CLAUDE.md) §4.2; this file is the picture. Keep it in sync when structure
+the [README](../README.md); this file is the picture. Keep it in sync when structure
 changes.
 
 ---
@@ -476,7 +476,7 @@ flowchart TD
 
 What §2 leaves off past the egress ring: how an `OrderPlan` becomes a signed, accepted exchange
 action. All of it is **`hyperliquid`-purple, off the hot path** — no thick borders here — and it is
-encoded once, against the wire (CLAUDE §5.4). The engine pushes a plan onto the **egress ring**
+encoded once, against the wire (CONVENTIONS §9). The engine pushes a plan onto the **egress ring**
 (`engine`-blue boundary, the handoff from the hot path); from there `translate` maps it to the
 `L1Action` catalog, `AgentWallet::sign_l1` produces the action hash (msgpack ++ nonce ++ vault ++
 expires → keccak) → phantom-agent EIP-712 digest → secp256k1 `{r,s,v}`, reading a strictly-increasing

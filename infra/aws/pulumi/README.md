@@ -1,6 +1,6 @@
 # infra/aws/pulumi — UNDEPLOYED SKETCH
 
-Pulumi + TypeScript IaC for the navier `ap-northeast-1` deployment. Mirrors `rbp/infra/pulumi`.
+Pulumi + TypeScript IaC for the navier `ap-northeast-1` deployment.
 
 > **DO NOT DEPLOY.** This is a typed, compiling SKETCH per ADR-0004. There is **no
 > `pulumi up` / `pulumi preview`** against any cloud until Phase 4 (live observability) lands

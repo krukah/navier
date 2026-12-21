@@ -1,4 +1,4 @@
-# Multi-stage build of the `navier` binary (docs/OBSERVABILITY.md §6, mirrors rbp/Dockerfile).
+# Multi-stage build of the `navier` binary (docs/OBSERVABILITY.md §6).
 # cargo-chef caches the dependency layer so a source-only change doesn't rebuild the world.
 # `research` (heavy duckdb/polars, offline-only) is a workspace member but NOT an `app` dependency,
 # so `-p app` never compiles it — the live image stays lean.

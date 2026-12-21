@@ -1,5 +1,5 @@
 //! Throwaway: connect to HL and print the first RAW json frame of each channel, so we can model
-//! the inbound WS DTOs against ground truth before turning on `deny_unknown_fields` (CLAUDE §5.4).
+//! the inbound WS DTOs against ground truth before turning on `deny_unknown_fields` (CONVENTIONS §9).
 //!
 //!   cargo run -p hyperliquid --example dump_frames -- [testnet|mainnet] [COIN] [0xUSER]
 //!

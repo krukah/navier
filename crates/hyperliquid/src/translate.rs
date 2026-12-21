@@ -17,7 +17,7 @@ use crate::wire_decimal;
 /// Map one instrument's [`OrderPlan`] into the HL [`L1Action`]s that realize it. The plan is
 /// already per-asset and grouped (cancels, then requotes, then places — OMS §4), so each venue
 /// action becomes exactly one signed L1 action; coalescing across instruments into the fewest
-/// signed sends is the action sender's job (WP-5). Quotes go out `Alo` (post-only, CLAUDE §5.4);
+/// signed sends is the action sender's job (WP-5). Quotes go out `Alo` (post-only, CONVENTIONS §9);
 /// requotes target the resting order **by cloid**, since the OMS works in cloid-space until
 /// reconciliation maps cloids to oids.
 pub fn translate(asset: AssetId, plan: &OrderPlan) -> Vec<L1Action> {

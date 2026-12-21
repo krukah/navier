@@ -5,7 +5,7 @@
 //! send, msgpack action hashing + phantom-agent EIP-712 signing with agent wallets,
 //! nonce management, `scheduleCancel`, asset-index/price-rounding, and normalization to
 //! `base` types. The one crate where wire correctness lives, encoded once
-//! (CONVENTIONS §9, CLAUDE.md §5.4); verified against the live Python SDK before each
+//! (CONVENTIONS §9); verified against the live Python SDK before each
 //! action is implemented.
 //!
 //! Read path (`ws`/`errors` facades): subscription messages, market-data frame parsing,

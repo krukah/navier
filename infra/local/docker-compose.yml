@@ -2,7 +2,7 @@
 #
 # navier runs on the HOST (consumer metal) and serves /metrics on 127.0.0.1:9100; this stack
 # runs in Docker, scrapes that endpoint, and tails the JSON logs. Mirrors the shape of
-# rbp/docker-compose.yml but is local-first (no cloud managed services).
+# is local-first (no cloud managed services).
 #
 #   mkdir -p logs                                              # navier's log sink (tailed below)
 #   docker compose -f infra/local/docker-compose.yml up -d

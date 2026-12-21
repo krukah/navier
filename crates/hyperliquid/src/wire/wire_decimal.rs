@@ -24,7 +24,7 @@ pub(crate) fn wire_decimal(mantissa: i64) -> String {
     }
 }
 
-/// Round a price mantissa to HL's **5 significant figures** (HYPERLIQUID §7.3, CLAUDE §5.1),
+/// Round a price mantissa to HL's **5 significant figures** (HYPERLIQUID §7.3, CONVENTIONS §1),
 /// directionally so a post-only quote never crosses from rounding: the magnitude rounds **down**
 /// for a bid and **up** for an ask. Integers and prices already within 5 sig figs are unchanged
 /// (rounding is idempotent). The per-asset `MAX_DECIMALS − szDecimals` decimal cap binds only for

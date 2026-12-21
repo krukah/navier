@@ -1,4 +1,4 @@
-//! Multi-level depth-weighted imbalance `I^(L)` (SIGNALS §3).
+//! Multi-level depth-weighted imbalance `I^(L)`.
 
 use base::Level;
 use book::Book;
@@ -6,7 +6,7 @@ use book::Book;
 use crate::stats::LevelWeights;
 
 /// The `L`-level depth-weighted imbalance `I^(L) = W_bid / (W_bid + W_ask)`, where
-/// `W_side = Σ_{ℓ=1..L} w_ℓ · V_side,ℓ` over the top `L` levels (SIGNALS §3). A distinct
+/// `W_side = Σ_{ℓ=1..L} w_ℓ · V_side,ℓ` over the top `L` levels. A distinct
 /// feature from best-level `I` — a book-pressure signal, **not** an alternate microprice (the
 /// `P_wmid` identity is best-level only). `None` on an empty book. Parameterized by an
 /// injected [`LevelWeights`] policy (the seam) and depth `L`.
@@ -25,7 +25,7 @@ where
     }
 
     /// `I^(L)` for the current book, or `None` when both sides weigh to zero (empty book).
-    /// Accumulates ascending from the touch (`ℓ = 1..L`), the pinned reduction order (§9.1).
+    /// Accumulates ascending from the touch (`ℓ = 1..L`), the pinned reduction order.
     pub fn of(&self, book: &Book) -> Option<f64> {
         let bid = self.weigh(book.bids());
         let ask = self.weigh(book.asks());

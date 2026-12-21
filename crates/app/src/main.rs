@@ -27,7 +27,7 @@ async fn main() -> Result<()> {
     // Structured logging for every subcommand (to stderr, so stdout stays clean for data
     // output). Live subcommands additionally serve the Prometheus endpoint (CONVENTIONS §5,
     // docs/OBSERVABILITY.md). The guard is held for the process lifetime.
-    let telemetry = vitals::init(vitals::Config::logs_only());
+    let telemetry = vitals::Guard::init(vitals::Config::logs_only());
     let mut args = std::env::args().skip(1);
     match args.next().as_deref() {
         Some("tape") => mode::tape::run(args.collect()).await,

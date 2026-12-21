@@ -1,97 +1,22 @@
-//! `vitals` — navier's observability foundation.
-//!
-//! Two telemetry tiers (CONVENTIONS §5, RUNTIME §10, `docs/OBSERVABILITY.md`):
-//!
-//! 1. **Control plane** — structured [`tracing`] logs + the [`metrics`] facade, exported
-//!    over a Prometheus scrape endpoint. Library crates call the typed helpers in
-//!    [`metrics`] (this module's [`mod@metrics`]); they never write a raw metric string,
-//!    so names can't drift and cardinality stays bounded (a central registry, expressed
-//!    over the facade navier chose).
-//! 2. **Hot path** — the engine spin loop must never call a `tracing`/`metrics` macro
-//!    (alloc/lock/syscall free, §3). Its only telemetry act is a wait-free
-//!    [`SampleTx::push`] of an [`IterSample`] onto an SPSC ring; a low-priority [`Drain`]
-//!    off the control plane folds those into HDR histograms (true p50/p99/p999) and
-//!    publishes them via the facade.
-//!
-//! Typical wiring (the composition root, `app`):
-//! ```ignore
-//! let _guard = vitals::init(vitals::Config::from_env());   // logs + (live) /metrics
-//! let (tx, rx) = vitals::telemetry_ring(4096);             // engine producer / drain consumer
-//! let mut drain = vitals::Drain::new(rx);                  // spawn on a low-priority task
-//! ```
+//! `vitals` — observability. The control plane logs through [`tracing`] and emits metrics through
+//! the typed [`Metrics`] catalog, scraped from a Prometheus endpoint. The hot path never calls a
+//! macro: it pushes an [`IterSample`] onto a wait-free ring that a low-priority [`Drain`] folds
+//! into HDR histograms. Wiring: `Guard::init(Config::from_env())`, `SampleTx::ring(4096)`,
+//! `Drain::new(rx)` on a low-priority task. See `docs/OBSERVABILITY.md`.
 
+mod config;
 mod export;
-mod init;
-pub mod metrics;
+mod format;
+mod guard;
+mod metrics;
 mod telemetry;
 
 #[cfg(test)]
 mod tests;
 
-use std::net::SocketAddr;
-
+pub use config::*;
 pub use export::*;
-pub use init::*;
+pub use format::*;
+pub use guard::*;
+pub use metrics::*;
 pub use telemetry::*;
-
-/// Telemetry configuration, resolved from the environment by the composition root.
-///
-/// `metrics_addr` is `Some` for the live/record/tape binaries (which serve a Prometheus
-/// scrape endpoint) and `None` for the offline subcommands (signals/replay/config), which
-/// only need logging.
-#[derive(Clone, Copy, Debug)]
-pub struct Config {
-    /// Log output format (pretty for a dev TTY, JSON for prod/ingestion).
-    pub format: Format,
-    /// Address to serve the Prometheus `/metrics` endpoint on, or `None` for logs-only.
-    pub metrics_addr: Option<SocketAddr>,
-}
-
-impl Config {
-    /// A logs-only configuration with the format auto-detected from the environment.
-    pub fn logs_only() -> Self {
-        Self {
-            format: Format::from_env(),
-            metrics_addr: None,
-        }
-    }
-
-    /// As [`Config::logs_only`], but also serve the Prometheus endpoint at `addr`.
-    pub fn with_metrics(addr: SocketAddr) -> Self {
-        Self {
-            format: Format::from_env(),
-            metrics_addr: Some(addr),
-        }
-    }
-}
-
-/// Install the telemetry stack and return a [`Guard`] that flushes on drop.
-///
-/// Installs the `tracing` subscriber (always; the OTLP span layer is composed in when
-/// `OTEL_EXPORTER_OTLP_ENDPOINT` is set) and, when `config.metrics_addr` is set, the Prometheus
-/// recorder + scrape endpoint. Must be called inside a tokio runtime when a metrics address is
-/// given (the scrape listener spawns a task) or OTLP traces are enabled (the batch span
-/// processor spawns a task). Hold the returned guard for the process lifetime.
-pub fn init(config: Config) -> Guard {
-    logs(config.format);
-    if let Some(addr) = config.metrics_addr {
-        serve(addr);
-    }
-    Guard { _private: () }
-}
-
-/// Telemetry lifetime handle. Hold it in `main` for the full binary lifetime; dropping it
-/// flushes any buffered exporters.
-///
-/// The pull-based Prometheus exporter has nothing to flush; the OTLP span exporter (when
-/// `OTEL_EXPORTER_OTLP_ENDPOINT` is set) buffers spans, so `Drop` shuts its provider down to
-/// flush them. A no-op when traces are off.
-pub struct Guard {
-    _private: (),
-}
-
-impl Drop for Guard {
-    fn drop(&mut self) {
-        export::flush();
-    }
-}

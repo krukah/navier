@@ -1,4 +1,4 @@
-//! Per-horizon realized volatility σ (SIGNALS §6).
+//! Per-horizon realized volatility σ.
 
 use base::MonoInstant;
 
@@ -7,10 +7,10 @@ use crate::stats::Horizon;
 use crate::stats::VolEstimator;
 
 /// Realized volatility per [`Horizon`], each its own [`VolEstimator`] fed the same mid
-/// log-returns (SIGNALS §6). Mids are sampled on each touch change; all horizons see the same
+/// log-returns. Mids are sampled on each touch change; all horizons see the same
 /// returns and differ only by their decay half-life. σ is exposed in **price units**
 /// (`√variance · mid`); sampling on mid (not microprice) is pinned so the microprice's
-/// imbalance adjustment is not fed back into its own vol estimate (§6.1).
+/// imbalance adjustment is not fed back into its own vol estimate.
 pub struct Sigma<E> {
     estimators: [E; 3],
     last_mid: Option<f64>,
@@ -58,7 +58,7 @@ where
 
 impl Sigma<EwmaVol> {
     /// The default EWMA σ with the per-horizon half-lives (nanoseconds): `Quote`, `Risk`,
-    /// `Carry` (SIGNALS §10 priors `10s` / `60s` / `1800s`).
+    /// `Carry` (priors `10s` / `60s` / `1800s`).
     pub fn ewma(quote: u64, risk: u64, carry: u64) -> Self {
         Self::new([EwmaVol::new(quote), EwmaVol::new(risk), EwmaVol::new(carry)])
     }

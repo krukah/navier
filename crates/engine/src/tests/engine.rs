@@ -1,37 +1,20 @@
-use base::{AssetId, Exec, Level, MonoInstant, Pxx, Qty, Side, WallMs};
+use base::{AssetId, MonoInstant, Side};
 use venue::{MarketEvent, Trade};
 
-use crate::{Engine, ingress};
-
-fn lvl(px: f64, sz: f64) -> Level {
-    Level::new(Pxx::from_mantissa((px * 1e8) as i64), Qty::from_mantissa((sz * 1e8) as i64))
-}
-
-fn exc(px: f64, sz: f64) -> Exec {
-    Exec::new(Pxx::from_mantissa((px * 1e8) as i64), Qty::from_mantissa((sz * 1e8) as i64))
-}
-
-fn snapshot(asset: u32, bid: f64, ask: f64) -> MarketEvent {
-    MarketEvent::L2Snapshot {
-        asset: AssetId::new(asset),
-        bids: vec![lvl(bid, 1.0)],
-        asks: vec![lvl(ask, 1.0)],
-        t_mono: MonoInstant::new(0),
-        t_wall: WallMs::new(0),
-    }
-}
+use super::fixture::Fixture;
+use crate::{Engine, IngressTx};
 
 #[test]
 fn drains_ring_and_reconstructs_book() {
-    let (mut tx, mut rx) = ingress(8);
+    let (mut tx, mut rx) = IngressTx::ring(8);
     let mut engine = Engine::new();
     // The control-plane sink shape: a closure that pushes onto the ring producer.
     let mut sink = |event| {
         tx.push(event).ok();
     };
-    sink(snapshot(0, 100.0, 101.0));
+    sink(Fixture::snapshot(0, 100.0, 101.0));
     sink(MarketEvent::Trade {
-        trade: Trade::new(AssetId::new(0), Side::Bid, exc(100.0, 1.0)),
+        trade: Trade::new(AssetId::new(0), Side::Bid, Fixture::exec(100.0, 1.0)),
         t_mono: MonoInstant::new(1),
     });
     assert_eq!(engine.drain(&mut rx), 2);
@@ -42,10 +25,10 @@ fn drains_ring_and_reconstructs_book() {
 
 #[test]
 fn later_snapshot_replaces_the_book() {
-    let (mut tx, mut rx) = ingress(8);
+    let (mut tx, mut rx) = IngressTx::ring(8);
     let mut engine = Engine::new();
-    tx.push(snapshot(2, 100.0, 101.0)).unwrap();
-    tx.push(snapshot(2, 200.0, 201.0)).unwrap();
+    tx.push(Fixture::snapshot(2, 100.0, 101.0)).unwrap();
+    tx.push(Fixture::snapshot(2, 200.0, 201.0)).unwrap();
     engine.drain(&mut rx);
     assert_eq!(
         engine
@@ -61,13 +44,13 @@ fn later_snapshot_replaces_the_book() {
 
 #[test]
 fn bbo_refreshes_the_touch_between_snapshots() {
-    let (mut tx, mut rx) = ingress(8);
+    let (mut tx, mut rx) = IngressTx::ring(8);
     let mut engine = Engine::new();
-    tx.push(snapshot(0, 100.0, 101.0)).unwrap();
+    tx.push(Fixture::snapshot(0, 100.0, 101.0)).unwrap();
     tx.push(MarketEvent::Bbo {
         asset: AssetId::new(0),
-        bid: Some(lvl(100.5, 2.0)),
-        ask: Some(lvl(101.0, 1.0)),
+        bid: Some(Fixture::lvl(100.5, 2.0)),
+        ask: Some(Fixture::lvl(101.0, 1.0)),
         t_mono: MonoInstant::new(1),
     })
     .unwrap();

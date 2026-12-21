@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::Result;
 use base::{AssetId, Clock};
-use engine::{Engine, ingress};
+use engine::{Engine, IngressTx};
 
 use crate::clock::MonoClock;
 use crate::session::{configured_universe, metrics_addr, spawn_reader, take_network};
@@ -16,9 +16,9 @@ use crate::session::{configured_universe, metrics_addr, spawn_reader, take_netwo
 pub(crate) async fn run(args: Vec<String>) -> Result<()> {
     let (network, rest) = take_network(args);
     let secs = rest.iter().find_map(|a| a.parse::<u64>().ok());
-    vitals::serve(metrics_addr());
+    vitals::Prometheus::serve(metrics_addr());
     let universe = configured_universe(network).await?;
-    let (mut tx, mut rx) = ingress(8192);
+    let (mut tx, mut rx) = IngressTx::ring(8192);
     spawn_reader(network, universe.clone(), move |event| {
         let _ = tx.push(event);
     });
@@ -29,7 +29,7 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
     // histograms and publishes p50/p99/p999 + ring occupancy through the metrics facade. This
     // is the read-only Phase-1 stand-in for the pinned spin loop's in-loop sample push.
     let clock = MonoClock::new();
-    let (mut samples, sample_rx) = vitals::telemetry_ring(4096);
+    let (mut samples, sample_rx) = vitals::SampleTx::ring(4096);
     tokio::spawn(async move {
         let mut drain = vitals::Drain::new(sample_rx);
         let mut collect = tokio::time::interval(Duration::from_millis(50));

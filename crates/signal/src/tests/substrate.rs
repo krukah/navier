@@ -1,18 +1,20 @@
-use base::{AssetId, Exec, Level, MonoInstant, Notional, Pxx, Qty, SCALE_DECIMALS, Side};
+use base::{AssetId, Exec, MonoInstant, Notional, Pxx, SCALE_DECIMALS, Side};
 
+use crate::tests::fixture::Fixture;
 use crate::{Substrate, SubstrateConfig};
-
-fn lvl(px: f64, sz: f64) -> Level {
-    Level::new(Pxx::from_mantissa((px * 1e8) as i64), Qty::from_mantissa((sz * 1e8) as i64))
-}
 
 const BTC: AssetId = AssetId::new(0);
 
 #[test]
 fn folds_a_session_into_the_feature_buffers() {
     let mut sub = Substrate::new(SubstrateConfig::default());
-    sub.apply_snapshot(BTC, &[lvl(100.0, 3.0)], &[lvl(100.5, 2.0)], MonoInstant::new(1));
-    sub.apply_trade(BTC, Side::Bid, Exec::new(lvl(100.5, 1.5).price(), lvl(100.5, 1.5).qty()), MonoInstant::new(2));
+    sub.apply_snapshot(BTC, &[Fixture::lvl(100.0, 3.0)], &[Fixture::lvl(100.5, 2.0)], MonoInstant::new(1));
+    sub.apply_trade(
+        BTC,
+        Side::Bid,
+        Exec::new(Fixture::lvl(100.5, 1.5).price(), Fixture::lvl(100.5, 1.5).qty()),
+        MonoInstant::new(2),
+    );
     sub.apply_funding(BTC, Pxx::from_mantissa(10_025_000_000), Pxx::from_mantissa(10_030_000_000), 1_250);
     let (fair, features) = sub.materialize(MonoInstant::new(3));
 
@@ -29,12 +31,12 @@ fn folds_a_session_into_the_feature_buffers() {
 fn apply_book_diffs_consecutive_snapshots_into_ofi() {
     let mut sub = Substrate::new(SubstrateConfig::default());
     // First snapshot only seeds the OFI baseline (contributes 0).
-    sub.apply_book(BTC, &[lvl(100.0, 5.0)], &[lvl(101.0, 3.0)], MonoInstant::new(1));
+    sub.apply_book(BTC, &[Fixture::lvl(100.0, 5.0)], &[Fixture::lvl(101.0, 3.0)], MonoInstant::new(1));
     let (_, f0) = sub.materialize(MonoInstant::new(1));
     assert!(f0[0].ofi().abs() <= 1e-9);
     // Next snapshot: best bid +3 at the same price ⇒ OFI flow +3 (vs apply_snapshot, which
     // would reseed and read 0).
-    sub.apply_book(BTC, &[lvl(100.0, 8.0)], &[lvl(101.0, 3.0)], MonoInstant::new(2));
+    sub.apply_book(BTC, &[Fixture::lvl(100.0, 8.0)], &[Fixture::lvl(101.0, 3.0)], MonoInstant::new(2));
     let (_, f1) = sub.materialize(MonoInstant::new(2));
     assert!((f1[0].ofi() - 3.0).abs() <= 1e-9);
 }

@@ -2,17 +2,21 @@
 //! callback and the inventory poll). Single producer. Thin wrapper over `rtrb`; nothing outside the
 //! ring modules names it.
 
-use rtrb::Producer;
+use rtrb::{Producer, RingBuffer};
 use venue::EngineFeedback;
 
+use crate::ring::FeedbackRx;
+
 /// The producer side of the feedback ring: [`EngineFeedback`] flowing control plane → engine, so
-/// the spinner folds venue rejections (OMS §6) and authoritative inventory (`MM_SKEW_HANDOFF`
-/// Feature A) into the pipeline.
+/// the spinner folds venue rejections and authoritative inventory into
+/// the pipeline.
 pub struct FeedbackTx(Producer<EngineFeedback>);
 
 impl FeedbackTx {
-    pub(crate) fn new(producer: Producer<EngineFeedback>) -> Self {
-        Self(producer)
+    /// Allocate a ring with room for `capacity` feedback messages once at startup, returning both halves.
+    pub fn ring(capacity: usize) -> (Self, FeedbackRx) {
+        let (producer, consumer) = RingBuffer::new(capacity);
+        (Self(producer), FeedbackRx::new(consumer))
     }
 
     /// Push one feedback message. On a full ring it is handed back — reconciliation is best-effort

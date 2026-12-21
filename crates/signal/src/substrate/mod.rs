@@ -1,4 +1,4 @@
-//! The signal substrate: per-instrument accumulators folded into [`Features`] (SIGNALS §1).
+//! The signal substrate: per-instrument accumulators folded into [`Features`].
 
 mod asset;
 mod config;

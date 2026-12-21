@@ -1,26 +1,7 @@
-//! `signal` — the signal substrate.
-//!
-//! Composable feature computation over book/trade/funding streams (microprice, multi-
-//! level OFI, CVD, VPIN toxicity, funding/carry context, lead-lag), producing the
-//! read-only `Snapshot`. **Signal definitions are the parity contract** — one Rust
-//! definition shared by live, `sim` replay, and the `research` crate (ADR-0003).
-//! Allocation-free on the hot path.
-//!
-//! Phase-2: the closed-form fair value of SIGNALS §2 — mid, spread, best-level imbalance,
-//! the weighted-mid identity `P_wmid`, and the microprice anchor `P_micro` (served as the
-//! documented `:= P_wmid` stand-in until `g(I,S)` is calibrated) — plus the first stateful
-//! accumulators: best-level [`Ofi`] (§4.1), [`CVD`] signed trade-flow (§5.1), and the
-//! [`Funding`] feature (§7). Each folds over `base`/`book` types (the engine adapts its
-//! `venue::MarketEvent` stream, since `signal` must not depend on `venue`) with windows/
-//! params injected, never baked in.
-//!
-//! Deferred — blocked on open canon decisions, not built here: multi-level OFI's
-//! depth-weighted aggregation + queue-reallocation rule (SIGNALS §4.2–4.3, Open questions)
-//! and VPIN (the `V`/`n`/`σ_ΔP` calibration set + the TODO-VERIFY bulk-classification
-//! constant, §5.3). σ (§6) and lead-lag (§8) likewise await their calibration/feed work.
-//!
-//! One type per module (CONVENTIONS §10), re-exported here. Depends on `base` and `book`.
-//! See `docs/SIGNALS.md`.
+//! `signal` — composable feature computation over book/trade/funding streams (microprice, OFI,
+//! CVD, VPIN, σ, funding), producing the read-only [`Snapshot`]. Signal definitions are the parity
+//! contract: one Rust definition shared by live, `sim` replay, and `research`. Allocation-free on
+//! the hot path; depends only on `base` and `book`. See `docs/SIGNALS.md`.
 
 mod features;
 mod funding;
@@ -28,6 +9,7 @@ mod signals;
 mod snapshot;
 mod stats;
 mod substrate;
+mod units;
 
 #[cfg(test)]
 mod tests;

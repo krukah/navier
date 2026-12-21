@@ -22,7 +22,7 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
         .next()
         .context("usage: navier record [testnet|mainnet] <path> [secs]")?;
     let secs = rest.next().and_then(|s| s.parse::<u64>().ok());
-    vitals::serve(metrics_addr());
+    vitals::Prometheus::serve(metrics_addr());
     let universe = configured_universe(network).await?;
     let wall = SystemWall;
     let header = SegmentHeader::new(MonoClock::new().now(), wall.now_unix_ms());
@@ -40,7 +40,7 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
             event = rx.recv() => match event {
                 Some(event) => {
                     recorder.record(&event, wall.now_unix_ms())?;
-                    vitals::metrics::recorded_event();
+                    vitals::Metrics::recorded_event();
                     recorded += 1;
                     if recorded.is_multiple_of(1000) {
                         tracing::info!(recorded, "recording progress");

@@ -20,7 +20,7 @@ use std::time::Duration;
 
 use anyhow::{Context, Result};
 use base::{AssetId, SignedQty, StrategyId, WallClock};
-use engine::{Pipeline, Spinner, egress, feedback, ingress};
+use engine::{EgressTx, FeedbackTx, IngressTx, Pipeline, Spinner};
 use hyperliquid::{ActionSender, AgentWallet, DeadMansSwitch, Execution, Network};
 use risk::{AccountMargin, MarginGuard, Posture};
 use signal::SubstrateConfig;
@@ -82,9 +82,9 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
     // The seams: ingress ring (reader → engine), egress ring (engine → control plane), the feedback
     // ring (control plane → engine: venue rejections → OMS reconcile, OMS §6), and the
     // Execution → ActionSender channel (signed requests → wire).
-    let (mut ingress_tx, mut ingress_rx) = ingress(8192);
-    let (mut egress_tx, mut egress_rx) = egress(1024);
-    let (feedback_tx, mut feedback_rx) = feedback(1024);
+    let (mut ingress_tx, mut ingress_rx) = IngressTx::ring(8192);
+    let (mut egress_tx, mut egress_rx) = EgressTx::ring(1024);
+    let (feedback_tx, mut feedback_rx) = FeedbackTx::ring(1024);
     // Two control-plane producers share the single-producer feedback ring behind a mutex (control
     // plane, never the hot path): the action sender's reject callback and the inventory poll.
     let feedback_tx = Arc::new(Mutex::new(feedback_tx));
@@ -114,7 +114,7 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
     // Observability: serve the Prometheus `/metrics` endpoint and poll the account's authoritative
     // position / uPnL / value into gauges every few seconds (control plane — never the hot path).
     // Feeds the "navier — Trading" Grafana dashboard (docs/OBSERVABILITY.md).
-    vitals::serve(metrics_addr());
+    vitals::Prometheus::serve(metrics_addr());
     {
         let user = account.clone();
         let info_url = format!("{}/info", network.rest_url());
@@ -137,19 +137,19 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
                     Err(error) => {
                         // Account gauges go stale on a failed poll; a run of these is what makes
                         // uPnL/value snap to zero on the dashboard. Make it observable, then retry.
-                        vitals::metrics::account_poll_error();
+                        vitals::Metrics::account_poll_error();
                         tracing::warn!(%error, "trade: clearinghouseState poll failed");
                         continue;
                     }
                 };
-                vitals::metrics::account_value(state.account_value());
-                vitals::metrics::withdrawable(state.withdrawable());
-                vitals::metrics::maintenance_margin(state.maintenance_margin());
-                vitals::metrics::margin_ratio(state.margin_ratio());
-                vitals::metrics::effective_leverage(state.effective_leverage());
+                vitals::Metrics::account_value(state.account_value());
+                vitals::Metrics::withdrawable(state.withdrawable());
+                vitals::Metrics::maintenance_margin(state.maintenance_margin());
+                vitals::Metrics::margin_ratio(state.margin_ratio());
+                vitals::Metrics::effective_leverage(state.effective_leverage());
                 let margin = AccountMargin::new(state.account_value(), state.maintenance_margin());
                 let posture = margin_guard.assess(margin);
-                vitals::metrics::margin_posture(posture.severity());
+                vitals::Metrics::margin_posture(posture.severity());
                 if posture != Posture::Normal {
                     tracing::warn!(
                         ?posture,
@@ -160,14 +160,14 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
                     );
                 }
                 for p in state.positions() {
-                    vitals::metrics::position(p.coin(), p.szi());
-                    vitals::metrics::unrealized_pnl(p.coin(), p.unrealized_pnl());
-                    vitals::metrics::position_notional(p.coin(), p.position_value());
+                    vitals::Metrics::position(p.coin(), p.szi());
+                    vitals::Metrics::unrealized_pnl(p.coin(), p.unrealized_pnl());
+                    vitals::Metrics::position_notional(p.coin(), p.position_value());
                     if let Some(liq) = p.liquidation_px() {
-                        vitals::metrics::liquidation_px(p.coin(), liq);
+                        vitals::Metrics::liquidation_px(p.coin(), liq);
                     }
                     if let Some(d) = p.liquidation_distance() {
-                        vitals::metrics::liquidation_distance(p.coin(), d);
+                        vitals::Metrics::liquidation_distance(p.coin(), d);
                     }
                 }
                 for instrument in poll_universe.instruments() {
@@ -176,7 +176,7 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
                         .iter()
                         .find(|p| p.coin() == instrument.coin())
                         .map_or(0.0, hyperliquid::AccountPosition::szi);
-                    vitals::metrics::engine_inventory(instrument.coin(), szi);
+                    vitals::Metrics::engine_inventory(instrument.coin(), szi);
                     let position = SignedQty::from_mantissa((szi * 1e8) as i64);
                     if let Ok(mut tx) = poll_feedback.lock() {
                         let _ = tx.push(EngineFeedback::Assign(instrument.asset(), position));
@@ -198,12 +198,12 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
                 tick.tick().await;
                 match hyperliquid::fill_totals(&info_url, &user).await {
                     Ok(totals) => {
-                        vitals::metrics::realized_pnl(totals.realized_pnl());
-                        vitals::metrics::fees(totals.fees());
-                        vitals::metrics::traded_volume(totals.notional());
+                        vitals::Metrics::realized_pnl(totals.realized_pnl());
+                        vitals::Metrics::fees(totals.fees());
+                        vitals::Metrics::traded_volume(totals.notional());
                     }
                     Err(error) => {
-                        vitals::metrics::account_poll_error();
+                        vitals::Metrics::account_poll_error();
                         tracing::warn!(%error, "trade: userFills poll failed");
                     }
                 }
@@ -346,8 +346,8 @@ fn log_event(event: &MarketEvent) {
             ..
         } => {
             let (px, q) = (price.as_f64(), qty.as_f64());
-            vitals::metrics::fill(if side.is_buy() { "bid" } else { "ask" }, px * q);
-            vitals::metrics::fee_paid(fee.as_f64());
+            vitals::Metrics::fill(if side.is_buy() { "bid" } else { "ask" }, px * q);
+            vitals::Metrics::fee_paid(fee.as_f64());
             tracing::info!(asset = asset.index(), ?side, px, qty = q, fee = fee.as_f64(), "fill");
         }
         MarketEvent::OwnOrderUpdate { asset, cloid, oid, .. } => {

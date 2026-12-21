@@ -1,4 +1,4 @@
-//! One instrument's inventory, as strategies see it (FRAMEWORK §4.3).
+//! One instrument's inventory, as strategies see it.
 
 use base::*;
 
@@ -6,7 +6,7 @@ use base::*;
 /// the OMS/engine from own-fill loopback (the OMS is the source of truth) and exposed
 /// read-only to strategies via [`InventoryView`](crate::InventoryView) — a strategy expresses
 /// *desired* exposure through `target_inventory`, never moves actual inventory itself
-/// (FRAMEWORK §4.3). `PnL` and accrued-funding fields extend this as the OMS lands.
+///. `PnL` and accrued-funding fields extend this as the OMS lands.
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
 pub struct Inventory {
     position: SignedQty,

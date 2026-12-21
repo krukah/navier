@@ -1,8 +1,8 @@
-//! The volatility horizons σ is computed at (SIGNALS §6.2).
+//! The volatility horizons σ is computed at.
 
-/// The fixed set of volatility horizons, each its own EWMA accumulator (SIGNALS §6.2). σ is
+/// The fixed set of volatility horizons, each its own EWMA accumulator. σ is
 /// **always** `(AssetId, Horizon)` — there is no default, horizonless σ; a call site names its
-/// horizon, and the AS≡GLFT market maker shares the `Quote` horizon (settled, §6.2).
+/// horizon, and the AS≡GLFT market maker shares the `Quote` horizon (settled).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Horizon {
     /// Seconds (sub-minute) — MM (GLFT) half-spread and skew.

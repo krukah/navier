@@ -1,8 +1,8 @@
-//! How hard a `QuoteIntent` wants its level chased (FRAMEWORK §3.1).
+//! How hard a `QuoteIntent` wants its level chased.
 
 /// A hint, not a command: how aggressively the Allocator/OMS should pursue a quote's level.
 /// Ordered least-to-most aggressive, so the Allocator can compare urgencies when resolving
-/// same-level conflicts (FRAMEWORK §4.2). The mechanics live in the Allocator/OMS; a strategy
+/// same-level conflicts. The mechanics live in the Allocator/OMS; a strategy
 /// only states intent.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub enum Urgency {

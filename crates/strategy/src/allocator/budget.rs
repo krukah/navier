@@ -1,12 +1,10 @@
-//! The per-instrument sizing budget the Allocator clamps under (ALLOCATOR §3.3).
+//! The per-instrument sizing budget the Allocator clamps under.
 
 use base::*;
 
-/// The per-instrument share of the shared budget the Allocator sizes the composed ladder
-/// under (ALLOCATOR §3.3, §6): a cap on resting levels per side (conserving the open-order
-/// cap) and a cap on resting notional per side (the capital/leverage allocation). Values are
-/// injected config, never baked in; the **hard** position/notional/leverage caps live in
-/// `risk`, which runs after composition — this is the softer sizing-under-allocation step.
+/// The per-instrument share of the budget the Allocator sizes the composed ladder under: caps on
+/// resting levels and resting notional per side. The **hard** position/notional/leverage caps
+/// live in `risk`, after composition; this is the softer sizing-under-allocation step.
 #[derive(Clone, Copy, Debug)]
 pub struct Budget {
     max_levels: usize,
@@ -31,5 +29,27 @@ impl Budget {
     /// The maximum resting notional per side.
     pub fn max_notional(&self) -> Notional {
         self.max_notional
+    }
+
+    /// Size one best-first side: keep levels while the level cap and the running notional cap
+    /// allow, skipping any level below the min notional.
+    pub fn fit(&self, levels: Vec<TargetLevel>) -> Vec<TargetLevel> {
+        let mut kept = Vec::new();
+        let mut notional = 0i128;
+        for level in levels {
+            if kept.len() == self.max_levels() {
+                break;
+            }
+            let n = level.notional();
+            if n < MIN_NOTIONAL_USD {
+                continue;
+            }
+            if notional + n.mantissa() > self.max_notional().mantissa() {
+                break;
+            }
+            notional += n.mantissa();
+            kept.push(level);
+        }
+        kept
     }
 }

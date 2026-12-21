@@ -20,37 +20,37 @@ jobs:
   # cached job; the layout audit is advisory (exits 0). deny/infra stay native below — the
   # cargo-deny action manages its own binary and infra runs no cargo.
   check:
-    name: fmt · clippy · test · doc
+    name: Format, Lint, Test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # rust-toolchain.toml pins the channel + components (rustfmt, clippy).
       - uses: Swatinem/rust-cache@v2
-      - uses: extractions/setup-just@v2
-      - name: just ci
+      - uses: extractions/setup-just@v4
+      - name: Run Checks
         run: just ci
 
   docs:
-    name: rustdoc (whole workspace · warnings denied)
+    name: Docs
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # Drives `just doc` so the workflow and the local recipe share ONE definition. Unlike the
       # `check` job's doc step, this covers the WHOLE workspace (research included) so a broken
       # intra-doc link anywhere fails the build. RUSTDOCFLAGS=-D warnings lives in the recipe.
       - uses: Swatinem/rust-cache@v2
-      - uses: extractions/setup-just@v2
-      - name: just doc
+      - uses: extractions/setup-just@v4
+      - name: Build Docs
         run: just doc
 
   research:
-    name: research crate (offline calibration · polars + duckdb)
+    name: Research Crate
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # The bundled DuckDB C++ amalgamation + polars/arrow overflows the stock runner disk
       # (~14 GB free). Reclaim ~20-30 GB by dropping preinstalled bloat we never use.
-      - name: Free disk space
+      - name: Free Disk Space
         uses: jlumbroso/free-disk-space@v1.3.1
         with:
           tool-cache: false
@@ -62,39 +62,39 @@ jobs:
       # Separate cached job: the bundled DuckDB C++ build is heavy; isolating it keeps the
       # core `check` gate fast. Caches across runs so only first build pays the cost.
       - uses: Swatinem/rust-cache@v2
-      - uses: extractions/setup-just@v2
-      - name: just ci-research
+      - uses: extractions/setup-just@v4
+      - name: Run Research Checks
         run: just ci-research
 
   deny:
-    name: cargo-deny (licenses · advisories · bans)
+    name: Dependency Audit
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # Drives `just ci-deny` so the workflow and the local recipe share ONE definition;
       # the config now lives at .github/deny.toml (kept out of the repo root).
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-deny
-      - uses: extractions/setup-just@v2
-      - name: just ci-deny
+      - uses: extractions/setup-just@v4
+      - name: Audit Dependencies
         run: just ci-deny
 
   infra:
-    name: infra (compose · dashboards · prometheus config)
+    name: Infra Config
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # docker compose v2 + jq are preinstalled on ubuntu-latest runners.
-      - name: docker compose config (lint)
+      - name: Validate Docker Compose
         run: docker compose -f infra/local/docker-compose.yml config -q
-      - name: Grafana dashboards are valid JSON (uid + title + panels)
+      - name: Validate Dashboard JSON
         run: |
           for f in infra/grafana/dashboards/*.json; do
             jq -e '.uid and .title and (.panels | length > 0)' "$f" > /dev/null \
               || { echo "invalid dashboard: $f"; exit 1; }
           done
-      - name: Provisioning + Loki/promtail YAML parses
+      - name: Validate YAML Config
         run: |
           for f in infra/local/prometheus/prometheus.yml infra/local/loki/loki-config.yml \
                    infra/local/promtail/promtail-config.yml \
@@ -103,25 +103,25 @@ jobs:
             python3 -c "import yaml,sys; yaml.safe_load(open(sys.argv[1]))" "$f" \
               || { echo "invalid yaml: $f"; exit 1; }
           done
-      - name: Prometheus config check (promtool)
+      - name: Check Prometheus Config
         run: |
           docker run --rm -v "$PWD/infra/local/prometheus:/cfg:ro" --entrypoint promtool \
             prom/prometheus:v3.1.0 check config /cfg/prometheus.yml
 
   dashboards:
-    name: dashboards-as-code (Grafonnet → JSON, no drift)
+    name: Grafana Dashboards
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
       # jsonnet (go-jsonnet) + jsonnet-bundler compile the dashboards; the committed JSON
       # must match its source, so a stale dashboards/*.json fails the build.
-      - name: Install jsonnet + jb
+      - name: Install Jsonnet
         run: |
           go install github.com/google/go-jsonnet/cmd/jsonnet@latest
           go install github.com/jsonnet-bundler/jsonnet-bundler/cmd/jb@latest
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
-      - name: Build dashboards + assert no drift
+      - name: Check Dashboards Are Up to Date
         run: |
           cd infra/grafana/jsonnet && jb install && ./build.sh
           cd "$GITHUB_WORKSPACE"
@@ -129,13 +129,13 @@ jobs:
             || { echo "dashboards/*.json is stale — run \`just dash\` and commit"; exit 1; }
 
   iac:
-    name: iac (Pulumi AWS scaffold typechecks — never deploys)
+    name: Pulumi Typecheck
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 20
       # Typecheck only (ADR-0004 SKETCH discipline): no `pulumi up`/`preview`, no creds.
-      - name: tsc --noEmit
+      - name: Typecheck
         run: cd infra/aws/pulumi && npm ci && npx tsc --noEmit

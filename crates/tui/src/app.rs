@@ -255,7 +255,9 @@ impl App {
             Span::raw("   margin ratio "),
             Span::styled(
                 format!("{:.1}%", ratio * 100.0),
-                Style::default().fg(ratio_color).add_modifier(Modifier::BOLD),
+                Style::default()
+                    .fg(ratio_color)
+                    .add_modifier(Modifier::BOLD),
             ),
         ]);
         frame.render_widget(
@@ -267,7 +269,9 @@ impl App {
     fn render_footer(&self, frame: &mut Frame, area: Rect) {
         let hint = match self.trading.mode() {
             Mode::Confirm => "Enter confirm   Esc cancel",
-            Mode::Edit => "Tab panel   ↑↓ move   Enter submit/next   c cancel order   r refresh   q quit",
+            Mode::Edit => {
+                "Tab panel   ↑↓ move   Enter submit/next   c cancel order   r refresh   q quit"
+            }
         };
         let text = match &self.status {
             Some(s) => format!("{s}    {hint}"),

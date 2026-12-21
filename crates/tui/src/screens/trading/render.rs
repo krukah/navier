@@ -85,7 +85,10 @@ fn render_positions(
             Constraint::Length(11),
         ],
     )
-    .header(Row::new(["coin", "size", "entry", "mark", "uPnL"]).style(Style::default().add_modifier(Modifier::BOLD)))
+    .header(
+        Row::new(["coin", "size", "entry", "mark", "uPnL"])
+            .style(Style::default().add_modifier(Modifier::BOLD)),
+    )
     .block(
         Block::default()
             .borders(Borders::ALL)
@@ -125,7 +128,9 @@ fn render_confirm(frame: &mut Frame, area: Rect, state: &TradingState) {
     let lines = vec![
         Line::from(Span::styled(
             pending.summary(),
-            Style::default().fg(Color::White).add_modifier(Modifier::BOLD),
+            Style::default()
+                .fg(Color::White)
+                .add_modifier(Modifier::BOLD),
         )),
         Line::from(""),
         Line::from(Span::styled(

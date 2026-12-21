@@ -17,7 +17,12 @@ pub(crate) fn render_order_form(frame: &mut Frame, area: Rect, state: &OrderForm
         text_row(state, FormField::Price, "price", state.price()),
         text_row(state, FormField::Size, "size", state.size()),
         select_row(state, FormField::Tif, "tif", state.tif().label()),
-        select_row(state, FormField::ReduceOnly, "reduce", state.reduce_only().label()),
+        select_row(
+            state,
+            FormField::ReduceOnly,
+            "reduce",
+            state.reduce_only().label(),
+        ),
         Line::from(""),
     ];
 
@@ -55,7 +60,9 @@ fn label_span(state: &OrderFormState, field: FormField, label: &str) -> Span<'st
     let focused = state.focused() && state.focused_field() == field;
     let marker = if focused { "> " } else { "  " };
     let style = if focused {
-        Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD)
+        Style::default()
+            .fg(Color::Cyan)
+            .add_modifier(Modifier::BOLD)
     } else {
         Style::default().fg(Color::Gray)
     };
@@ -65,7 +72,9 @@ fn label_span(state: &OrderFormState, field: FormField, label: &str) -> Span<'st
 fn select_row(state: &OrderFormState, field: FormField, label: &str, value: &str) -> Line<'static> {
     let focused = state.focused() && state.focused_field() == field;
     let value_style = if focused {
-        Style::default().fg(Color::White).add_modifier(Modifier::BOLD)
+        Style::default()
+            .fg(Color::White)
+            .add_modifier(Modifier::BOLD)
     } else {
         Style::default().fg(Color::Gray)
     };

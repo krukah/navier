@@ -1,11 +1,9 @@
-//! The trading posture — the connectivity / kill-switch state machine (RISK §5–6).
+//! The trading posture — the connectivity / kill-switch state machine.
 
-/// The trading posture: the "should we quote at all" layer above the per-trade [`RiskGate`](crate::RiskGate)
-/// (RISK §5–6). Connectivity loss widens then halts quoting; a hard risk breach or operator kill
-/// stops it entirely while cancels still flow (the `scheduleCancel` dead-man's switch bounds
-/// exposure regardless of process health). A pure value: transitions are total functions, never
-/// downgrading a more severe posture except via an explicit recovery (`connected`/`reset`). The
-/// variants are severity-ordered, so `max` is "escalate".
+/// The "should we quote at all" layer above the per-trade [`RiskGate`](crate::RiskGate): connectivity
+/// loss widens then halts quoting; a hard breach or operator kill stops it while cancels still
+/// flow. Transitions never downgrade except via explicit recovery (`connected`/`reset`); variants
+/// are severity-ordered, so `max` is "escalate".
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Default)]
 pub enum Posture {
     /// Healthy — quote normally.
@@ -23,6 +21,7 @@ pub enum Posture {
 impl Posture {
     /// A healthy connection is (re)established and resynced: return to [`Normal`](Self::Normal) —
     /// unless killed, which is terminal until [`reset`](Self::reset).
+    #[must_use]
     pub fn connected(self) -> Self {
         match self {
             Self::Kill => Self::Kill,
@@ -31,21 +30,25 @@ impl Posture {
     }
 
     /// Connectivity degraded: escalate to at least [`Widen`](Self::Widen).
+    #[must_use]
     pub fn degraded(self) -> Self {
         self.max(Self::Widen)
     }
 
     /// Stop quoting: escalate to at least [`Halt`](Self::Halt) (a prolonged disconnect or soft breach).
+    #[must_use]
     pub fn halted(self) -> Self {
         self.max(Self::Halt)
     }
 
     /// Emergency kill (hard breach / operator) — [`Kill`](Self::Kill), terminal until `reset`.
+    #[must_use]
     pub fn killed(self) -> Self {
         Self::Kill
     }
 
     /// Operator reset: clear any posture back to [`Normal`](Self::Normal).
+    #[must_use]
     pub fn reset(self) -> Self {
         Self::Normal
     }

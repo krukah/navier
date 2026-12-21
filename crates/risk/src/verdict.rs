@@ -1,9 +1,8 @@
-//! The outcome of gating one target book (RISK §1.1).
+//! The outcome of gating one target book.
 
-/// What the gate did to a target book, as the most severe action it applied across all levels
-/// (RISK §1.1). Ordered by severity so a per-level pass can fold to the book's verdict by
-/// taking the maximum. `Halt`/`Kill` (the posture state machine, RISK §5–6) are out of this
-/// pre-trade-gate scope.
+/// What the gate did to a target book: the most severe action it applied across all levels.
+/// Severity-ordered, so a per-level pass folds to the book's verdict by taking the maximum.
+/// Halting and killing belong to [`Posture`](crate::Posture), not the pre-trade gate.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Default)]
 pub enum Verdict {
     /// Every level was within all limits, emitted unchanged.

@@ -1,4 +1,4 @@
-//! Minimum-notional check (RISK §2.3).
+//! Minimum-notional check.
 
 use base::*;
 
@@ -6,7 +6,7 @@ use crate::check::RiskCheck;
 use crate::context::RiskContext;
 use crate::verdict::Verdict;
 
-/// Drops any level below the `$10` venue min-notional as unrealizable (RISK §2.3) — runs last,
+/// Drops any level below the `$10` venue min-notional as unrealizable — runs last,
 /// after clamps and scaling may have shrunk a level under the floor.
 pub struct MinNotional;
 

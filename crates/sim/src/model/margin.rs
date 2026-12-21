@@ -15,11 +15,7 @@ impl MarginModel {
     /// Build from the validated universe — one entry per tradable instrument.
     pub fn new(universe: &Universe) -> Self {
         Self {
-            instruments: universe
-                .instruments()
-                .iter()
-                .map(|i| (i.asset(), i.clone()))
-                .collect(),
+            instruments: universe.instruments().iter().map(|i| (i.asset(), i.clone())).collect(),
         }
     }
 

@@ -95,8 +95,7 @@ impl TradeConfig {
     /// Parse the trade config at `path`.
     pub(crate) fn load(path: impl AsRef<Path>) -> Result<Self> {
         let path = path.as_ref();
-        let text = std::fs::read_to_string(path)
-            .with_context(|| format!("reading trade config {}", path.display()))?;
+        let text = std::fs::read_to_string(path).with_context(|| format!("reading trade config {}", path.display()))?;
         toml::from_str(&text).with_context(|| format!("parsing trade config {}", path.display()))
     }
 

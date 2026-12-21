@@ -18,11 +18,7 @@ use crate::clock::SystemWall;
 /// testnet, no name, dry-run. With `--agent-address`, approves that external address instead of
 /// minting (no private key is generated or printed).
 pub(crate) async fn run(args: Vec<String>) -> Result<()> {
-    let network = match args
-        .iter()
-        .find(|a| !a.starts_with("--"))
-        .map(String::as_str)
-    {
+    let network = match args.iter().find(|a| !a.starts_with("--")).map(String::as_str) {
         Some("mainnet") => Network::Mainnet,
         Some("testnet") | None => Network::Testnet,
         Some(other) => bail!("unknown network {other:?} — expected testnet|mainnet"),
@@ -48,9 +44,7 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
         None => {
             let (agent_key, agent) = generate_agent_key();
             println!("agent address:  {agent:#x}");
-            println!(
-                "AGENT PRIVATE KEY — store it securely (e.g. $NAVIER_AGENT_KEY) and never reuse:"
-            );
+            println!("AGENT PRIVATE KEY — store it securely (e.g. $NAVIER_AGENT_KEY) and never reuse:");
             println!("  {agent_key}");
             master.approve_agent_request(agent, &name, nonce)?
         }
@@ -61,10 +55,7 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
         println!("\nsubmitting to {}/exchange …", network.rest_url());
         println!("response: {}", request.submit(network).await?);
     } else {
-        println!(
-            "\n(dry run — re-run with --submit to send to {}/exchange)",
-            network.rest_url()
-        );
+        println!("\n(dry run — re-run with --submit to send to {}/exchange)", network.rest_url());
     }
     Ok(())
 }

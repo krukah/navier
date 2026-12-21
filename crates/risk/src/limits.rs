@@ -17,12 +17,7 @@ pub struct Limits {
 impl Limits {
     /// Limits from a price-sanity band (bps vs mark, §2.1), per-level size and notional caps
     /// (fat-finger, §2.2), and a hard `|q|` inventory cap (§3.1).
-    pub fn new(
-        price_band_bps: u32,
-        max_level_qty: Qty,
-        max_level_notional: Notional,
-        q_max: Qty,
-    ) -> Self {
+    pub fn new(price_band_bps: u32, max_level_qty: Qty, max_level_notional: Notional, q_max: Qty) -> Self {
         Self {
             price_band_bps,
             max_level_qty,

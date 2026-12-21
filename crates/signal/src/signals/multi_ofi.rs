@@ -108,9 +108,7 @@ where
     /// The depth-weighted per-level contribution sum for one side (mantissa-scaled `f64`).
     fn weigh(&self, prior: &[Level], cur: &[Level], bid: bool) -> f64 {
         (0..self.levels)
-            .map(|rank| {
-                self.weights.weight(rank) * contribution(prior.get(rank), cur.get(rank), bid) as f64
-            })
+            .map(|rank| self.weights.weight(rank) * contribution(prior.get(rank), cur.get(rank), bid) as f64)
             .sum()
     }
 }

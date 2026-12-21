@@ -61,12 +61,8 @@ impl<C: WallClock> Execution<C> {
     /// `cloid → AssetId` index for a cancel-only plan.
     fn resolve_asset(&self, plan: &OrderPlan) -> Option<AssetId> {
         plan.actions.iter().find_map(|action| match action {
-            OrderAction::Place(orders) | OrderAction::BatchModify(orders) => {
-                orders.first().map(|o| o.asset)
-            }
-            OrderAction::CancelByCloid(cloids) => {
-                cloids.iter().find_map(|c| self.cloid_asset.get(c).copied())
-            }
+            OrderAction::Place(orders) | OrderAction::BatchModify(orders) => orders.first().map(|o| o.asset),
+            OrderAction::CancelByCloid(cloids) => cloids.iter().find_map(|c| self.cloid_asset.get(c).copied()),
             OrderAction::Cancel(_) => None,
         })
     }
@@ -96,15 +92,8 @@ impl<C: WallClock> Execution<C> {
     /// strictly-increasing nonce cursor per agent (HYPERLIQUID §4.4); two signers would race it.
     fn enqueue(&mut self, action: L1Action, cloids: Vec<Cloid>) -> Result<(), VenueError> {
         let nonce = self.nonce.next(self.clock.now_unix_ms());
-        let request = ExchangeRequest::sign(
-            &self.wallet,
-            action,
-            nonce,
-            self.vault,
-            self.expires_after,
-            cloids,
-        )
-        .map_err(|e| VenueError::Rejected(e.to_string()))?;
+        let request = ExchangeRequest::sign(&self.wallet, action, nonce, self.vault, self.expires_after, cloids)
+            .map_err(|e| VenueError::Rejected(e.to_string()))?;
         self.egress
             .try_send(request)
             .map_err(|e| VenueError::Transport(e.to_string()))
@@ -122,9 +111,7 @@ impl<C: WallClock> Execution<C> {
 /// the post response back to the order the venue refused (the OMS reconcile path). Cancels carry none.
 fn action_cloids(action: &OrderAction) -> Vec<Cloid> {
     match action {
-        OrderAction::Place(orders) | OrderAction::BatchModify(orders) => {
-            orders.iter().map(|o| o.cloid).collect()
-        }
+        OrderAction::Place(orders) | OrderAction::BatchModify(orders) => orders.iter().map(|o| o.cloid).collect(),
         OrderAction::CancelByCloid(cloids) => cloids.clone(),
         OrderAction::Cancel(_) => Vec::new(),
     }
@@ -135,9 +122,9 @@ impl<C: WallClock> ExecutionSink for Execution<C> {
         if plan.is_empty() {
             return Ok(());
         }
-        let asset = self.resolve_asset(plan).ok_or_else(|| {
-            VenueError::Rejected("OrderPlan carries no resolvable AssetId".into())
-        })?;
+        let asset = self
+            .resolve_asset(plan)
+            .ok_or_else(|| VenueError::Rejected("OrderPlan carries no resolvable AssetId".into()))?;
         self.index(plan);
         // `translate` maps each venue action 1:1 in order, so zip the L1 actions with their source
         // actions' cloids to carry them onto the signed request (HYPERLIQUID §5).

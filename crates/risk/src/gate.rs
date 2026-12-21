@@ -48,13 +48,7 @@ impl RiskGate {
 
     /// Gate one instrument's composed target book against `limits`, given current signed
     /// `position` and venue `mark`. Mutates `target` in place; returns the book's verdict.
-    pub fn admit(
-        &self,
-        target: &mut TargetBook,
-        position: SignedQty,
-        mark: Pxx,
-        limits: &Limits,
-    ) -> Verdict {
+    pub fn admit(&self, target: &mut TargetBook, position: SignedQty, mark: Pxx, limits: &Limits) -> Verdict {
         let ctx = RiskContext::new(position, mark, *limits);
         let mut bids = target.bids().to_vec();
         let mut asks = target.asks().to_vec();

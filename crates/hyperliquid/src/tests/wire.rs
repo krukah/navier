@@ -31,20 +31,9 @@ mod wire_decimal {
     /// that keeps the two scales locked together regardless of `base::SCALE_DECIMALS`.
     #[test]
     fn inverse_of_from_decimal_str() {
-        for mantissa in [
-            1i64,
-            100_000,
-            200_000,
-            1_470_000,
-            167_010_000_000,
-            5_000_100_000_000,
-        ] {
+        for mantissa in [1i64, 100_000, 200_000, 1_470_000, 167_010_000_000, 5_000_100_000_000] {
             let string = wire_decimal(mantissa);
-            assert_eq!(
-                base::Pxx::from_decimal_str(&string).unwrap().mantissa(),
-                mantissa,
-                "{string}"
-            );
+            assert_eq!(base::Pxx::from_decimal_str(&string).unwrap().mantissa(), mantissa, "{string}");
         }
     }
 }

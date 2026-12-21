@@ -75,10 +75,7 @@ where
                     // The OMS keys cancels by Cloid and never emits Oid cancels (no Oids exist
                     // in sim); a BatchModify reuses its Cloid, handled above as overwrite.
                     OrderAction::Cancel(_) => {
-                        debug_assert!(
-                            false,
-                            "sim venue keys by cloid; the OMS emits no Oid cancels"
-                        )
+                        debug_assert!(false, "sim venue keys by cloid; the OMS emits no Oid cancels")
                     }
                 }
             }
@@ -89,12 +86,9 @@ where
     /// queue, which models a modify losing HL queue priority).
     fn place(&mut self, order: &PlaceOrder, live_at: MonoInstant) {
         let queue_ahead = self.queue_ahead(order.asset, order.side, order.exec.price());
-        let fill = self.kind.build(
-            order.side,
-            order.exec.price(),
-            queue_ahead,
-            order.exec.qty(),
-        );
+        let fill = self
+            .kind
+            .build(order.side, order.exec.price(), queue_ahead, order.exec.qty());
         self.resting.insert(
             order.cloid,
             RestingSim {
@@ -136,15 +130,11 @@ where
     /// live resting orders, returning any [`MarketEvent::OwnFill`]s.
     pub fn on_event(&mut self, event: &MarketEvent, now: MonoInstant) -> Vec<MarketEvent> {
         match event {
-            MarketEvent::L2Snapshot {
-                asset, bids, asks, ..
-            } => {
+            MarketEvent::L2Snapshot { asset, bids, asks, .. } => {
                 self.reseed_depth(*asset, bids, asks);
                 Vec::new()
             }
-            MarketEvent::Bbo {
-                asset, bid, ask, ..
-            } => {
+            MarketEvent::Bbo { asset, bid, ask, .. } => {
                 self.refresh_touch(*asset, *bid, *ask);
                 Vec::new()
             }
@@ -157,16 +147,10 @@ where
     fn reseed_depth(&mut self, asset: AssetId, bids: &[Level], asks: &[Level]) {
         self.depth.retain(|(a, _), _| *a != asset);
         for level in bids.iter().chain(asks) {
-            self.depth
-                .insert((asset, level.price().mantissa()), level.qty());
+            self.depth.insert((asset, level.price().mantissa()), level.qty());
         }
-        self.touch.insert(
-            asset,
-            (
-                bids.first().map(|l| l.price()),
-                asks.first().map(|l| l.price()),
-            ),
-        );
+        self.touch
+            .insert(asset, (bids.first().map(|l| l.price()), asks.first().map(|l| l.price())));
     }
 
     /// Refresh `asset`'s touch and the depth at the two touch prices from a BBO update.
@@ -295,18 +279,9 @@ mod tests {
             },
         );
         venue.apply_plan(&modify, MonoInstant::new(3));
-        assert_eq!(
-            venue.resting.len(),
-            1,
-            "modify reuses the cloid, not a new order"
-        );
+        assert_eq!(venue.resting.len(), 1, "modify reuses the cloid, not a new order");
         // A trade at the new price fills it.
-        assert_eq!(
-            venue
-                .on_event(&sell(100.0, 1.0, 4), MonoInstant::new(4))
-                .len(),
-            1
-        );
+        assert_eq!(venue.on_event(&sell(100.0, 1.0, 4), MonoInstant::new(4)).len(), 1);
         // After it filled and was dropped, a cancel of a gone cloid is harmless.
         let mut cancel = BTreeMap::new();
         cancel.insert(

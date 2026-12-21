@@ -46,11 +46,7 @@ fn lvl(px: i64, sz: i64) -> Level {
 /// Three deterministic clocks per event, derived from `mono` so the fixture is stable.
 fn stamps(mono: u64) -> Stamps {
     let base = 1_700_000_000_000;
-    Stamps::new(
-        MonoInstant::new(mono),
-        WallMs::new(base + mono - 1_000),
-        Some(WallMs::new(base + mono - 1_001)),
-    )
+    Stamps::new(MonoInstant::new(mono), WallMs::new(base + mono - 1_000), Some(WallMs::new(base + mono - 1_001)))
 }
 
 /// The canonical reference session: one L2 snapshot, a trade through the touch, a BBO
@@ -58,11 +54,9 @@ fn stamps(mono: u64) -> Stamps {
 /// once, here, so the committed bytes are reproducible and drift-checked.
 fn canonical_journal() -> Vec<u8> {
     let mut buf = Vec::new();
-    let mut w = JournalWriter::create(
-        &mut buf,
-        SegmentHeader::new(MonoInstant::new(1_000), WallMs::new(1_700_000_000_000)),
-    )
-    .unwrap();
+    let mut w =
+        JournalWriter::create(&mut buf, SegmentHeader::new(MonoInstant::new(1_000), WallMs::new(1_700_000_000_000)))
+            .unwrap();
 
     let snapshot = L2SnapshotRecord::new(
         stamps(1_001),
@@ -78,21 +72,14 @@ fn canonical_journal() -> Vec<u8> {
             lvl(10_150_000_000, 600_000_000),
         ],
     );
-    w.append(
-        kind::L2_SNAPSHOT,
-        L2SnapshotRecord::SCHEMA_VERSION,
-        &snapshot.encode(),
-    )
-    .unwrap();
+    w.append(kind::L2_SNAPSHOT, L2SnapshotRecord::SCHEMA_VERSION, &snapshot.encode())
+        .unwrap();
 
     let trade = TradeRecord::new(
         stamps(1_002),
         AssetId::new(0),
         Side::Ask,
-        Exec::new(
-            Pxx::from_mantissa(10_050_000_000),
-            Qty::from_mantissa(100_000_000),
-        ),
+        Exec::new(Pxx::from_mantissa(10_050_000_000), Qty::from_mantissa(100_000_000)),
     );
     w.append(kind::TRADE, TradeRecord::SCHEMA_VERSION, &trade.encode())
         .unwrap();
@@ -103,8 +90,7 @@ fn canonical_journal() -> Vec<u8> {
         Some(lvl(10_000_000_000, 200_000_000)),
         Some(lvl(10_050_000_000, 100_000_000)),
     );
-    w.append(kind::BBO, BboRecord::SCHEMA_VERSION, &bbo.encode())
-        .unwrap();
+    w.append(kind::BBO, BboRecord::SCHEMA_VERSION, &bbo.encode()).unwrap();
 
     let ctx = AssetCtxRecord::new(
         stamps(1_004),
@@ -113,12 +99,8 @@ fn canonical_journal() -> Vec<u8> {
         Pxx::from_mantissa(10_030_000_000),
         1_250,
     );
-    w.append(
-        kind::ASSET_CTX,
-        AssetCtxRecord::SCHEMA_VERSION,
-        &ctx.encode(),
-    )
-    .unwrap();
+    w.append(kind::ASSET_CTX, AssetCtxRecord::SCHEMA_VERSION, &ctx.encode())
+        .unwrap();
 
     w.flush().unwrap();
     buf
@@ -141,8 +123,7 @@ fn expected(bytes: &[u8]) -> Value {
                 if first_snapshot.is_none() {
                     book.apply_snapshot(snap.bids(), snap.asks());
                     let (bid, ask) = (book.best_bid().unwrap(), book.best_ask().unwrap());
-                    let depth_imbalance =
-                        signal::DepthImbalance::new(5, signal::ExpDecay::new(0.5));
+                    let depth_imbalance = signal::DepthImbalance::new(5, signal::ExpDecay::new(0.5));
                     first_snapshot = Some(json!({
                         "best_bid_px": bid.price().as_f64(),
                         "best_bid_qty": bid.qty().as_f64(),
@@ -193,27 +174,17 @@ fn reference_journal_reconstructs_and_matches_the_parity_contract() {
 
     if std::env::var_os("REGEN_FIXTURE").is_some() {
         fs::write(journal_path(), &canonical).unwrap();
-        fs::write(
-            expected_path(),
-            format!("{}\n", serde_json::to_string_pretty(&want).unwrap()),
-        )
-        .unwrap();
+        fs::write(expected_path(), format!("{}\n", serde_json::to_string_pretty(&want).unwrap())).unwrap();
     }
 
     // The committed fixture is byte-identical to what this code produces — so it is
     // reproducible and cannot rot silently against the format.
     let on_disk = fs::read(journal_path()).unwrap();
-    assert_eq!(
-        on_disk, canonical,
-        "committed journal drifted; rerun with REGEN_FIXTURE=1"
-    );
+    assert_eq!(on_disk, canonical, "committed journal drifted; rerun with REGEN_FIXTURE=1");
 
     // The committed expected values match a fresh reconstruction.
     let committed: Value = serde_json::from_slice(&fs::read(expected_path()).unwrap()).unwrap();
-    assert_eq!(
-        committed, want,
-        "committed expected.json drifted; rerun with REGEN_FIXTURE=1"
-    );
+    assert_eq!(committed, want, "committed expected.json drifted; rerun with REGEN_FIXTURE=1");
 
     // Reconstruct from the on-disk bytes and assert the structural invariants a reader
     // must hold: a clean, sorted, uncrossed book whose microprice sits inside the touch.
@@ -243,8 +214,5 @@ fn reference_journal_reconstructs_and_matches_the_parity_contract() {
     assert!(bid.price().as_f64() <= micro && micro <= ask.price().as_f64());
 
     // The microprice the gate pins is the first snapshot's reconstructed weighted mid.
-    approx(
-        micro,
-        committed["first_snapshot"]["microprice"].as_f64().unwrap(),
-    );
+    approx(micro, committed["first_snapshot"]["microprice"].as_f64().unwrap());
 }

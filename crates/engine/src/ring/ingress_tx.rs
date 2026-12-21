@@ -17,9 +17,7 @@ impl IngressTx {
     /// own backpressure policy (drop-oldest / coalesce / resnapshot — an open question,
     /// RUNTIME). Non-blocking.
     pub fn push(&mut self, event: MarketEvent) -> Result<(), MarketEvent> {
-        self.0
-            .push(event)
-            .map_err(|rtrb::PushError::Full(event)| event)
+        self.0.push(event).map_err(|rtrb::PushError::Full(event)| event)
     }
 
     /// Whether the ring currently has no free slots.

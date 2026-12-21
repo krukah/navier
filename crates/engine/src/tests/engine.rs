@@ -4,17 +4,11 @@ use venue::{MarketEvent, Trade};
 use crate::{Engine, ingress};
 
 fn lvl(px: f64, sz: f64) -> Level {
-    Level::new(
-        Pxx::from_mantissa((px * 1e8) as i64),
-        Qty::from_mantissa((sz * 1e8) as i64),
-    )
+    Level::new(Pxx::from_mantissa((px * 1e8) as i64), Qty::from_mantissa((sz * 1e8) as i64))
 }
 
 fn exc(px: f64, sz: f64) -> Exec {
-    Exec::new(
-        Pxx::from_mantissa((px * 1e8) as i64),
-        Qty::from_mantissa((sz * 1e8) as i64),
-    )
+    Exec::new(Pxx::from_mantissa((px * 1e8) as i64), Qty::from_mantissa((sz * 1e8) as i64))
 }
 
 fn snapshot(asset: u32, bid: f64, ask: f64) -> MarketEvent {
@@ -46,9 +40,7 @@ fn drains_ring_and_reconstructs_book() {
     });
     assert_eq!(engine.drain(&mut rx), 2);
     assert_eq!(engine.applied(), 2);
-    let book = engine
-        .book(AssetId::new(0))
-        .expect("book seeded from snapshot");
+    let book = engine.book(AssetId::new(0)).expect("book seeded from snapshot");
     assert_eq!(book.mid(), Some(100.5));
 }
 

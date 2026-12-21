@@ -153,13 +153,7 @@ where
     {
         while let Some(message) = stream.next().await {
             if let Message::Text(text) = message.map_err(|e| WsError::Transport(e.to_string()))? {
-                let _ = handle_message(
-                    &text,
-                    &self.resolve,
-                    self.clock.now(),
-                    self.wall.now_unix_ms(),
-                    &mut self.sink,
-                );
+                let _ = handle_message(&text, &self.resolve, self.clock.now(), self.wall.now_unix_ms(), &mut self.sink);
             }
         }
         Ok(())

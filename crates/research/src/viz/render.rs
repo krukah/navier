@@ -45,8 +45,7 @@ where
     pub fn still(&self, fig: &dyn Figure, data: &Signals) -> Result<PathBuf> {
         fs::create_dir_all(&self.out)?;
         let path = self.out.join(format!("{}.svg", fig.name()));
-        fs::write(&path, fig.draw(data, 1.0))
-            .with_context(|| format!("write {}", path.display()))?;
+        fs::write(&path, fig.draw(data, 1.0)).with_context(|| format!("write {}", path.display()))?;
         Ok(path)
     }
 
@@ -64,13 +63,7 @@ where
 }
 
 /// Writes both outputs for `fig` and reports the paths.
-pub fn render(
-    r: &Renderer,
-    fig: &dyn Figure,
-    data: &Signals,
-    still: bool,
-    animate: bool,
-) -> Result<()> {
+pub fn render(r: &Renderer, fig: &dyn Figure, data: &Signals, still: bool, animate: bool) -> Result<()> {
     if still {
         println!("  still    {}", r.still(fig, data)?.display());
     }

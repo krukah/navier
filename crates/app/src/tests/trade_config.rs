@@ -4,8 +4,8 @@ use crate::trade_config::TradeConfig;
 /// panic). Loading from the literal keeps the test hermetic while still checking the real file.
 #[test]
 fn the_committed_config_loads_and_builds_every_object() {
-    let config: TradeConfig = toml::from_str(include_str!("../../../../config/trade.toml"))
-        .expect("committed trade.toml parses");
+    let config: TradeConfig =
+        toml::from_str(include_str!("../../../../config/trade.toml")).expect("committed trade.toml parses");
     assert_eq!(config.coins(), ["ETH"]);
     assert_eq!(config.dead_man_lead_ms(), 15_000);
     assert_eq!(config.dead_man_refresh(), std::time::Duration::from_secs(6));
@@ -26,11 +26,7 @@ fn margin_section_parses_with_cross_defaulting_true() {
         [oms]\nprice_tol=0.5\nqty_tol=0.001\n\
         [dead_man]\nlead_ms=15000\nrefresh_secs=6\n";
     let config: TradeConfig = toml::from_str(with).expect("parses");
-    assert_eq!(
-        config.margin(),
-        Some((true, 10)),
-        "cross defaults true; leverage read"
-    );
+    assert_eq!(config.margin(), Some((true, 10)), "cross defaults true; leverage read");
 }
 
 /// Omitting `[margin]` entirely leaves leverage untouched (None), so existing configs still load.

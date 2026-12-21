@@ -7,9 +7,7 @@ use std::path::Path;
 
 use anyhow::{Context, Result};
 use base::AssetId;
-use record::{
-    AssetCtxRecord, BboRecord, Frame, JournalReader, L2SnapshotRecord, TradeRecord, kind,
-};
+use record::{AssetCtxRecord, BboRecord, Frame, JournalReader, L2SnapshotRecord, TradeRecord, kind};
 
 /// A decoded journal record — the market-data kinds calibration and transcode consume. Own
 /// order/fill and control frames are skipped (calibration does not read them).

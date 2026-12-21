@@ -36,9 +36,8 @@ use crate::trade_config::TradeConfig;
 /// testnet; mainnet is opt-in). Agent key + account address from env; tunables from the config.
 pub(crate) async fn run(args: Vec<String>) -> Result<()> {
     let (network, args) = take_network(args);
-    let agent_key = std::env::var("NAVIER_AGENT_KEY").context(
-        "set NAVIER_AGENT_KEY to the approved agent private key (`navier agent --submit`)",
-    )?;
+    let agent_key = std::env::var("NAVIER_AGENT_KEY")
+        .context("set NAVIER_AGENT_KEY to the approved agent private key (`navier agent --submit`)")?;
     let account = std::env::var("NAVIER_ACCOUNT_ADDRESS")
         .context("set NAVIER_ACCOUNT_ADDRESS to the account whose orders/fills to watch")?;
 
@@ -76,10 +75,7 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
     let substrate = if Path::new(calibration_path).exists() {
         Calibration::load(calibration_path)?.to_substrate_config(&universe)
     } else {
-        tracing::info!(
-            calibration_path,
-            "no calibration file; using SIGNALS §10 default priors"
-        );
+        tracing::info!(calibration_path, "no calibration file; using SIGNALS §10 default priors");
         SubstrateConfig::default()
     };
 
@@ -110,13 +106,7 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
     // collide with a prior session's still-resting orders or recent fills (HL cloids must be unique).
     let mut oms = config.oms();
     oms.seed_cloids(SystemWall.now_unix_ms().millis() as u128 * 1_000_000);
-    let pipeline = Pipeline::with_config(
-        vec![maker],
-        config.budget(),
-        config.limits(),
-        oms,
-        substrate,
-    );
+    let pipeline = Pipeline::with_config(vec![maker], config.budget(), config.limits(), oms, substrate);
     let mut spinner = Spinner::new(pipeline, MonoClock::new());
 
     tracing::warn!(?network, %account, config = config_path, "trade: LIVE — connecting and placing orders");
@@ -333,15 +323,9 @@ async fn set_leverage(
     let base = SystemWall.now_unix_ms().millis();
     for (i, instrument) in universe.instruments().iter().enumerate() {
         let lev = leverage.clamp(1, instrument.max_leverage() as u32);
-        let response = hyperliquid::update_leverage(
-            &wallet,
-            network,
-            instrument.asset().index(),
-            cross,
-            lev,
-            base + i as u64,
-        )
-        .await?;
+        let response =
+            hyperliquid::update_leverage(&wallet, network, instrument.asset().index(), cross, lev, base + i as u64)
+                .await?;
         tracing::info!(coin = instrument.coin(), lev, cross, %response, "set leverage");
     }
     Ok(())
@@ -364,18 +348,11 @@ fn log_event(event: &MarketEvent) {
             let (px, q) = (price.as_f64(), qty.as_f64());
             vitals::metrics::fill(if side.is_buy() { "bid" } else { "ask" }, px * q);
             vitals::metrics::fee_paid(fee.as_f64());
-            tracing::info!(
-                asset = asset.index(),
-                ?side,
-                px,
-                qty = q,
-                fee = fee.as_f64(),
-                "fill"
-            )
+            tracing::info!(asset = asset.index(), ?side, px, qty = q, fee = fee.as_f64(), "fill")
         }
-        MarketEvent::OwnOrderUpdate {
-            asset, cloid, oid, ..
-        } => tracing::debug!(asset = asset.index(), ?cloid, ?oid, "own order update"),
+        MarketEvent::OwnOrderUpdate { asset, cloid, oid, .. } => {
+            tracing::debug!(asset = asset.index(), ?cloid, ?oid, "own order update")
+        }
         MarketEvent::Bbo { asset, .. } => tracing::trace!(asset = asset.index(), "bbo"),
         MarketEvent::L2Snapshot { asset, .. } => {
             tracing::trace!(asset = asset.index(), "l2 snapshot")

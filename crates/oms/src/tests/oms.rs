@@ -54,13 +54,7 @@ fn cancels(a: &OrderAction) -> Option<usize> {
 #[test]
 fn empty_believed_state_places_every_target_level() {
     let mut oms = oms();
-    let plan = oms.diff(
-        BTC,
-        &book(
-            vec![level(100.0, 1.0), level(99.0, 1.0)],
-            vec![level(101.0, 1.0)],
-        ),
-    );
+    let plan = oms.diff(BTC, &book(vec![level(100.0, 1.0), level(99.0, 1.0)], vec![level(101.0, 1.0)]));
     assert_eq!(count(&plan, places), 3);
     assert_eq!(count(&plan, modifies), 0);
     assert_eq!(oms.resting_count(), 3);
@@ -87,10 +81,7 @@ fn within_band_drift_is_left_untouched() {
 #[test]
 fn a_vanished_rung_cancels_while_a_new_side_places() {
     let mut oms = oms();
-    oms.diff(
-        BTC,
-        &book(vec![level(100.0, 1.0), level(99.0, 1.0)], vec![]),
-    );
+    oms.diff(BTC, &book(vec![level(100.0, 1.0), level(99.0, 1.0)], vec![]));
     // Drop the back bid (99) and add an ask: the 99 rung cancels, the ask places, the
     // 100 bid is untouched. (A lone rung *moving* would be a batchModify, not a cancel.)
     let plan = oms.diff(BTC, &book(vec![level(100.0, 1.0)], vec![level(101.0, 1.0)]));
@@ -99,8 +90,5 @@ fn a_vanished_rung_cancels_while_a_new_side_places() {
     assert_eq!(count(&plan, modifies), 0);
     assert_eq!(oms.resting_count(), 2); // 100 bid + 101 ask
     // Cancels precede places in the plan (free budget first).
-    assert!(matches!(
-        plan.actions.first(),
-        Some(OrderAction::CancelByCloid(_))
-    ));
+    assert!(matches!(plan.actions.first(), Some(OrderAction::CancelByCloid(_))));
 }

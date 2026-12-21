@@ -26,9 +26,9 @@ use crate::session::{configured_universe, take_network};
 pub(crate) async fn run(args: Vec<String>) -> Result<()> {
     let (network, rest) = take_network(args);
     let mut rest = rest.into_iter();
-    let path = rest.next().context(
-        "usage: navier backtest [testnet|mainnet] <journal> [--fills maker|taker] [--out csv]",
-    )?;
+    let path = rest
+        .next()
+        .context("usage: navier backtest [testnet|mainnet] <journal> [--fills maker|taker] [--out csv]")?;
     let mut fill = FillKind::Maker;
     let mut out: Option<String> = None;
     let mut collateral = 10_000.0;
@@ -76,19 +76,9 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
     let margin = MarginModel::new(&universe);
 
     let mut source = JournalSource::open(BufReader::new(std::fs::File::open(&path)?))?;
-    let events = run_backtest(
-        &mut pipeline,
-        &mut venue,
-        &mut ledger,
-        &fees,
-        &margin,
-        &mut source,
-    );
+    let events = run_backtest(&mut pipeline, &mut venue, &mut ledger, &fees, &margin, &mut source);
 
-    println!(
-        "backtest {path} — {events} events, fills {fill:?}, universe {:?}",
-        universe.coins()
-    );
+    println!("backtest {path} — {events} events, fills {fill:?}, universe {:?}", universe.coins());
     println!("{}", ledger.report(venue.placed(), maker_rate));
     if let Some(out) = out {
         let mut w = BufWriter::new(std::fs::File::create(&out)?);
@@ -184,9 +174,7 @@ where
 mod tests {
     use super::*;
     use base::{Level, Side, WallMs};
-    use record::{
-        AssetCtxRecord, JournalWriter, L2SnapshotRecord, SegmentHeader, Stamps, TradeRecord, kind,
-    };
+    use record::{AssetCtxRecord, JournalWriter, L2SnapshotRecord, SegmentHeader, Stamps, TradeRecord, kind};
     use signal::SubstrateConfig;
 
     fn p(v: f64) -> Pxx {
@@ -220,13 +208,8 @@ mod tests {
     /// → a sell crossing the maker's quoted bid (100.2, inside the spread ⇒ no queue ahead).
     fn journal() -> Vec<u8> {
         let mut buf = Vec::new();
-        let mut w = JournalWriter::create(
-            &mut buf,
-            SegmentHeader::new(MonoInstant::new(0), WallMs::new(0)),
-        )
-        .unwrap();
-        let snap =
-            L2SnapshotRecord::new(stamps(1), BTC, vec![lvl(100.0, 3.0)], vec![lvl(100.5, 2.0)]);
+        let mut w = JournalWriter::create(&mut buf, SegmentHeader::new(MonoInstant::new(0), WallMs::new(0))).unwrap();
+        let snap = L2SnapshotRecord::new(stamps(1), BTC, vec![lvl(100.0, 3.0)], vec![lvl(100.5, 2.0)]);
         w.append(kind::L2_SNAPSHOT, 1, &snap.encode()).unwrap();
         let ctx = AssetCtxRecord::new(stamps(2), BTC, p(100.25), p(100.25), 0);
         w.append(kind::ASSET_CTX, 1, &ctx.encode()).unwrap();
@@ -241,11 +224,7 @@ mod tests {
         let buf = journal();
         let mut source = JournalSource::open(buf.as_slice()).unwrap();
         let usd = Notional::of(p(1_000_000.0), q(1.0));
-        let maker = MicroPricer::new(
-            StrategyId::new(1),
-            vec![BTC],
-            MmParams::new(p(0.1), p(0.1), 1, q(1.0), p(0.0)),
-        );
+        let maker = MicroPricer::new(StrategyId::new(1), vec![BTC], MmParams::new(p(0.1), p(0.1), 1, q(1.0), p(0.0)));
         let mut pipeline = Pipeline::with_config(
             vec![maker],
             Budget::new(8, usd),
@@ -260,22 +239,12 @@ mod tests {
         let fees = Fees::new(0.0001, 0.000_35);
         let margin = MarginModel::new(&configured());
 
-        let events = run_backtest(
-            &mut pipeline,
-            &mut venue,
-            &mut ledger,
-            &fees,
-            &margin,
-            &mut source,
-        );
+        let events = run_backtest(&mut pipeline, &mut venue, &mut ledger, &fees, &margin, &mut source);
 
         assert_eq!(events, 3);
         let report = ledger.report(venue.placed(), 0.0001);
         assert!(report.placed > 0, "the maker should have quoted");
-        assert_eq!(
-            report.fills, 1,
-            "the sell crosses our resting bid exactly once"
-        );
+        assert_eq!(report.fills, 1, "the sell crosses our resting bid exactly once");
         assert_eq!(report.per_asset[0].position, 1.0, "a filled bid ⇒ long 1");
     }
 }

@@ -54,18 +54,11 @@ impl Venue for MockVenue {
     }
 
     async fn snapshot(&self) -> Result<AccountSnapshot, VenueError> {
-        Ok(AccountSnapshot::new(
-            12_840.55,
-            0.18,
-            vec![Position::new("ETH", -3.66, 1_602.1, -86.2)],
-        ))
+        Ok(AccountSnapshot::new(12_840.55, 0.18, vec![Position::new("ETH", -3.66, 1_602.1, -86.2)]))
     }
 
     async fn resting(&self) -> Result<Vec<RestingOrder>, VenueError> {
-        Ok(vec![
-            RestingOrder::new("ETH", 1_001),
-            RestingOrder::new("ETH", 1_002),
-        ])
+        Ok(vec![RestingOrder::new("ETH", 1_001), RestingOrder::new("ETH", 1_002)])
     }
 
     async fn submit(&self, order: &OrderRequest) -> Result<String, VenueError> {

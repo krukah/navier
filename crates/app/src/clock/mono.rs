@@ -12,9 +12,7 @@ pub(crate) struct MonoClock {
 
 impl MonoClock {
     pub(crate) fn new() -> Self {
-        Self {
-            start: Instant::now(),
-        }
+        Self { start: Instant::now() }
     }
 }
 

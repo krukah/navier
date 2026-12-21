@@ -70,13 +70,7 @@ where
 
     /// Reseed `asset`'s book from a full L2 snapshot (the `isSnapshot` seed / resync), and
     /// reseed its OFI accumulator and sample σ on the new mid (SIGNALS §9.1).
-    pub fn apply_snapshot(
-        &mut self,
-        asset: AssetId,
-        bids: &[Level],
-        asks: &[Level],
-        t: MonoInstant,
-    ) {
+    pub fn apply_snapshot(&mut self, asset: AssetId, bids: &[Level], asks: &[Level], t: MonoInstant) {
         let s = self.signals(asset);
         s.book.apply_snapshot(bids, asks);
         s.ofi.reseed(s.book.bids(), s.book.asks());
@@ -97,13 +91,7 @@ where
     }
 
     /// Refresh `asset`'s touch from a BBO update; fold OFI and sample σ.
-    pub fn apply_bbo(
-        &mut self,
-        asset: AssetId,
-        bid: Option<Level>,
-        ask: Option<Level>,
-        t: MonoInstant,
-    ) {
+    pub fn apply_bbo(&mut self, asset: AssetId, bid: Option<Level>, ask: Option<Level>, t: MonoInstant) {
         let s = self.signals(asset);
         s.book.apply_bbo(bid, ask);
         s.ofi.update(s.book.bids(), s.book.asks(), t);
@@ -136,12 +124,7 @@ where
     /// by `AssetId` (gaps are degraded/neutral). Reads the windowed accumulators (`&mut`), so
     /// the result is a consistent immutable view for the `Snapshot` to borrow.
     pub fn materialize(&mut self, now: MonoInstant) -> (Vec<Fair>, Vec<Features>) {
-        let len = self
-            .assets
-            .keys()
-            .map(|a| a.index() as usize + 1)
-            .max()
-            .unwrap_or(0);
+        let len = self.assets.keys().map(|a| a.index() as usize + 1).max().unwrap_or(0);
         let mut fair = vec![Fair::from_book(&Book::new()); len];
         let mut features = vec![Features::default(); len];
         let depth = DepthImbalance::new(self.config.levels(), self.weights.clone());

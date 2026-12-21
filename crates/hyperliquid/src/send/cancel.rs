@@ -29,8 +29,5 @@ pub async fn cancel_orders(
         .send()
         .await
         .map_err(|e| VenueError::Transport(e.to_string()))?;
-    response
-        .text()
-        .await
-        .map_err(|e| VenueError::Transport(e.to_string()))
+    response.text().await.map_err(|e| VenueError::Transport(e.to_string()))
 }

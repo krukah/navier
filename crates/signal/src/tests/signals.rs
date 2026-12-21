@@ -47,10 +47,7 @@ mod depth_imbalance {
     use crate::{DepthImbalance, ExpDecay};
 
     fn lvl(px: f64, sz: f64) -> Level {
-        Level::new(
-            Pxx::from_mantissa((px * 1e8) as i64),
-            Qty::from_mantissa((sz * 1e8) as i64),
-        )
+        Level::new(Pxx::from_mantissa((px * 1e8) as i64), Qty::from_mantissa((sz * 1e8) as i64))
     }
 
     fn reference() -> Book {
@@ -66,27 +63,20 @@ mod depth_imbalance {
     #[test]
     fn golden_vector_matches_the_hand_checked_value() {
         // ρ=0.5, L=5: W_bid = 3 + 0.5·5 + 0.25·8 = 7.5; W_ask = 2 + 0.5·4 + 0.25·6 = 5.5.
-        let i = DepthImbalance::new(5, ExpDecay::new(0.5))
-            .of(&reference())
-            .unwrap();
+        let i = DepthImbalance::new(5, ExpDecay::new(0.5)).of(&reference()).unwrap();
         assert!((i - 7.5 / 13.0).abs() <= 1e-12);
     }
 
     #[test]
     fn reduces_to_best_level_imbalance_at_l_one() {
         // L=1 ignores depth: 3 / (3 + 2) = 0.6, the best-level I.
-        let i = DepthImbalance::new(1, ExpDecay::new(0.5))
-            .of(&reference())
-            .unwrap();
+        let i = DepthImbalance::new(1, ExpDecay::new(0.5)).of(&reference()).unwrap();
         assert!((i - 0.6).abs() <= 1e-12);
     }
 
     #[test]
     fn empty_book_has_no_imbalance() {
-        assert_eq!(
-            DepthImbalance::new(5, ExpDecay::new(0.5)).of(&Book::new()),
-            None
-        );
+        assert_eq!(DepthImbalance::new(5, ExpDecay::new(0.5)).of(&Book::new()), None);
     }
 }
 
@@ -98,10 +88,7 @@ mod fair {
     use crate::Micro;
 
     fn lvl(px: f64, sz: f64) -> Level {
-        Level::new(
-            Pxx::from_mantissa((px * 1e8) as i64),
-            Qty::from_mantissa((sz * 1e8) as i64),
-        )
+        Level::new(Pxx::from_mantissa((px * 1e8) as i64), Qty::from_mantissa((sz * 1e8) as i64))
     }
 
     // The golden vector (SIGNALS §9.2): the same touch as the committed cross-language
@@ -109,10 +96,7 @@ mod fair {
     // Rust closed-form set and the Python reader agree on hand-checked numbers.
     fn golden() -> Book {
         let mut book = Book::new();
-        book.apply_snapshot(
-            &[lvl(100.0, 3.0), lvl(99.5, 5.0)],
-            &[lvl(100.5, 2.0), lvl(101.0, 4.0)],
-        );
+        book.apply_snapshot(&[lvl(100.0, 3.0), lvl(99.5, 5.0)], &[lvl(100.5, 2.0), lvl(101.0, 4.0)]);
         book
     }
 
@@ -138,10 +122,7 @@ mod fair {
         assert_eq!(fair.microprice(), Some(100.45));
         // No table ⇒ the weighted-mid stand-in; a degraded book ⇒ None (never panics).
         assert_eq!(Fair::with_micro(&golden(), None).microprice(), Some(100.3));
-        assert_eq!(
-            Fair::with_micro(&Book::new(), Some(&micro)).microprice(),
-            None
-        );
+        assert_eq!(Fair::with_micro(&Book::new(), Some(&micro)).microprice(), None);
     }
 
     #[test]
@@ -172,10 +153,7 @@ mod multi_ofi {
     use crate::{ExpDecay, MultiOfi};
 
     fn lvl(px: f64, sz: f64) -> Level {
-        Level::new(
-            Pxx::from_mantissa((px * 1e8) as i64),
-            Qty::from_mantissa((sz * 1e8) as i64),
-        )
+        Level::new(Pxx::from_mantissa((px * 1e8) as i64), Qty::from_mantissa((sz * 1e8) as i64))
     }
 
     const ALL: u64 = u64::MAX;
@@ -197,17 +175,9 @@ mod multi_ofi {
     #[test]
     fn weights_a_deeper_level_change_by_rho() {
         let mut ofi = multi(2); // ρ=0.5 ⇒ w_0=1, w_1=0.5
-        ofi.update(
-            &[lvl(100.0, 5.0), lvl(99.0, 3.0)],
-            &[lvl(101.0, 4.0), lvl(102.0, 6.0)],
-            MonoInstant::new(1),
-        );
+        ofi.update(&[lvl(100.0, 5.0), lvl(99.0, 3.0)], &[lvl(101.0, 4.0), lvl(102.0, 6.0)], MonoInstant::new(1));
         // Level-2 bid size 3 → 7 (Δ+4), everything else unchanged ⇒ 0.5·4 = 2.0.
-        ofi.update(
-            &[lvl(100.0, 5.0), lvl(99.0, 7.0)],
-            &[lvl(101.0, 4.0), lvl(102.0, 6.0)],
-            MonoInstant::new(2),
-        );
+        ofi.update(&[lvl(100.0, 5.0), lvl(99.0, 7.0)], &[lvl(101.0, 4.0), lvl(102.0, 6.0)], MonoInstant::new(2));
         assert!((ofi.ofi(MonoInstant::new(2), ALL) - 2.0).abs() <= 1e-9);
     }
 
@@ -216,11 +186,7 @@ mod multi_ofi {
         let mut ofi = multi(2);
         ofi.update(&[lvl(100.0, 5.0)], &[lvl(101.0, 4.0)], MonoInstant::new(1)); // seed, only 1 bid level
         // A second bid level appears ⇒ +3 at rank 1 (w_1=0.5) ⇒ 1.5.
-        ofi.update(
-            &[lvl(100.0, 5.0), lvl(99.0, 3.0)],
-            &[lvl(101.0, 4.0)],
-            MonoInstant::new(2),
-        );
+        ofi.update(&[lvl(100.0, 5.0), lvl(99.0, 3.0)], &[lvl(101.0, 4.0)], MonoInstant::new(2));
         assert!((ofi.ofi(MonoInstant::new(2), 1) - 1.5).abs() <= 1e-9);
         // It disappears again ⇒ −3 at rank 1 ⇒ −1.5 over a tight window.
         ofi.update(&[lvl(100.0, 5.0)], &[lvl(101.0, 4.0)], MonoInstant::new(3));
@@ -234,10 +200,7 @@ mod ofi {
     use crate::Ofi;
 
     fn lvl(px: f64, sz: f64) -> Level {
-        Level::new(
-            Pxx::from_mantissa((px * 1e8) as i64),
-            Qty::from_mantissa((sz * 1e8) as i64),
-        )
+        Level::new(Pxx::from_mantissa((px * 1e8) as i64), Qty::from_mantissa((sz * 1e8) as i64))
     }
 
     const ALL: u64 = u64::MAX;
@@ -245,73 +208,37 @@ mod ofi {
     #[test]
     fn seed_contributes_zero_then_sums_in_event_order() {
         let mut ofi = Ofi::new();
-        ofi.update(
-            Some(lvl(100.0, 5.0)),
-            Some(lvl(101.0, 3.0)),
-            MonoInstant::new(1),
-        ); // seed → 0
+        ofi.update(Some(lvl(100.0, 5.0)), Some(lvl(101.0, 3.0)), MonoInstant::new(1)); // seed → 0
         assert!((ofi.ofi(MonoInstant::new(1), ALL) - 0.0).abs() <= 1e-9);
 
         // Bid size +3 at the same price; ask unchanged ⇒ e = +3.
-        ofi.update(
-            Some(lvl(100.0, 8.0)),
-            Some(lvl(101.0, 3.0)),
-            MonoInstant::new(2),
-        );
+        ofi.update(Some(lvl(100.0, 8.0)), Some(lvl(101.0, 3.0)), MonoInstant::new(2));
         assert!((ofi.ofi(MonoInstant::new(2), ALL) - 3.0).abs() <= 1e-9);
 
         // Best ask moves down 101→100.5 ⇒ new supply −q^a = −4; bid unchanged ⇒ e = −4.
-        ofi.update(
-            Some(lvl(100.0, 8.0)),
-            Some(lvl(100.5, 4.0)),
-            MonoInstant::new(3),
-        );
+        ofi.update(Some(lvl(100.0, 8.0)), Some(lvl(100.5, 4.0)), MonoInstant::new(3));
         assert!((ofi.ofi(MonoInstant::new(3), ALL) - (-1.0)).abs() <= 1e-9); // 3 − 4
 
         // Best bid moves down 100→99 ⇒ demand pulled −q^b⁻ = −8; ask unchanged ⇒ e = −8.
-        ofi.update(
-            Some(lvl(99.0, 6.0)),
-            Some(lvl(100.5, 4.0)),
-            MonoInstant::new(4),
-        );
+        ofi.update(Some(lvl(99.0, 6.0)), Some(lvl(100.5, 4.0)), MonoInstant::new(4));
         assert!((ofi.ofi(MonoInstant::new(4), ALL) - (-9.0)).abs() <= 1e-9); // −1 − 8
     }
 
     #[test]
     fn ask_up_move_pulls_supply_with_positive_sign() {
         let mut ofi = Ofi::new();
-        ofi.update(
-            Some(lvl(100.0, 5.0)),
-            Some(lvl(101.0, 3.0)),
-            MonoInstant::new(1),
-        ); // seed
+        ofi.update(Some(lvl(100.0, 5.0)), Some(lvl(101.0, 3.0)), MonoInstant::new(1)); // seed
         // Best ask moves up 101→102 ⇒ supply pulled +q^a⁻ = +3; bid unchanged ⇒ e = +3.
-        ofi.update(
-            Some(lvl(100.0, 5.0)),
-            Some(lvl(102.0, 7.0)),
-            MonoInstant::new(2),
-        );
+        ofi.update(Some(lvl(100.0, 5.0)), Some(lvl(102.0, 7.0)), MonoInstant::new(2));
         assert!((ofi.ofi(MonoInstant::new(2), ALL) - 3.0).abs() <= 1e-9);
     }
 
     #[test]
     fn window_excludes_aged_out_contributions() {
         let mut ofi = Ofi::new();
-        ofi.update(
-            Some(lvl(100.0, 5.0)),
-            Some(lvl(101.0, 3.0)),
-            MonoInstant::new(10),
-        ); // seed → 0
-        ofi.update(
-            Some(lvl(100.0, 9.0)),
-            Some(lvl(101.0, 3.0)),
-            MonoInstant::new(20),
-        ); // +4
-        ofi.update(
-            Some(lvl(100.0, 11.0)),
-            Some(lvl(101.0, 3.0)),
-            MonoInstant::new(40),
-        ); // +2
+        ofi.update(Some(lvl(100.0, 5.0)), Some(lvl(101.0, 3.0)), MonoInstant::new(10)); // seed → 0
+        ofi.update(Some(lvl(100.0, 9.0)), Some(lvl(101.0, 3.0)), MonoInstant::new(20)); // +4
+        ofi.update(Some(lvl(100.0, 11.0)), Some(lvl(101.0, 3.0)), MonoInstant::new(40)); // +2
         // Window 15ns at now=40 ⇒ cutoff 25: only the t=40 contribution survives.
         assert!((ofi.ofi(MonoInstant::new(40), 15) - 2.0).abs() <= 1e-9);
     }
@@ -319,24 +246,12 @@ mod ofi {
     #[test]
     fn reseed_sets_prior_without_contributing_and_clears_window() {
         let mut ofi = Ofi::new();
-        ofi.update(
-            Some(lvl(100.0, 5.0)),
-            Some(lvl(101.0, 3.0)),
-            MonoInstant::new(1),
-        );
-        ofi.update(
-            Some(lvl(100.0, 9.0)),
-            Some(lvl(101.0, 3.0)),
-            MonoInstant::new(2),
-        ); // +4
+        ofi.update(Some(lvl(100.0, 5.0)), Some(lvl(101.0, 3.0)), MonoInstant::new(1));
+        ofi.update(Some(lvl(100.0, 9.0)), Some(lvl(101.0, 3.0)), MonoInstant::new(2)); // +4
         ofi.reseed(Some(lvl(200.0, 1.0)), Some(lvl(201.0, 1.0)));
         // Post-reseed window is empty; the next update differences against the reseed touch.
         assert!((ofi.ofi(MonoInstant::new(3), ALL) - 0.0).abs() <= 1e-9);
-        ofi.update(
-            Some(lvl(200.0, 4.0)),
-            Some(lvl(201.0, 1.0)),
-            MonoInstant::new(4),
-        ); // +3
+        ofi.update(Some(lvl(200.0, 4.0)), Some(lvl(201.0, 1.0)), MonoInstant::new(4)); // +3
         assert!((ofi.ofi(MonoInstant::new(4), ALL) - 3.0).abs() <= 1e-9);
     }
 }

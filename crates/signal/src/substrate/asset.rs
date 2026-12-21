@@ -31,14 +31,7 @@ where
     C: CDF,
     E: VolEstimator,
 {
-    pub(super) fn new(
-        weights: W,
-        cdf: C,
-        estimators: [E; 3],
-        levels: u8,
-        bucket: Notional,
-        window: u8,
-    ) -> Self {
+    pub(super) fn new(weights: W, cdf: C, estimators: [E; 3], levels: u8, bucket: Notional, window: u8) -> Self {
         Self {
             book: Book::new(),
             cvd: CVD::new(),

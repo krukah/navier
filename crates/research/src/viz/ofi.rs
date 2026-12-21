@@ -32,11 +32,7 @@ impl Figure for Ofi {
         let ym = bound(&ya);
         let cut = ((xa.len() as f64 * reveal) as usize).clamp(2, xa.len());
         let (xs, ys) = (&xa[..cut], &ya[..cut]);
-        let p = Panel::new(
-            (78.0, 86.0, W as f64 - 130.0, H as f64 - 150.0),
-            (-xm, xm),
-            (-ym, ym),
-        );
+        let p = Panel::new((78.0, 86.0, W as f64 - 130.0, H as f64 - 150.0), (-xm, xm), (-ym, ym));
         let mut c = Canvas::new(W, H);
         c.header(
             "OFI → price impact   (Cont–Kukanov–Stoikov)",
@@ -53,46 +49,17 @@ impl Figure for Ofi {
         let fit = crate::Fit::ols(xs, ys);
         if let Some(b) = fit.beta() {
             let a = fit.intercept().unwrap_or(0.0);
-            c.polyline(
-                [p.at(-xm, a + b * -xm), p.at(xm, a + b * xm)],
-                BLUE,
-                2.2,
-                1.0,
-            );
+            c.polyline([p.at(-xm, a + b * -xm), p.at(xm, a + b * xm)], BLUE, 2.2, 1.0);
         }
         for (x, y) in binned_mean(xs, ys, -xm, xm, 16) {
             if (-ym..=ym).contains(&y) {
                 c.dot(p.at(x, y), 3.6, GOLD, 1.0);
             }
         }
-        c.text(
-            (92.0, 108.0),
-            &format!("β = {:.3e}", fit.beta().unwrap_or(0.0)),
-            BLUE,
-            13.0,
-            Anchor::Start,
-        );
-        c.text(
-            (92.0, 126.0),
-            &format!("R² = {:.3}", fit.r2().unwrap_or(0.0)),
-            SUB,
-            12.0,
-            Anchor::Start,
-        );
-        c.text(
-            (92.0, 142.0),
-            &format!("N = {cut}"),
-            SUB,
-            12.0,
-            Anchor::Start,
-        );
-        c.text(
-            (908.0, 504.0),
-            "OFI  (net best-queue flow, units)",
-            SUB,
-            11.0,
-            Anchor::End,
-        );
+        c.text((92.0, 108.0), &format!("β = {:.3e}", fit.beta().unwrap_or(0.0)), BLUE, 13.0, Anchor::Start);
+        c.text((92.0, 126.0), &format!("R² = {:.3}", fit.r2().unwrap_or(0.0)), SUB, 12.0, Anchor::Start);
+        c.text((92.0, 142.0), &format!("N = {cut}"), SUB, 12.0, Anchor::Start);
+        c.text((908.0, 504.0), "OFI  (net best-queue flow, units)", SUB, 11.0, Anchor::End);
         c.text((20.0, 281.0), "Δmid", SUB, 11.0, Anchor::Middle);
         c.into_svg()
     }

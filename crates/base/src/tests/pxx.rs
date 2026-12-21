@@ -8,15 +8,9 @@ mod scalar {
 
     #[test]
     fn decimal_strings_parse_exactly() {
-        assert_eq!(
-            Pxx::from_decimal_str("104250.0").unwrap().as_f64(),
-            104_250.0
-        );
+        assert_eq!(Pxx::from_decimal_str("104250.0").unwrap().as_f64(), 104_250.0);
         assert_eq!(Pxx::from_decimal_str("0.04321").unwrap().as_f64(), 0.043_21);
-        assert_eq!(
-            Pxx::from_decimal_str("142").unwrap(),
-            Pxx::from_mantissa(142 * 100_000_000)
-        );
+        assert_eq!(Pxx::from_decimal_str("142").unwrap(), Pxx::from_mantissa(142 * 100_000_000));
     }
 
     #[test]
@@ -60,10 +54,7 @@ mod quote {
     #[test]
     fn rounds_to_five_sig_figs_for_btc() {
         // 50000.123 has too many sig figs (and decimals): nearest valid is the integer.
-        assert_eq!(
-            btc().price(50_000.123).nearest().unwrap().as_f64(),
-            50_000.0
-        );
+        assert_eq!(btc().price(50_000.123).nearest().unwrap().as_f64(), 50_000.0);
     }
 
     #[test]
@@ -75,17 +66,8 @@ mod quote {
     #[test]
     fn passive_rounds_by_side() {
         let i = sol();
-        assert!(
-            i.price(142.126).passive(Side::Ask).unwrap()
-                >= i.price(142.126).passive(Side::Bid).unwrap()
-        );
-        assert_eq!(
-            i.price(142.126).passive(Side::Bid).unwrap(),
-            i.price(142.126).down().unwrap()
-        );
-        assert_eq!(
-            i.price(142.126).passive(Side::Ask).unwrap(),
-            i.price(142.126).up().unwrap()
-        );
+        assert!(i.price(142.126).passive(Side::Ask).unwrap() >= i.price(142.126).passive(Side::Bid).unwrap());
+        assert_eq!(i.price(142.126).passive(Side::Bid).unwrap(), i.price(142.126).down().unwrap());
+        assert_eq!(i.price(142.126).passive(Side::Ask).unwrap(), i.price(142.126).up().unwrap());
     }
 }

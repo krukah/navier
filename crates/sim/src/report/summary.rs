@@ -79,11 +79,7 @@ impl Report {
 
     /// Fills per order placed.
     pub fn fill_ratio(&self) -> f64 {
-        if self.placed == 0 {
-            0.0
-        } else {
-            self.fills as f64 / self.placed as f64
-        }
+        if self.placed == 0 { 0.0 } else { self.fills as f64 / self.placed as f64 }
     }
 }
 
@@ -140,19 +136,10 @@ impl fmt::Display for Report {
             self.fees, self.maker_rate
         )?;
         writeln!(f, "    funding      {:>14.2}", self.funding)?;
-        writeln!(
-            f,
-            "  fills {} / {} placed   (fill ratio {:.3})",
-            self.fills,
-            self.placed,
-            self.fill_ratio()
-        )?;
+        writeln!(f, "  fills {} / {} placed   (fill ratio {:.3})", self.fills, self.placed, self.fill_ratio())?;
         writeln!(f, "  max drawdown   {:>14.2}", self.max_drawdown)?;
         if self.liquidated {
-            writeln!(
-                f,
-                "  ⚠ LIQUIDATED — account blew up; PnL past the wall is meaningless"
-            )?;
+            writeln!(f, "  ⚠ LIQUIDATED — account blew up; PnL past the wall is meaningless")?;
         }
         match self.sharpe {
             Some(s) => writeln!(
@@ -160,11 +147,7 @@ impl fmt::Display for Report {
                 "  sharpe (1s)    {:>14.2}   (n={}{})",
                 s,
                 self.sharpe_n,
-                if self.sharpe_n < 100 {
-                    ", low-N — indicative"
-                } else {
-                    ""
-                }
+                if self.sharpe_n < 100 { ", low-N — indicative" } else { "" }
             )?,
             None => writeln!(f, "  sharpe (1s)              n/a")?,
         }
@@ -191,9 +174,7 @@ mod tests {
     use super::*;
 
     fn series(vals: &[(u64, f64)]) -> Vec<(MonoInstant, f64)> {
-        vals.iter()
-            .map(|&(t, e)| (MonoInstant::new(t), e))
-            .collect()
+        vals.iter().map(|&(t, e)| (MonoInstant::new(t), e)).collect()
     }
 
     #[test]

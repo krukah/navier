@@ -45,18 +45,8 @@ impl Strategy for PairQuoter {
         if let Some(micro) = snap.microprice(BTC) {
             let bid = Pxx::from_mantissa((micro * 1e8) as i64 - 100_000_000);
             let ask = Pxx::from_mantissa((micro * 1e8) as i64 + 100_000_000);
-            out.push(QuoteIntent::new(
-                self.id(),
-                BTC,
-                Side::Bid,
-                Exec::new(bid, qty(1.0)),
-            ));
-            out.push(QuoteIntent::new(
-                self.id(),
-                BTC,
-                Side::Ask,
-                Exec::new(ask, qty(1.0)),
-            ));
+            out.push(QuoteIntent::new(self.id(), BTC, Side::Bid, Exec::new(bid, qty(1.0))));
+            out.push(QuoteIntent::new(self.id(), BTC, Side::Ask, Exec::new(ask, qty(1.0))));
         }
     }
 
@@ -70,12 +60,7 @@ impl Strategy for PairQuoter {
 fn pipeline() -> Pipeline<PairQuoter> {
     let budget = Budget::new(8, usd(1_000_000.0));
     let limits = Limits::new(500, qty(100.0), usd(1_000_000.0), qty(100.0));
-    Pipeline::new(
-        vec![PairQuoter],
-        budget,
-        limits,
-        Oms::new(px(0.01), qty(0.001)),
-    )
+    Pipeline::new(vec![PairQuoter], budget, limits, Oms::new(px(0.01), qty(0.001)))
 }
 
 fn snapshot() -> MarketEvent {

@@ -43,18 +43,8 @@ impl Strategy for PairQuoter {
         if let Some(micro) = snap.microprice(BTC) {
             let bid = Pxx::from_mantissa((micro * 1e8) as i64 - 100_000_000);
             let ask = Pxx::from_mantissa((micro * 1e8) as i64 + 100_000_000);
-            out.push(QuoteIntent::new(
-                self.id(),
-                BTC,
-                Side::Bid,
-                Exec::new(bid, qty(1.0)),
-            ));
-            out.push(QuoteIntent::new(
-                self.id(),
-                BTC,
-                Side::Ask,
-                Exec::new(ask, qty(1.0)),
-            ));
+            out.push(QuoteIntent::new(self.id(), BTC, Side::Bid, Exec::new(bid, qty(1.0))));
+            out.push(QuoteIntent::new(self.id(), BTC, Side::Ask, Exec::new(ask, qty(1.0))));
         }
     }
 
@@ -123,9 +113,5 @@ fn a_tick_routes_set_inventory_feedback_into_believed_position() {
     let held = SignedQty::new(Side::Ask, qty(0.7));
     ftx.push(EngineFeedback::Assign(BTC, held)).unwrap();
     spinner.tick(&mut irx, &mut frx, &mut etx);
-    assert_eq!(
-        spinner.position(BTC),
-        held,
-        "poll overwrote believed inventory"
-    );
+    assert_eq!(spinner.position(BTC), held, "poll overwrote believed inventory");
 }

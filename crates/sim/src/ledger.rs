@@ -94,11 +94,7 @@ impl Ledger {
     /// position then opens the remainder at the fill price. `fee` is signed (positive = paid).
     pub fn on_fill(&mut self, asset: AssetId, side: Side, price: Pxx, qty: Qty, fee: f64) {
         let account = self.accounts.entry(asset).or_default();
-        let signed = if side.is_buy() {
-            qty.mantissa()
-        } else {
-            -qty.mantissa()
-        };
+        let signed = if side.is_buy() { qty.mantissa() } else { -qty.mantissa() };
         let pos = account.position.mantissa();
         let reducing = pos != 0 && (pos > 0) != (signed > 0);
         if reducing {
@@ -187,14 +183,7 @@ impl Ledger {
                 let mark = a.mark?;
                 let pos = a.position.mantissa();
                 let side = if pos > 0 { Side::Ask } else { Side::Bid };
-                (pos != 0).then(|| {
-                    (
-                        *asset,
-                        side,
-                        mark,
-                        Qty::from_mantissa(pos.unsigned_abs() as i64),
-                    )
-                })
+                (pos != 0).then(|| (*asset, side, mark, Qty::from_mantissa(pos.unsigned_abs() as i64)))
             })
             .collect();
         if closes.is_empty() {
@@ -281,12 +270,7 @@ mod tests {
 
     fn model() -> MarginModel {
         use base::{Instrument, Universe};
-        MarginModel::new(&Universe::new(vec![
-            Instrument::builder(BTC, "BTC")
-                .sz_decimals(5)
-                .max_leverage(50)
-                .build(),
-        ]))
+        MarginModel::new(&Universe::new(vec![Instrument::builder(BTC, "BTC").sz_decimals(5).max_leverage(50).build()]))
     }
 
     #[test]

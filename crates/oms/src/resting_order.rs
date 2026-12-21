@@ -51,12 +51,7 @@ impl RestingOrder {
     pub fn fill(self, qty: Qty) -> Option<Self> {
         let remaining = self.exec.qty().mantissa() - qty.mantissa();
         (remaining > 0).then(|| {
-            Self::new(
-                self.cloid,
-                self.asset,
-                self.side,
-                Exec::new(self.exec.price(), Qty::from_mantissa(remaining)),
-            )
+            Self::new(self.cloid, self.asset, self.side, Exec::new(self.exec.price(), Qty::from_mantissa(remaining)))
         })
     }
 }

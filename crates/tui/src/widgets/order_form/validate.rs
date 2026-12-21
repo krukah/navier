@@ -14,12 +14,7 @@ pub(crate) fn validate(state: &mut OrderFormState, universe: &Universe) -> Optio
     state.size.set_valid();
 
     let coin = state.coin.value().to_string();
-    let Some(instrument) = universe
-        .instruments()
-        .iter()
-        .find(|i| i.coin() == coin)
-        .cloned()
-    else {
+    let Some(instrument) = universe.instruments().iter().find(|i| i.coin() == coin).cloned() else {
         state.errors.push(format!("{coin} not in universe"));
         return None;
     };
@@ -65,14 +60,7 @@ pub(crate) fn validate(state: &mut OrderFormState, universe: &Universe) -> Optio
     };
 
     match (px, sz) {
-        (Some(px), Some(sz)) => Some(OrderRequest::new(
-            instrument,
-            is_buy,
-            px,
-            sz,
-            reduce_only,
-            tif,
-        )),
+        (Some(px), Some(sz)) => Some(OrderRequest::new(instrument, is_buy, px, sz, reduce_only, tif)),
         _ => None,
     }
 }

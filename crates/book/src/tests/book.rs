@@ -12,10 +12,7 @@ fn lvl(price: f64, qty: f64) -> Level {
 
 fn seeded() -> Book {
     let mut book = Book::new();
-    book.apply_snapshot(
-        &[lvl(99.0, 3.0), lvl(98.0, 5.0), lvl(100.0, 1.0)],
-        &[lvl(102.0, 4.0), lvl(101.0, 2.0)],
-    );
+    book.apply_snapshot(&[lvl(99.0, 3.0), lvl(98.0, 5.0), lvl(100.0, 1.0)], &[lvl(102.0, 4.0), lvl(101.0, 2.0)]);
     book
 }
 
@@ -71,11 +68,7 @@ fn bbo_drops_levels_consumed_above_the_new_best() {
 #[test]
 fn weighted_mid_matches_the_best_level_identity() {
     let book = seeded();
-    let (mid, spread, i) = (
-        book.mid().unwrap(),
-        book.spread().unwrap(),
-        book.imbalance().unwrap(),
-    );
+    let (mid, spread, i) = (book.mid().unwrap(), book.spread().unwrap(), book.imbalance().unwrap());
     // P_wmid == M + (I − ½)·S, to float tolerance.
     assert!((book.weighted_mid().unwrap() - (mid + (i - 0.5) * spread)).abs() < 1e-9);
 }

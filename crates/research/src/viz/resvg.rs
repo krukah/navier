@@ -33,11 +33,7 @@ impl Rasterizer for Resvg {
         let size = tree.size().to_int_size();
         let (w, h) = (size.width(), size.height());
         let mut pixmap = tiny_skia::Pixmap::new(w, h).ok_or_else(|| anyhow!("pixmap {w}x{h}"))?;
-        resvg::render(
-            &tree,
-            tiny_skia::Transform::identity(),
-            &mut pixmap.as_mut(),
-        );
+        resvg::render(&tree, tiny_skia::Transform::identity(), &mut pixmap.as_mut());
         Ok(Frame::new(w, h, pixmap.data().to_vec()))
     }
 }

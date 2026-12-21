@@ -37,10 +37,7 @@ mod tiers {
         let btc = Instrument::builder(AssetId::new(0), "BTC")
             .sz_decimals(5)
             .max_leverage(50)
-            .margin_tiers(vec![
-                MarginTier::new(n("0"), 50),
-                MarginTier::new(n("150000000"), 25),
-            ])
+            .margin_tiers(vec![MarginTier::new(n("0"), 50), MarginTier::new(n("150000000"), 25)])
             .build();
         // Below the second tier's lower bound → first tier; at/above → reduced.
         assert_eq!(btc.max_leverage_at(n("100000")), 50);
@@ -50,9 +47,7 @@ mod tiers {
 
     #[test]
     fn no_tiers_falls_back_to_flat_max() {
-        let sol = Instrument::builder(AssetId::new(2), "SOL")
-            .max_leverage(20)
-            .build();
+        let sol = Instrument::builder(AssetId::new(2), "SOL").max_leverage(20).build();
         assert!(sol.margin_tiers().is_empty());
         assert_eq!(sol.max_leverage_at(n("1000000")), 20);
     }

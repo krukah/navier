@@ -54,16 +54,8 @@ fn mid_series(recs: &[&Record]) -> Vec<f64> {
                 }
             }
             Record::Snapshot(s) if !s.bids().is_empty() && !s.asks().is_empty() => {
-                let bid = s
-                    .bids()
-                    .iter()
-                    .map(|l| l.price().as_f64())
-                    .fold(f64::MIN, f64::max);
-                let ask = s
-                    .asks()
-                    .iter()
-                    .map(|l| l.price().as_f64())
-                    .fold(f64::MAX, f64::min);
+                let bid = s.bids().iter().map(|l| l.price().as_f64()).fold(f64::MIN, f64::max);
+                let ask = s.asks().iter().map(|l| l.price().as_f64()).fold(f64::MAX, f64::min);
                 mids.push((bid + ask) / 2.0);
             }
             _ => {}
@@ -89,10 +81,7 @@ fn realized_vol(mids: &[f64]) -> Option<f64> {
 
 /// Per-instrument calibration estimates + summary stats (calibrate.py `calibrate_asset`).
 fn calibrate_asset(recs: &[&Record], span: f64) -> Value {
-    let trades = recs
-        .iter()
-        .copied()
-        .filter(|r| matches!(r, Record::Trade(_)));
+    let trades = recs.iter().copied().filter(|r| matches!(r, Record::Trade(_)));
     let notional: f64 = trades
         .clone()
         .filter_map(|r| match r {
@@ -116,8 +105,7 @@ fn calibrate_asset(recs: &[&Record], span: f64) -> Value {
             _ => None,
         })
         .collect();
-    let mean_spread = (!spreads.is_empty())
-        .then(|| round_to(spreads.iter().sum::<f64>() / spreads.len() as f64, 6));
+    let mean_spread = (!spreads.is_empty()).then(|| round_to(spreads.iter().sum::<f64>() / spreads.len() as f64, 6));
     json!({
         "trade_count": trades.count(),
         "trade_notional_usd": round_to(notional, 2),
@@ -153,8 +141,7 @@ fn cell(s: &str) -> Option<f64> {
 /// price-impact fit consumes. Other columns are ignored; cells are raw strings (empty ⇒ `None`).
 pub fn read_signals(path: impl AsRef<Path>) -> Result<Vec<Sample>> {
     let path = path.as_ref();
-    let mut rdr =
-        csv::Reader::from_path(path).with_context(|| format!("open {}", path.display()))?;
+    let mut rdr = csv::Reader::from_path(path).with_context(|| format!("open {}", path.display()))?;
     let head = rdr.headers()?.clone();
     let at = |name: &str| {
         head.iter()
@@ -188,9 +175,7 @@ pub fn ofi_impact(samples: &[Sample], window_secs: f64) -> BTreeMap<String, Fit>
             continue;
         };
         if next_t.get(s.asset()).is_none_or(|nt| s.t_mono() >= *nt) {
-            grid.entry(s.asset().to_string())
-                .or_default()
-                .push((mid, ofi));
+            grid.entry(s.asset().to_string()).or_default().push((mid, ofi));
             next_t.insert(s.asset().to_string(), s.t_mono() + window_ns);
         }
     }

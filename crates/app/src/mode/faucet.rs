@@ -8,11 +8,7 @@ use hyperliquid::{Network, claim_drip};
 
 /// `navier faucet [testnet|mainnet] [--address 0x..]`. Defaults to testnet (mainnet has no faucet).
 pub(crate) async fn run(args: Vec<String>) -> Result<()> {
-    let network = match args
-        .iter()
-        .find(|a| !a.starts_with("--"))
-        .map(String::as_str)
-    {
+    let network = match args.iter().find(|a| !a.starts_with("--")).map(String::as_str) {
         Some("mainnet") => Network::Mainnet,
         Some("testnet") | None => Network::Testnet,
         Some(other) => bail!("unknown network {other:?} — expected testnet|mainnet"),
@@ -22,10 +18,7 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
         .unwrap_or_else(|| std::env::var("NAVIER_ACCOUNT_ADDRESS"))
         .context("pass --address 0x.. or set NAVIER_ACCOUNT_ADDRESS to the account to fund")?;
 
-    println!(
-        "claiming testnet drip for {address} via {}/info …",
-        network.rest_url()
-    );
+    println!("claiming testnet drip for {address} via {}/info …", network.rest_url());
     println!("response: {}", claim_drip(network, &address).await?);
     Ok(())
 }

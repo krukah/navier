@@ -13,9 +13,7 @@ mod venue;
 mod widgets;
 
 pub use error::TuiError;
-pub use venue::{
-    AccountSnapshot, MockVenue, OrderRequest, OrderTif, Position, RestingOrder, Venue,
-};
+pub use venue::{AccountSnapshot, MockVenue, OrderRequest, OrderTif, Position, RestingOrder, Venue};
 
 use std::sync::Arc;
 

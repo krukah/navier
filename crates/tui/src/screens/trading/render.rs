@@ -57,11 +57,7 @@ fn render_positions(
     let focused = state.panel() == Panel::Positions;
     let rows = snapshot.positions().iter().enumerate().map(|(i, p)| {
         let mark = mids.get(p.coin()).copied().unwrap_or(p.entry_px());
-        let pnl_color = if p.upnl() >= 0.0 {
-            Color::Green
-        } else {
-            Color::Red
-        };
+        let pnl_color = if p.upnl() >= 0.0 { Color::Green } else { Color::Red };
         let row = Row::new(vec![
             Span::raw(p.coin().to_string()),
             Span::raw(format!("{:+.4}", p.szi())),
@@ -85,10 +81,7 @@ fn render_positions(
             Constraint::Length(11),
         ],
     )
-    .header(
-        Row::new(["coin", "size", "entry", "mark", "uPnL"])
-            .style(Style::default().add_modifier(Modifier::BOLD)),
-    )
+    .header(Row::new(["coin", "size", "entry", "mark", "uPnL"]).style(Style::default().add_modifier(Modifier::BOLD)))
     .block(
         Block::default()
             .borders(Borders::ALL)
@@ -126,17 +119,9 @@ fn render_confirm(frame: &mut Frame, area: Rect, state: &TradingState) {
     let popup = centered(area, 60, 7);
     frame.render_widget(Clear, popup);
     let lines = vec![
-        Line::from(Span::styled(
-            pending.summary(),
-            Style::default()
-                .fg(Color::White)
-                .add_modifier(Modifier::BOLD),
-        )),
+        Line::from(Span::styled(pending.summary(), Style::default().fg(Color::White).add_modifier(Modifier::BOLD))),
         Line::from(""),
-        Line::from(Span::styled(
-            "Enter confirm    Esc cancel",
-            Style::default().fg(Color::Gray),
-        )),
+        Line::from(Span::styled("Enter confirm    Esc cancel", Style::default().fg(Color::Gray))),
     ];
     frame.render_widget(
         Paragraph::new(lines)

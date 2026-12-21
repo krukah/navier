@@ -93,8 +93,7 @@ impl Book {
 
     /// Spread `S = P_ask - P_bid`. `None` unless both touches exist.
     pub fn spread(&self) -> Option<f64> {
-        self.touch()
-            .map(|(b, a)| a.price().as_f64() - b.price().as_f64())
+        self.touch().map(|(b, a)| a.price().as_f64() - b.price().as_f64())
     }
 
     /// Best-level imbalance `I = V_bid / (V_bid + V_ask)` in `[0, 1]`. `None` on an empty

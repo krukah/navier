@@ -11,11 +11,7 @@ pub struct Frame {
 impl Frame {
     /// A frame from its dimensions and an RGBA8 buffer.
     pub fn new(width: u32, height: u32, rgba: Vec<u8>) -> Self {
-        Self {
-            width,
-            height,
-            rgba,
-        }
+        Self { width, height, rgba }
     }
 
     /// The frame width in pixels.

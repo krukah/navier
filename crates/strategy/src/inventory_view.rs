@@ -26,8 +26,7 @@ impl<'a> InventoryView<'a> {
 
     /// The actual signed position for `asset` — zero if the asset is outside the buffer.
     pub fn position(&self, asset: AssetId) -> SignedQty {
-        self.get(asset)
-            .map_or(SignedQty::zero(), Inventory::position)
+        self.get(asset).map_or(SignedQty::zero(), Inventory::position)
     }
 
     /// The average entry price for `asset`, or `None` when flat / out of range.

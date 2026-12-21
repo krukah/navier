@@ -3,8 +3,8 @@ use book::Book;
 use venue::MarketEvent;
 
 use crate::{
-    Inbound, NormalizeError, WsTrade, normalize_asset_ctx, normalize_book, normalize_order_updates,
-    normalize_trades, normalize_user_fills, parse_message,
+    Inbound, NormalizeError, WsTrade, normalize_asset_ctx, normalize_book, normalize_order_updates, normalize_trades,
+    normalize_user_fills, parse_message,
 };
 
 #[test]
@@ -15,26 +15,14 @@ fn book_frame_normalizes_and_reconstructs() {
     let Inbound::Book(frame) = parse_message(text).unwrap() else {
         panic!("book")
     };
-    let event = normalize_book(
-        &frame,
-        AssetId::new(0),
-        MonoInstant::new(10),
-        WallMs::new(1),
-    )
-    .unwrap();
+    let event = normalize_book(&frame, AssetId::new(0), MonoInstant::new(10), WallMs::new(1)).unwrap();
     let MarketEvent::L2Snapshot { bids, asks, .. } = event else {
         panic!("snapshot")
     };
     let mut book = Book::new();
     book.apply_snapshot(&bids, &asks);
-    assert_eq!(
-        book.best_bid().unwrap().price(),
-        Pxx::from_decimal_str("104250.0").unwrap()
-    );
-    assert_eq!(
-        book.best_ask().unwrap().price(),
-        Pxx::from_decimal_str("104251.0").unwrap()
-    );
+    assert_eq!(book.best_bid().unwrap().price(), Pxx::from_decimal_str("104250.0").unwrap());
+    assert_eq!(book.best_ask().unwrap().price(), Pxx::from_decimal_str("104251.0").unwrap());
     assert_eq!(book.mid(), Some(104_250.5));
 }
 
@@ -85,10 +73,7 @@ fn asset_ctx_normalizes_mark_oracle_funding() {
     };
     let event = normalize_asset_ctx(&ctx, AssetId::new(0), MonoInstant::new(3)).unwrap();
     let MarketEvent::FundingCtx {
-        oracle,
-        mark,
-        funding,
-        ..
+        oracle, mark, funding, ..
     } = event
     else {
         panic!("funding")
@@ -153,10 +138,7 @@ fn the_snapshot_backfill_is_skipped_not_replayed_as_live_fills() {
     };
     let resolve = |coin: &str| (coin == "BTC").then(|| AssetId::new(0));
     let events = normalize_user_fills(&data, &resolve, MonoInstant::new(5)).unwrap();
-    assert!(
-        events.is_empty(),
-        "the snapshot backfill must not become live OwnFills"
-    );
+    assert!(events.is_empty(), "the snapshot backfill must not become live OwnFills");
 }
 
 #[test]

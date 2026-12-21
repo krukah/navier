@@ -47,10 +47,7 @@ pub fn fit(dates: &[&str]) -> Result<Value> {
          SET s3_requester_pays=true;",
     )
     .context("configure DuckDB httpfs / requester-pays")?;
-    let urls: Vec<String> = dates
-        .iter()
-        .map(|d| format!("{BASE}/date={d}/fills.parquet"))
-        .collect();
+    let urls: Vec<String> = dates.iter().map(|d| format!("{BASE}/date={d}/fills.parquet")).collect();
     let coins = COINS.map(|c| format!("'{c}'")).join(",");
     let sql = format!(
         "SELECT coin, count(*) AS fills, sum(price*size)::DOUBLE AS total \
@@ -59,13 +56,7 @@ pub fn fit(dates: &[&str]) -> Result<Value> {
     );
     let mut stmt = con.prepare(&sql)?;
     let rows = stmt
-        .query_map([], |r| {
-            Ok((
-                r.get::<_, String>(0)?,
-                r.get::<_, i64>(1)?,
-                r.get::<_, f64>(2)?,
-            ))
-        })?
+        .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, f64>(2)?)))?
         .collect::<std::result::Result<Vec<_>, _>>()?;
     let days = dates.len();
     let assets: serde_json::Map<String, Value> = rows

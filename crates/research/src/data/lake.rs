@@ -170,8 +170,7 @@ fn trades_frame(records: &[Record], symbols: &[String]) -> Result<Option<DataFra
 
 fn bbo_frame(records: &[Record], symbols: &[String]) -> Result<Option<DataFrame>> {
     let mut base = Base::new();
-    let (mut bid_px, mut bid_sz, mut ask_px, mut ask_sz) =
-        (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    let (mut bid_px, mut bid_sz, mut ask_px, mut ask_sz) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     for r in records {
         if let Record::Bbo(b) = r {
             base.push(b.asset(), symbols, r);
@@ -243,12 +242,7 @@ fn l2_frame(records: &[Record], symbols: &[String]) -> Result<Option<DataFrame>>
 
 /// Lazily scan a stream from the lake, with the `asset`/`dt` partition columns restored from
 /// the Hive path. Unpinned dimensions match all partitions (`*`). Mirrors `lake.scan`.
-pub fn scan(
-    lake_dir: &Path,
-    stream: &str,
-    asset: Option<&str>,
-    dt: Option<&str>,
-) -> Result<LazyFrame> {
+pub fn scan(lake_dir: &Path, stream: &str, asset: Option<&str>, dt: Option<&str>) -> Result<LazyFrame> {
     if !STREAMS.contains(&stream) {
         bail!("unknown stream {stream:?}; expected one of {STREAMS:?}");
     }
@@ -259,10 +253,7 @@ pub fn scan(
         .join(format!("dt={}", dt.unwrap_or("*")))
         .join("*.parquet");
     // `ScanArgsParquet::default()` enables Hive partitioning, restoring `asset`/`dt` from the path.
-    let frame = LazyFrame::scan_parquet(
-        PlPath::new(&glob.to_string_lossy()),
-        ScanArgsParquet::default(),
-    )?;
+    let frame = LazyFrame::scan_parquet(PlPath::new(&glob.to_string_lossy()), ScanArgsParquet::default())?;
     Ok(frame)
 }
 
@@ -287,15 +278,9 @@ mod tests {
         // ⇒ 4 non-empty (stream, asset, dt) parts, all asset=BTC, dt=2023-11-14.
         let parts = transcode(&recs, &lake, &symbols).unwrap();
         assert_eq!(parts, 4);
-        let trades = scan(&lake, "trades", Some("BTC"), None)
-            .unwrap()
-            .collect()
-            .unwrap();
+        let trades = scan(&lake, "trades", Some("BTC"), None).unwrap().collect().unwrap();
         assert_eq!(trades.height(), 1);
-        assert_eq!(
-            trades.column("asset").unwrap().str().unwrap().get(0),
-            Some("BTC")
-        );
+        assert_eq!(trades.column("asset").unwrap().str().unwrap().get(0), Some("BTC"));
         let px = trades.column("px").unwrap().f64().unwrap().get(0).unwrap();
         assert!((px - 100.5).abs() < 1e-9);
         let l2 = scan(&lake, "l2", None, None).unwrap().collect().unwrap();

@@ -17,20 +17,12 @@ pub(crate) fn render_order_form(frame: &mut Frame, area: Rect, state: &OrderForm
         text_row(state, FormField::Price, "price", state.price()),
         text_row(state, FormField::Size, "size", state.size()),
         select_row(state, FormField::Tif, "tif", state.tif().label()),
-        select_row(
-            state,
-            FormField::ReduceOnly,
-            "reduce",
-            state.reduce_only().label(),
-        ),
+        select_row(state, FormField::ReduceOnly, "reduce", state.reduce_only().label()),
         Line::from(""),
     ];
 
     for err in state.errors() {
-        lines.push(Line::from(Span::styled(
-            format!("• {err}"),
-            Style::default().fg(Color::Red),
-        )));
+        lines.push(Line::from(Span::styled(format!("• {err}"), Style::default().fg(Color::Red))));
     }
     if let Some(result) = state.response() {
         let (text, color) = match result {
@@ -60,9 +52,7 @@ fn label_span(state: &OrderFormState, field: FormField, label: &str) -> Span<'st
     let focused = state.focused() && state.focused_field() == field;
     let marker = if focused { "> " } else { "  " };
     let style = if focused {
-        Style::default()
-            .fg(Color::Cyan)
-            .add_modifier(Modifier::BOLD)
+        Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD)
     } else {
         Style::default().fg(Color::Gray)
     };
@@ -72,9 +62,7 @@ fn label_span(state: &OrderFormState, field: FormField, label: &str) -> Span<'st
 fn select_row(state: &OrderFormState, field: FormField, label: &str, value: &str) -> Line<'static> {
     let focused = state.focused() && state.focused_field() == field;
     let value_style = if focused {
-        Style::default()
-            .fg(Color::White)
-            .add_modifier(Modifier::BOLD)
+        Style::default().fg(Color::White).add_modifier(Modifier::BOLD)
     } else {
         Style::default().fg(Color::Gray)
     };
@@ -84,18 +72,10 @@ fn select_row(state: &OrderFormState, field: FormField, label: &str, value: &str
     ])
 }
 
-fn text_row(
-    state: &OrderFormState,
-    field: FormField,
-    label: &str,
-    input: &InputState,
-) -> Line<'static> {
+fn text_row(state: &OrderFormState, field: FormField, label: &str, input: &InputState) -> Line<'static> {
     let focused = state.focused() && state.focused_field() == field;
     let shown = if input.is_empty() {
-        Span::styled(
-            input.placeholder().to_string(),
-            Style::default().fg(Color::DarkGray),
-        )
+        Span::styled(input.placeholder().to_string(), Style::default().fg(Color::DarkGray))
     } else {
         let color = if input.invalid().is_some() {
             Color::Red
@@ -113,10 +93,7 @@ fn text_row(
     };
     let mut spans = vec![label_span(state, field, label), shown];
     if let Some(reason) = input.invalid() {
-        spans.push(Span::styled(
-            format!("  ({reason})"),
-            Style::default().fg(Color::Red),
-        ));
+        spans.push(Span::styled(format!("  ({reason})"), Style::default().fg(Color::Red)));
     }
     Line::from(spans)
 }

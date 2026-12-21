@@ -72,12 +72,7 @@ impl MarginTable {
     fn tiers(self) -> Vec<MarginTier> {
         self.margin_tiers
             .into_iter()
-            .filter_map(|t| {
-                Some(MarginTier::new(
-                    Notional::from_decimal(&t.lower_bound).ok()?,
-                    t.max_leverage,
-                ))
-            })
+            .filter_map(|t| Some(MarginTier::new(Notional::from_decimal(&t.lower_bound).ok()?, t.max_leverage)))
             .collect()
     }
 }

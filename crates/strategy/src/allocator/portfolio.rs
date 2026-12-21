@@ -45,10 +45,7 @@ where
 
     /// One instrument: merge each side, net the opposing region, then size under budget.
     fn compose_instrument(&self, intents: &[QuoteIntent], budget: &Budget) -> TargetBook {
-        let (bids, asks) = uncross(
-            self.merge_side(intents, Side::Bid),
-            self.merge_side(intents, Side::Ask),
-        );
+        let (bids, asks) = uncross(self.merge_side(intents, Side::Bid), self.merge_side(intents, Side::Ask));
         TargetBook::new(budget_side(bids, budget), budget_side(asks, budget))
     }
 
@@ -57,10 +54,7 @@ where
     fn merge_side(&self, intents: &[QuoteIntent], side: Side) -> Vec<TargetLevel> {
         let mut by_price: BTreeMap<i64, Vec<QuoteIntent>> = BTreeMap::new();
         for intent in intents.iter().filter(|i| i.side() == side) {
-            by_price
-                .entry(intent.price().mantissa())
-                .or_default()
-                .push(*intent);
+            by_price.entry(intent.price().mantissa()).or_default().push(*intent);
         }
         let mut levels: Vec<TargetLevel> = by_price
             .into_iter()
@@ -107,16 +101,8 @@ fn uncross(bids: Vec<TargetLevel>, asks: Vec<TargetLevel>) -> (Vec<TargetLevel>,
         bids.pop_front();
         asks.pop_front();
         match net.signum() {
-            1 => bids.push_front(TargetLevel::new(
-                bid.price(),
-                Qty::from_mantissa(net),
-                bid.is_reduce_only(),
-            )),
-            -1 => asks.push_front(TargetLevel::new(
-                ask.price(),
-                Qty::from_mantissa(-net),
-                ask.is_reduce_only(),
-            )),
+            1 => bids.push_front(TargetLevel::new(bid.price(), Qty::from_mantissa(net), bid.is_reduce_only())),
+            -1 => asks.push_front(TargetLevel::new(ask.price(), Qty::from_mantissa(-net), ask.is_reduce_only())),
             _ => {} // exactly opposing → both cancel, emit neither
         }
     }

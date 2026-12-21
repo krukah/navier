@@ -57,11 +57,7 @@ fn replayed_session_drives_the_reference_maker_to_an_order_plan() {
     let clock = source.clock();
 
     // One maker rung per side, $1 off the microprice; generous risk/budget so nothing clamps.
-    let maker = MicroPricer::new(
-        StrategyId::new(1),
-        vec![BTC],
-        MmParams::new(px(1.0), px(1.0), 1, qty(1.0), px(0.0)),
-    );
+    let maker = MicroPricer::new(StrategyId::new(1), vec![BTC], MmParams::new(px(1.0), px(1.0), 1, qty(1.0), px(0.0)));
     let mut pipeline = Pipeline::new(
         vec![maker],
         Budget::new(8, usd(1_000_000.0)),
@@ -78,13 +74,7 @@ fn replayed_session_drives_the_reference_maker_to_an_order_plan() {
         plans = pipeline.on_events(std::slice::from_ref(&event), clock.now());
     }
 
-    let plan = plans
-        .get(&BTC)
-        .expect("a plan for BTC once the mark is known");
-    assert_eq!(
-        placed(plan),
-        2,
-        "a two-sided maker quote reached the OrderPlan"
-    );
+    let plan = plans.get(&BTC).expect("a plan for BTC once the mark is known");
+    assert_eq!(placed(plan), 2, "a two-sided maker quote reached the OrderPlan");
     assert_eq!(pipeline.position(BTC), SignedQty::zero()); // no fills replayed → still flat
 }

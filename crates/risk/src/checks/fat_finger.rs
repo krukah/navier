@@ -17,19 +17,15 @@ impl RiskCheck for FatFinger {
         let scale = 10i128.pow(SCALE_DECIMALS);
         let mut verdict = Verdict::Passed;
         for level in levels.iter_mut() {
-            let by_notional = (limits.max_level_notional().mantissa() * scale
-                / level.price().mantissa() as i128) as i64;
+            let by_notional =
+                (limits.max_level_notional().mantissa() * scale / level.price().mantissa() as i128) as i64;
             let capped = level
                 .qty()
                 .mantissa()
                 .min(limits.max_level_qty().mantissa())
                 .min(by_notional);
             if capped < level.qty().mantissa() {
-                *level = TargetLevel::new(
-                    level.price(),
-                    Qty::from_mantissa(capped),
-                    level.is_reduce_only(),
-                );
+                *level = TargetLevel::new(level.price(), Qty::from_mantissa(capped), level.is_reduce_only());
                 verdict.bump(Verdict::Clamped);
             }
         }

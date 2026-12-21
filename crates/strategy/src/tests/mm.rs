@@ -25,11 +25,7 @@ mod microprice_maker {
 
     fn maker_with(skew: Pxx) -> MicroPricer {
         // 2 rungs/side, $1 to the touch, $1 step, 0.5 size, configurable inventory skew.
-        MicroPricer::new(
-            StrategyId::new(1),
-            vec![BTC],
-            MmParams::new(px(1.0), px(1.0), 2, qty(0.5), skew),
-        )
+        MicroPricer::new(StrategyId::new(1), vec![BTC], MmParams::new(px(1.0), px(1.0), 2, qty(0.5), skew))
     }
 
     fn ladder(maker: &mut MicroPricer, inv: &InventoryView<'_>) -> (Vec<Pxx>, Vec<Pxx>) {

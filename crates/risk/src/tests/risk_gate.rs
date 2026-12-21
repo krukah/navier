@@ -23,11 +23,7 @@ fn limits() -> Limits {
     Limits::new(100, qty(10.0), usd(100_000.0), qty(5.0))
 }
 
-fn admit(
-    bids: Vec<TargetLevel>,
-    asks: Vec<TargetLevel>,
-    position: SignedQty,
-) -> (TargetBook, Verdict) {
+fn admit(bids: Vec<TargetLevel>, asks: Vec<TargetLevel>, position: SignedQty) -> (TargetBook, Verdict) {
     let mut book = TargetBook::new(bids, asks);
     let verdict = RiskGate::default().admit(&mut book, position, px(100.0), &limits());
     (book, verdict)
@@ -35,11 +31,7 @@ fn admit(
 
 #[test]
 fn in_band_quotes_pass_unchanged() {
-    let (book, verdict) = admit(
-        vec![level(99.5, 1.0, false)],
-        vec![level(100.5, 1.0, false)],
-        SignedQty::zero(),
-    );
+    let (book, verdict) = admit(vec![level(99.5, 1.0, false)], vec![level(100.5, 1.0, false)], SignedQty::zero());
     assert_eq!(verdict, Verdict::Passed);
     assert_eq!(book.bids()[0].price(), px(99.5));
 }
@@ -47,11 +39,7 @@ fn in_band_quotes_pass_unchanged() {
 #[test]
 fn out_of_band_prices_clamp_to_the_edge() {
     // Mark 100, ±1% ⇒ band [99, 101]. Bid at 102 clamps down to 101; ask at 98 up to 99.
-    let (book, verdict) = admit(
-        vec![level(102.0, 1.0, false)],
-        vec![level(98.0, 1.0, false)],
-        SignedQty::zero(),
-    );
+    let (book, verdict) = admit(vec![level(102.0, 1.0, false)], vec![level(98.0, 1.0, false)], SignedQty::zero());
     assert_eq!(verdict, Verdict::Clamped);
     assert_eq!(book.bids()[0].price(), px(101.0));
     assert_eq!(book.asks()[0].price(), px(99.0));
@@ -70,11 +58,8 @@ fn fat_finger_size_is_clamped_down() {
 #[test]
 fn inventory_headroom_scales_the_increasing_side() {
     // Long 4, cap 5 ⇒ 1 lot of headroom on the bid (increasing) side; 2 lots requested.
-    let (book, verdict) = admit(
-        vec![level(99.0, 1.5, false), level(98.0, 0.5, false)],
-        vec![],
-        SignedQty::new(Side::Bid, qty(4.0)),
-    );
+    let (book, verdict) =
+        admit(vec![level(99.0, 1.5, false), level(98.0, 0.5, false)], vec![], SignedQty::new(Side::Bid, qty(4.0)));
     assert_eq!(verdict, Verdict::Scaled);
     let total: i64 = book.bids().iter().map(|l| l.qty().mantissa()).sum();
     assert_eq!(total, qty(1.0).mantissa()); // scaled to the 1-lot headroom
@@ -83,11 +68,8 @@ fn inventory_headroom_scales_the_increasing_side() {
 #[test]
 fn at_the_hard_cap_the_increasing_side_is_vetoed_but_reducing_survives() {
     // Long 5 (= q_max): bids (increasing) vetoed, asks (reducing) pass.
-    let (book, verdict) = admit(
-        vec![level(99.0, 1.0, false)],
-        vec![level(101.0, 1.0, true)],
-        SignedQty::new(Side::Bid, qty(5.0)),
-    );
+    let (book, verdict) =
+        admit(vec![level(99.0, 1.0, false)], vec![level(101.0, 1.0, true)], SignedQty::new(Side::Bid, qty(5.0)));
     assert_eq!(verdict, Verdict::Vetoed);
     assert!(book.bids().is_empty());
     assert_eq!(book.asks().len(), 1); // reducing side untouched

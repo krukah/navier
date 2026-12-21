@@ -18,12 +18,8 @@ fn events_round_trip_in_order() {
     let (mut tx, mut rx) = ingress(4);
     tx.push(snapshot(0)).unwrap();
     tx.push(snapshot(1)).unwrap();
-    assert!(
-        matches!(rx.next(), Some(MarketEvent::L2Snapshot { asset, .. }) if asset == AssetId::new(0))
-    );
-    assert!(
-        matches!(rx.next(), Some(MarketEvent::L2Snapshot { asset, .. }) if asset == AssetId::new(1))
-    );
+    assert!(matches!(rx.next(), Some(MarketEvent::L2Snapshot { asset, .. }) if asset == AssetId::new(0)));
+    assert!(matches!(rx.next(), Some(MarketEvent::L2Snapshot { asset, .. }) if asset == AssetId::new(1)));
     assert!(rx.next().is_none());
 }
 
@@ -32,9 +28,7 @@ fn full_ring_hands_the_event_back() {
     let (mut tx, _rx) = ingress(1);
     tx.push(snapshot(0)).unwrap();
     assert!(tx.is_full());
-    assert!(
-        matches!(tx.push(snapshot(9)), Err(MarketEvent::L2Snapshot { asset, .. }) if asset == AssetId::new(9))
-    );
+    assert!(matches!(tx.push(snapshot(9)), Err(MarketEvent::L2Snapshot { asset, .. }) if asset == AssetId::new(9)));
 }
 
 #[test]

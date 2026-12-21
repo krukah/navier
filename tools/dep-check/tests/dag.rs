@@ -5,10 +5,6 @@
 #[test]
 fn workspace_respects_the_dependency_dag() {
     if let Err(violations) = dep_check::check() {
-        panic!(
-            "navier dependency-direction violations ({}):\n  - {}",
-            violations.len(),
-            violations.join("\n  - ")
-        );
+        panic!("navier dependency-direction violations ({}):\n  - {}", violations.len(), violations.join("\n  - "));
     }
 }

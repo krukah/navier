@@ -34,9 +34,7 @@ impl ControlRecord {
     /// Encode to the payload body.
     pub fn encode(&self) -> Vec<u8> {
         let mut buf = Vec::new();
-        Writer::new(&mut buf)
-            .stamps(self.stamps())
-            .u8(self.event().code());
+        Writer::new(&mut buf).stamps(self.stamps()).u8(self.event().code());
         buf
     }
 

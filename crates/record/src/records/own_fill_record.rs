@@ -25,15 +25,7 @@ impl OwnFillRecord {
     pub const SCHEMA_VERSION: u8 = 1;
 
     /// An own-fill record.
-    pub fn new(
-        stamps: Stamps,
-        asset: AssetId,
-        cloid: Cloid,
-        side: Side,
-        exec: Exec,
-        fee: i64,
-        maker: bool,
-    ) -> Self {
+    pub fn new(stamps: Stamps, asset: AssetId, cloid: Cloid, side: Side, exec: Exec, fee: i64, maker: bool) -> Self {
         Self {
             stamps,
             asset,

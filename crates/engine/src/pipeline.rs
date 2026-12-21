@@ -6,8 +6,7 @@ use base::*;
 use oms::Oms;
 use risk::{Limits, RiskGate};
 use signal::{
-    CDF, EwmaVol, ExpDecay, Features, LevelWeights, Normal, Snapshot, Substrate, SubstrateConfig,
-    VolEstimator,
+    CDF, EwmaVol, ExpDecay, Features, LevelWeights, Normal, Snapshot, Substrate, SubstrateConfig, VolEstimator,
 };
 use strategy::{Allocator, Budget, IntentBuf, Inventory, InventoryView, Portfolio, Strategy};
 use venue::{MarketEvent, OrderPlan};
@@ -51,21 +50,8 @@ where
 
     /// As [`Pipeline::new`], but with an explicit signal [`SubstrateConfig`] — e.g. one loaded
     /// from the calibration artifact (`config/calibration.toml`) instead of the §10 priors.
-    pub fn with_config(
-        strategies: Vec<S>,
-        budget: Budget,
-        limits: Limits,
-        oms: Oms,
-        config: SubstrateConfig,
-    ) -> Self {
-        Self::with_components(
-            strategies,
-            budget,
-            limits,
-            oms,
-            Portfolio::default(),
-            Substrate::new(config),
-        )
+    pub fn with_config(strategies: Vec<S>, budget: Budget, limits: Limits, oms: Oms, config: SubstrateConfig) -> Self {
+        Self::with_components(strategies, budget, limits, oms, Portfolio::default(), Substrate::new(config))
     }
 }
 
@@ -104,18 +90,12 @@ where
 
     /// Believed inventory position for `asset` (zero if unseen) — exposed for inspection.
     pub fn position(&self, asset: AssetId) -> SignedQty {
-        self.inventories
-            .get(&asset)
-            .map_or(SignedQty::zero(), |i| i.position())
+        self.inventories.get(&asset).map_or(SignedQty::zero(), |i| i.position())
     }
 
     /// Run one engine iteration over `events` at engine time `now`: stages 1–8 of RUNTIME §3.
     /// Returns the per-instrument `OrderPlan`s (empty plans omitted — the no-churn steady state).
-    pub fn on_events(
-        &mut self,
-        events: &[MarketEvent],
-        now: MonoInstant,
-    ) -> BTreeMap<AssetId, OrderPlan> {
+    pub fn on_events(&mut self, events: &[MarketEvent], now: MonoInstant) -> BTreeMap<AssetId, OrderPlan> {
         for event in events {
             self.apply(event);
         }
@@ -179,8 +159,7 @@ where
                 funding,
                 ..
             } => {
-                self.substrate
-                    .apply_funding(*asset, *oracle, *mark, *funding);
+                self.substrate.apply_funding(*asset, *oracle, *mark, *funding);
             }
             MarketEvent::OwnFill {
                 asset,
@@ -199,11 +178,7 @@ where
     /// Fold one own fill into the believed inventory (RUNTIME §3 step 4).
     fn apply_fill(&mut self, asset: AssetId, side: Side, qty: Qty) {
         let inventory = self.inventories.entry(asset).or_default();
-        let signed = if side.is_buy() {
-            qty.mantissa()
-        } else {
-            -qty.mantissa()
-        };
+        let signed = if side.is_buy() { qty.mantissa() } else { -qty.mantissa() };
         let position = SignedQty::from_mantissa(inventory.position().mantissa() + signed);
         *inventory = Inventory::new(position, inventory.basis());
     }
@@ -228,11 +203,7 @@ where
     /// Stages 7–8: gate each managed instrument's composed target (empty if it drew no
     /// intents — so vanished levels cancel) and diff it into a plan. Quoting is gated on a
     /// known mark, the risk price-sanity reference (RISK §2.1); cancels still flow.
-    fn plans(
-        &mut self,
-        targets: BTreeMap<AssetId, TargetBook>,
-        features: &[Features],
-    ) -> BTreeMap<AssetId, OrderPlan> {
+    fn plans(&mut self, targets: BTreeMap<AssetId, TargetBook>, features: &[Features]) -> BTreeMap<AssetId, OrderPlan> {
         let assets: Vec<AssetId> = self.substrate.assets().collect();
         let mut approved: Vec<(AssetId, TargetBook)> = Vec::new();
         for asset in assets {
@@ -243,8 +214,7 @@ where
                 .map(|f| f.mark())
             {
                 Some(mark) => {
-                    self.risk
-                        .admit(&mut target, self.position(asset), mark, &self.limits);
+                    self.risk.admit(&mut target, self.position(asset), mark, &self.limits);
                 }
                 None if !target.is_empty() => continue, // no mark → do not quote (risk needs it)
                 None => {}

@@ -4,10 +4,7 @@ mod fees {
     use crate::{FeeModel, Fees};
 
     fn exc(p: f64, s: f64) -> Exec {
-        Exec::new(
-            Pxx::from_mantissa((p * 1e8) as i64),
-            Qty::from_mantissa((s * 1e8) as i64),
-        )
+        Exec::new(Pxx::from_mantissa((p * 1e8) as i64), Qty::from_mantissa((s * 1e8) as i64))
     }
 
     #[test]
@@ -66,24 +63,15 @@ mod taker_fill {
     fn fills_the_whole_order_on_the_first_reaching_trade() {
         let mut order = TakerFill::new(Side::Bid, px(100.0), qty(3.0));
         // A tiny sell of 0.1 at our bid fills the entire 3.0 (optimistic — ignores queue/size).
-        assert_eq!(
-            order.on_trade(Side::Ask, Exec::new(px(100.0), qty(0.1))),
-            qty(3.0)
-        );
+        assert_eq!(order.on_trade(Side::Ask, Exec::new(px(100.0), qty(0.1))), qty(3.0));
         assert!(order.is_filled());
     }
 
     #[test]
     fn ignores_trades_that_do_not_reach() {
         let mut order = TakerFill::new(Side::Bid, px(100.0), qty(1.0));
-        assert_eq!(
-            order.on_trade(Side::Bid, Exec::new(px(100.0), qty(5.0))),
-            qty(0.0)
-        ); // wrong side
-        assert_eq!(
-            order.on_trade(Side::Ask, Exec::new(px(101.0), qty(5.0))),
-            qty(0.0)
-        ); // above bid
+        assert_eq!(order.on_trade(Side::Bid, Exec::new(px(100.0), qty(5.0))), qty(0.0)); // wrong side
+        assert_eq!(order.on_trade(Side::Ask, Exec::new(px(101.0), qty(5.0))), qty(0.0)); // above bid
         assert!(!order.is_filled());
     }
 }
@@ -96,14 +84,8 @@ mod latency {
     #[test]
     fn offsets_push_action_and_feed_times_forward() {
         let latency = Latency::new(50, 30);
-        assert_eq!(
-            latency.acts_at(MonoInstant::new(1_000)),
-            MonoInstant::new(1_050)
-        );
-        assert_eq!(
-            latency.seen_at(MonoInstant::new(2_000)),
-            MonoInstant::new(2_030)
-        );
+        assert_eq!(latency.acts_at(MonoInstant::new(1_000)), MonoInstant::new(1_050));
+        assert_eq!(latency.seen_at(MonoInstant::new(2_000)), MonoInstant::new(2_030));
     }
 
     #[test]

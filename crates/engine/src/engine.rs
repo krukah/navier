@@ -44,16 +44,10 @@ impl Engine {
     /// snapshots. Trades and funding flow through (counted) and feed later stages.
     pub fn apply(&mut self, event: MarketEvent) {
         match event {
-            MarketEvent::L2Snapshot {
-                asset, bids, asks, ..
-            } => self
-                .books
-                .entry(asset)
-                .or_default()
-                .apply_snapshot(&bids, &asks),
-            MarketEvent::Bbo {
-                asset, bid, ask, ..
-            } => self.books.entry(asset).or_default().apply_bbo(bid, ask),
+            MarketEvent::L2Snapshot { asset, bids, asks, .. } => {
+                self.books.entry(asset).or_default().apply_snapshot(&bids, &asks)
+            }
+            MarketEvent::Bbo { asset, bid, ask, .. } => self.books.entry(asset).or_default().apply_bbo(bid, ask),
             _ => (),
         }
         self.applied += 1;

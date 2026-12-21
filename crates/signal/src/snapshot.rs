@@ -35,10 +35,7 @@ impl<'tick> Snapshot<'tick> {
 
     /// Attach the derived per-instrument signal buffer (indexed by `AssetId`).
     pub fn with_features(self, features: &'tick [Features]) -> Self {
-        Self {
-            feat: features,
-            ..self
-        }
+        Self { feat: features, ..self }
     }
 
     /// The engine clock at tick entry.

@@ -29,13 +29,9 @@ pub fn allowed_internal_deps(crate_name: &str) -> Option<&'static [&'static str]
         "strategy" => &["base", "signal"],
         "risk" => &["base", "signal", "vitals"],
         "oms" => &["base", "venue", "vitals"],
-        "engine" => &[
-            "base", "venue", "book", "signal", "strategy", "risk", "oms", "vitals",
-        ],
+        "engine" => &["base", "venue", "book", "signal", "strategy", "risk", "oms", "vitals"],
         "hyperliquid" => &["base", "venue", "book", "vitals"],
-        "sim" => &[
-            "base", "venue", "book", "signal", "strategy", "risk", "oms", "record",
-        ],
+        "sim" => &["base", "venue", "book", "signal", "strategy", "risk", "oms", "record"],
         // Offline research/calibration leaf. Reads the journal via `record` directly (record
         // fields are all `base` types), never depends on `hyperliquid`, and is not depended on
         // by `app` — so the DAG stays acyclic and the live binary never pulls in research's
@@ -80,12 +76,7 @@ fn internal_deps(manifest: &toml::Value) -> BTreeSet<String> {
     manifest
         .get("dependencies")
         .and_then(toml::Value::as_table)
-        .map(|t| {
-            t.keys()
-                .filter(|k| k.starts_with("navier-"))
-                .cloned()
-                .collect()
-        })
+        .map(|t| t.keys().filter(|k| k.starts_with("navier-")).cloned().collect())
         .unwrap_or_default()
 }
 
@@ -144,16 +135,10 @@ pub fn check() -> Result<(), Vec<String>> {
         let allowed: BTreeSet<&str> = allowed.iter().copied().collect();
         for dep in deps {
             if !allowed.contains(dep.as_str()) {
-                violations.push(format!(
-                    "`{name}` depends on `{dep}`, which violates the DAG (allowed: {allowed:?})"
-                ));
+                violations.push(format!("`{name}` depends on `{dep}`, which violates the DAG (allowed: {allowed:?})"));
             }
         }
     }
 
-    if violations.is_empty() {
-        Ok(())
-    } else {
-        Err(violations)
-    }
+    if violations.is_empty() { Ok(()) } else { Err(violations) }
 }

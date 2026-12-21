@@ -10,10 +10,7 @@ mod dead_mans_switch {
     #[test]
     fn first_refresh_arms_lead_ms_out() {
         let mut switch = DeadMansSwitch::new(10_000);
-        assert_eq!(
-            switch.refresh(ms(1_000_000)),
-            Some(ScheduleCancelAction::new(Some(1_010_000)))
-        );
+        assert_eq!(switch.refresh(ms(1_000_000)), Some(ScheduleCancelAction::new(Some(1_010_000))));
     }
 
     #[test]
@@ -30,10 +27,7 @@ mod dead_mans_switch {
     #[test]
     fn lead_is_clamped_up_to_the_5s_minimum_future() {
         let mut switch = DeadMansSwitch::new(1_000); // below the 5s floor
-        assert_eq!(
-            switch.refresh(ms(0)),
-            Some(ScheduleCancelAction::new(Some(5_000)))
-        );
+        assert_eq!(switch.refresh(ms(0)), Some(ScheduleCancelAction::new(Some(5_000))));
     }
 
     #[test]
@@ -41,10 +35,7 @@ mod dead_mans_switch {
         let mut switch = DeadMansSwitch::new(10_000);
         switch.refresh(ms(0));
         assert_eq!(switch.disarm(ms(4_000)), None); // too soon after the arm
-        assert_eq!(
-            switch.disarm(ms(5_000)),
-            Some(ScheduleCancelAction::new(None))
-        );
+        assert_eq!(switch.disarm(ms(5_000)), Some(ScheduleCancelAction::new(None)));
     }
 }
 
@@ -91,16 +82,10 @@ mod exchange {
     #[test]
     fn a_vault_serializes_lowercase_hex_under_vault_address() {
         let wallet = AgentWallet::from_hex(KEY, Network::Mainnet).unwrap();
-        let vault: Address = "0x1719884eb866cb12b2287399b15f7db5e7d775ea"
-            .parse()
-            .unwrap();
-        let request =
-            ExchangeRequest::sign(&wallet, order(), 7, Some(vault), None, Vec::new()).unwrap();
+        let vault: Address = "0x1719884eb866cb12b2287399b15f7db5e7d775ea".parse().unwrap();
+        let request = ExchangeRequest::sign(&wallet, order(), 7, Some(vault), None, Vec::new()).unwrap();
         let value = serde_json::to_value(&request).unwrap();
-        assert_eq!(
-            value["vaultAddress"],
-            "0x1719884eb866cb12b2287399b15f7db5e7d775ea"
-        );
+        assert_eq!(value["vaultAddress"], "0x1719884eb866cb12b2287399b15f7db5e7d775ea");
         assert_eq!(value["nonce"], 7);
         assert!(value.get("expiresAfter").is_none());
     }
@@ -143,11 +128,7 @@ mod execution {
     }
 
     fn sink(egress: Sender<ExchangeRequest>) -> Execution<FixedWall> {
-        Execution::new(
-            AgentWallet::from_hex(KEY, Network::Mainnet).unwrap(),
-            FixedWall(1_700_000_000_000),
-            egress,
-        )
+        Execution::new(AgentWallet::from_hex(KEY, Network::Mainnet).unwrap(), FixedWall(1_700_000_000_000), egress)
     }
 
     #[test]
@@ -177,10 +158,7 @@ mod execution {
             actions: vec![OrderAction::CancelByCloid(vec![Cloid::new(1)])],
         })
         .unwrap();
-        assert!(
-            rx.try_recv().is_ok(),
-            "cancel-only plan was signed and enqueued"
-        );
+        assert!(rx.try_recv().is_ok(), "cancel-only plan was signed and enqueued");
     }
 
     #[test]
@@ -201,10 +179,7 @@ mod execution {
         let mut exec = sink(tx);
         // A plan with two actions (cancel then place) signs two requests; the second can't enqueue.
         let plan = OrderPlan {
-            actions: vec![
-                OrderAction::CancelByCloid(vec![]),
-                OrderAction::Place(vec![place(1)]),
-            ],
+            actions: vec![OrderAction::CancelByCloid(vec![]), OrderAction::Place(vec![place(1)])],
         };
         let err = exec.submit(&plan).unwrap_err();
         assert!(matches!(err, VenueError::Transport(_)));
@@ -224,15 +199,8 @@ mod execution {
         exec.arm(crate::ScheduleCancelAction::new(Some(1_700_000_015_000)))
             .unwrap();
         let armed = rx.try_recv().unwrap();
-        assert_eq!(
-            armed.nonce(),
-            1_700_000_000_001,
-            "shared, strictly-increasing nonce"
-        );
-        assert_eq!(
-            serde_json::to_value(&armed).unwrap()["action"]["type"],
-            "scheduleCancel"
-        );
+        assert_eq!(armed.nonce(), 1_700_000_000_001, "shared, strictly-increasing nonce");
+        assert_eq!(serde_json::to_value(&armed).unwrap()["action"]["type"], "scheduleCancel");
     }
 }
 
@@ -273,9 +241,7 @@ mod nonce {
 }
 
 mod post_request {
-    use crate::{
-        AgentWallet, ExchangeRequest, L1Action, Network, PostRequest, ScheduleCancelAction,
-    };
+    use crate::{AgentWallet, ExchangeRequest, L1Action, Network, PostRequest, ScheduleCancelAction};
 
     #[test]
     fn wraps_an_action_in_the_post_channel_frame() {
@@ -287,10 +253,7 @@ mod post_request {
         assert_eq!(value["method"], "post");
         assert_eq!(value["id"], 42);
         assert_eq!(value["request"]["type"], "action");
-        assert_eq!(
-            value["request"]["payload"]["action"]["type"],
-            "scheduleCancel"
-        );
+        assert_eq!(value["request"]["payload"]["action"]["type"], "scheduleCancel");
     }
 }
 
@@ -302,24 +265,16 @@ mod approve_agent_request {
     #[test]
     fn body_carries_the_action_nonce_and_golden_signature() {
         let master = MasterWallet::from_hex(KEY, Network::Testnet).unwrap();
-        let agent = "0x1719884eb866cb12b2287399b15f7db5e7d775ea"
-            .parse()
-            .unwrap();
+        let agent = "0x1719884eb866cb12b2287399b15f7db5e7d775ea".parse().unwrap();
         let request = master
             .approve_agent_request(agent, "navier", 1_700_000_000_000)
             .unwrap();
         let value = serde_json::to_value(&request).unwrap();
         assert_eq!(value["action"]["type"], "approveAgent");
-        assert_eq!(
-            value["action"]["agentAddress"],
-            "0x1719884eb866cb12b2287399b15f7db5e7d775ea"
-        );
+        assert_eq!(value["action"]["agentAddress"], "0x1719884eb866cb12b2287399b15f7db5e7d775ea");
         assert_eq!(value["nonce"], 1_700_000_000_000_u64);
         // Reuses the user-signed scheme proven byte-for-byte in master_wallet's golden tests.
-        assert_eq!(
-            value["signature"]["r"],
-            "0x12df462ae6c284c47ee55274b8473d355ba55e7b5ce334a040e218ddb82d9c8e"
-        );
+        assert_eq!(value["signature"]["r"], "0x12df462ae6c284c47ee55274b8473d355ba55e7b5ce334a040e218ddb82d9c8e");
         assert_eq!(value["signature"]["v"], 28);
     }
 }

@@ -21,10 +21,7 @@ impl BatchModifyAction {
     pub fn new(modifies: impl IntoIterator<Item = (ModifyTarget, OrderWire)>) -> Self {
         Self {
             kind: "batchModify",
-            modifies: modifies
-                .into_iter()
-                .map(|(oid, order)| Modify { oid, order })
-                .collect(),
+            modifies: modifies.into_iter().map(|(oid, order)| Modify { oid, order }).collect(),
         }
     }
 }

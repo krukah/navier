@@ -52,10 +52,7 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
         let t1 = clock.now();
         samples.push(vitals::IterSample::new(t0, t1, batch as u16, occupancy, 0));
         for inst in universe.instruments() {
-            let Some((bid, ask)) = engine
-                .book(inst.asset())
-                .and_then(|b| b.best_bid().zip(b.best_ask()))
-            else {
+            let Some((bid, ask)) = engine.book(inst.asset()).and_then(|b| b.best_bid().zip(b.best_ask())) else {
                 continue;
             };
             let key = (bid.price().mantissa(), ask.price().mantissa());
@@ -65,12 +62,7 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
                 let prec = inst.max_price_decimals() as usize;
                 let coin = inst.coin();
                 let (b, a) = (bid.price().as_f64(), ask.price().as_f64());
-                let (bq, aq, spread, n) = (
-                    bid.qty().as_f64(),
-                    ask.qty().as_f64(),
-                    a - b,
-                    engine.applied(),
-                );
+                let (bq, aq, spread, n) = (bid.qty().as_f64(), ask.qty().as_f64(), a - b, engine.applied());
                 println!(
                     "{coin:<5} bid {b:>12.prec$} x{bq:<9.4}  ask {a:>12.prec$} x{aq:<9.4}  spread {spread:>8.prec$}  | {n} evts"
                 );

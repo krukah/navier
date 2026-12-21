@@ -7,9 +7,7 @@ pub(crate) fn range(xs: &[f64]) -> (f64, f64) {
     xs.iter()
         .copied()
         .filter(|v| v.is_finite())
-        .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), v| {
-            (lo.min(v), hi.max(v))
-        })
+        .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), v| (lo.min(v), hi.max(v)))
 }
 
 /// The `p`-th percentile (0–100) of the finite values, nearest-rank; `0.0` when none.
@@ -40,11 +38,6 @@ pub(crate) fn binned_mean(xs: &[f64], ys: &[f64], lo: f64, hi: f64, nb: usize) -
     }
     (0..nb)
         .filter(|&b| acc[b].1 >= 3)
-        .map(|b| {
-            (
-                lo + (b as f64 + 0.5) / nb as f64 * (hi - lo),
-                acc[b].0 / acc[b].1 as f64,
-            )
-        })
+        .map(|b| (lo + (b as f64 + 0.5) / nb as f64 * (hi - lo), acc[b].0 / acc[b].1 as f64))
         .collect()
 }

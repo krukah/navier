@@ -25,10 +25,7 @@ pub(crate) fn user_signed_digest(struct_hash: B256) -> B256 {
 fn domain_separator() -> B256 {
     let mut buf = Vec::with_capacity(160);
     buf.extend_from_slice(
-        keccak256(
-            b"EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)",
-        )
-        .as_slice(),
+        keccak256(b"EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)").as_slice(),
     );
     buf.extend_from_slice(keccak256(b"HyperliquidSignTransaction").as_slice());
     buf.extend_from_slice(keccak256(b"1").as_slice());

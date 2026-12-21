@@ -47,8 +47,7 @@ impl Format {
 /// (`None`) unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set, so the default path is behaviorally
 /// identical to logs-only.
 pub fn logs(format: Format) {
-    let filter =
-        EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new(DEFAULT_FILTER));
+    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new(DEFAULT_FILTER));
     let registry = tracing_subscriber::registry().with(filter);
     match format {
         Format::Json => {

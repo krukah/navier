@@ -27,8 +27,7 @@ fn approx(got: f64, want: f64) {
 fn harness_trajectory_matches_the_cross_language_contract() {
     let journal = fs::read(fixtures().join("reference.journal")).unwrap();
     let expected: Value =
-        serde_json::from_slice(&fs::read(fixtures().join("reference.expected.json")).unwrap())
-            .unwrap();
+        serde_json::from_slice(&fs::read(fixtures().join("reference.expected.json")).unwrap()).unwrap();
 
     let mut source = JournalSource::open(journal.as_slice()).unwrap();
     let rows = Replay::new().run(&mut source);
@@ -37,38 +36,17 @@ fn harness_trajectory_matches_the_cross_language_contract() {
     // The first row is the seed snapshot: its closed-form fair value is the parity contract.
     let first = &rows[0];
     let fs_exp = &expected["first_snapshot"];
-    approx(
-        first.best_bid.unwrap().as_f64(),
-        fs_exp["best_bid_px"].as_f64().unwrap(),
-    );
-    approx(
-        first.best_ask.unwrap().as_f64(),
-        fs_exp["best_ask_px"].as_f64().unwrap(),
-    );
-    approx(
-        first.imbalance.unwrap(),
-        fs_exp["imbalance"].as_f64().unwrap(),
-    );
-    approx(
-        first.microprice.unwrap(),
-        fs_exp["microprice"].as_f64().unwrap(),
-    );
-    approx(
-        first.depth_imbalance.unwrap(),
-        fs_exp["depth_imbalance_l5_rho0_5"].as_f64().unwrap(),
-    );
+    approx(first.best_bid.unwrap().as_f64(), fs_exp["best_bid_px"].as_f64().unwrap());
+    approx(first.best_ask.unwrap().as_f64(), fs_exp["best_ask_px"].as_f64().unwrap());
+    approx(first.imbalance.unwrap(), fs_exp["imbalance"].as_f64().unwrap());
+    approx(first.microprice.unwrap(), fs_exp["microprice"].as_f64().unwrap());
+    approx(first.depth_imbalance.unwrap(), fs_exp["depth_imbalance_l5_rho0_5"].as_f64().unwrap());
 
     // The funding context is carried by the trajectory once the asset-ctx event replays.
     let ctx_exp = &expected["asset_ctx"];
     let last = rows.last().unwrap();
-    approx(
-        last.oracle.unwrap().as_f64(),
-        ctx_exp["oracle"].as_f64().unwrap(),
-    );
-    approx(
-        last.mark.unwrap().as_f64(),
-        ctx_exp["mark"].as_f64().unwrap(),
-    );
+    approx(last.oracle.unwrap().as_f64(), ctx_exp["oracle"].as_f64().unwrap());
+    approx(last.mark.unwrap().as_f64(), ctx_exp["mark"].as_f64().unwrap());
 }
 
 #[test]

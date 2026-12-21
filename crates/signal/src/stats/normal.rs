@@ -13,21 +13,11 @@ pub struct Normal;
 
 impl CDF for Normal {
     fn cdf(&self, x: f64) -> f64 {
-        const B: [f64; 5] = [
-            0.319381530,
-            -0.356563782,
-            1.781477937,
-            -1.821255978,
-            1.330274429,
-        ];
+        const B: [f64; 5] = [0.319381530, -0.356563782, 1.781477937, -1.821255978, 1.330274429];
         const P: f64 = 0.2316419;
         let t = 1.0 / (1.0 + P * x.abs());
         let pdf = (-0.5 * x.powi(2)).exp() / (2.0 * PI).sqrt();
         let poly = t * (B[0] + t * (B[1] + t * (B[2] + t * (B[3] + t * B[4]))));
-        if x.is_sign_negative() {
-            pdf * poly
-        } else {
-            1.0 - pdf * poly
-        }
+        if x.is_sign_negative() { pdf * poly } else { 1.0 - pdf * poly }
     }
 }

@@ -40,9 +40,7 @@ impl Ladder {
 
     fn sort(&mut self) {
         match self.side {
-            Side::Bid => self
-                .levels
-                .sort_unstable_by_key(|l| std::cmp::Reverse(l.price())),
+            Side::Bid => self.levels.sort_unstable_by_key(|l| std::cmp::Reverse(l.price())),
             Side::Ask => self.levels.sort_unstable_by_key(|l| l.price()),
         }
     }
@@ -55,8 +53,7 @@ impl Ladder {
         } else if let Some(slot) = self.levels.iter_mut().find(|l| l.price() == level.price()) {
             *slot = level;
         } else {
-            self.levels
-                .insert(self.insertion_index(level.price()), level);
+            self.levels.insert(self.insertion_index(level.price()), level);
         }
     }
 
@@ -95,12 +92,6 @@ impl Ladder {
 
     /// Cumulative resting size over the top `depth` levels.
     pub(crate) fn cumulative(&self, depth: usize) -> Qty {
-        Qty::from_mantissa(
-            self.levels
-                .iter()
-                .take(depth)
-                .map(|l| l.qty().mantissa())
-                .sum(),
-        )
+        Qty::from_mantissa(self.levels.iter().take(depth).map(|l| l.qty().mantissa()).sum())
     }
 }

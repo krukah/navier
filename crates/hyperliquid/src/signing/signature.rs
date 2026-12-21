@@ -54,9 +54,5 @@ impl Serialize for Signature {
 fn minimal_hex(x: U256) -> String {
     let full = format!("{x:x}");
     let trimmed = full.trim_start_matches('0');
-    if trimmed.is_empty() {
-        "0x0".to_string()
-    } else {
-        format!("0x{trimmed}")
-    }
+    if trimmed.is_empty() { "0x0".to_string() } else { format!("0x{trimmed}") }
 }

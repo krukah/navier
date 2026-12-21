@@ -109,9 +109,7 @@ impl SubstrateConfig {
     /// The calibrated microprice `g(I)` table for `asset`, or `None` when uncalibrated (the
     /// substrate then anchors on the weighted-mid stand-in).
     pub fn microprice(&self, asset: AssetId) -> Option<&Micro> {
-        self.microprice
-            .get(asset.index() as usize)
-            .and_then(Option::as_ref)
+        self.microprice.get(asset.index() as usize).and_then(Option::as_ref)
     }
 
     /// VPIN rolling window in buckets (`n`).

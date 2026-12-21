@@ -72,15 +72,8 @@ async fn book_recovers_cleanly_from_the_snapshot_after_a_forced_disconnect() {
         engine.apply(event);
     }
     let degraded = engine.book(BTC).expect("seeded from the first snapshot");
-    assert!(
-        degraded.best_ask().is_none(),
-        "ask side emptied before the disconnect"
-    );
-    assert_eq!(
-        degraded.mid(),
-        None,
-        "no fair value while degraded — the engine must not quote"
-    );
+    assert!(degraded.best_ask().is_none(), "ask side emptied before the disconnect");
+    assert_eq!(degraded.mid(), None, "no fair value while degraded — the engine must not quote");
 
     // --- forced disconnect: the stream ended; the supervisor reconnects and re-subscribes ---
 

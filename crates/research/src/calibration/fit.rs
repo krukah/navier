@@ -23,11 +23,7 @@ impl Fit {
         let my = ys.iter().sum::<f64>() / n as f64;
         let sxx = xs.iter().map(|x| (x - mx).powi(2)).sum::<f64>();
         let syy = ys.iter().map(|y| (y - my).powi(2)).sum::<f64>();
-        let sxy = xs
-            .iter()
-            .zip(ys)
-            .map(|(x, y)| (x - mx) * (y - my))
-            .sum::<f64>();
+        let sxy = xs.iter().zip(ys).map(|(x, y)| (x - mx) * (y - my)).sum::<f64>();
         if sxx == 0.0 || syy == 0.0 {
             return Self::degenerate(n);
         }

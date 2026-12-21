@@ -14,10 +14,6 @@ impl RiskCheck for MinNotional {
     fn check(&self, levels: &mut Vec<TargetLevel>, _: Side, _: &RiskContext) -> Verdict {
         let before = levels.len();
         levels.retain(|level| level.notional() >= MIN_NOTIONAL_USD);
-        if levels.len() < before {
-            Verdict::Vetoed
-        } else {
-            Verdict::Passed
-        }
+        if levels.len() < before { Verdict::Vetoed } else { Verdict::Passed }
     }
 }

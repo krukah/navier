@@ -132,10 +132,7 @@ impl ActionSender {
             .send()
             .await
             .map_err(|e| VenueError::Transport(e.to_string()))?;
-        response
-            .text()
-            .await
-            .map_err(|e| VenueError::Transport(e.to_string()))
+        response.text().await.map_err(|e| VenueError::Transport(e.to_string()))
     }
 
     /// Handle one `post` response: log each order outcome (rejections at `warn`, rests at `debug`,
@@ -144,9 +141,7 @@ impl ActionSender {
     /// recorded when the action was sent; statuses align with the orders in wire order.
     fn handle_response(&mut self, text: &str) {
         let (id, outcomes) = post_outcomes(text);
-        let cloids = id
-            .and_then(|i| self.inflight_cloids.remove(&i))
-            .unwrap_or_default();
+        let cloids = id.and_then(|i| self.inflight_cloids.remove(&i)).unwrap_or_default();
         if outcomes.is_empty() {
             tracing::debug!(?id, frame = %text, "post response (unclassified)");
             return;
@@ -195,9 +190,7 @@ fn post_outcomes(text: &str) -> (Option<u64>, Vec<Outcome>) {
     let Ok(value) = serde_json::from_str::<serde_json::Value>(text) else {
         return (None, Vec::new());
     };
-    let id = value
-        .pointer("/data/id")
-        .and_then(serde_json::Value::as_u64);
+    let id = value.pointer("/data/id").and_then(serde_json::Value::as_u64);
     let mut outcomes = Vec::new();
     collect(&value, &mut outcomes);
     (id, outcomes)
@@ -207,10 +200,7 @@ fn post_outcomes(text: &str) -> (Option<u64>, Vec<Outcome>) {
 fn collect(value: &serde_json::Value, out: &mut Vec<Outcome>) {
     if let Some(statuses) = value.get("statuses").and_then(serde_json::Value::as_array) {
         for status in statuses {
-            if let Some(oid) = status
-                .pointer("/resting/oid")
-                .and_then(serde_json::Value::as_u64)
-            {
+            if let Some(oid) = status.pointer("/resting/oid").and_then(serde_json::Value::as_u64) {
                 out.push(Outcome::Resting(oid));
             } else if status.get("filled").is_some() {
                 out.push(Outcome::Filled);
@@ -254,29 +244,18 @@ mod tests {
         assert_eq!(value["method"], "post");
         assert_eq!(value["id"], 7);
         assert_eq!(value["request"]["type"], "action");
-        assert_eq!(
-            value["request"]["payload"]["action"]["type"],
-            "scheduleCancel"
-        );
+        assert_eq!(value["request"]["payload"]["action"]["type"], "scheduleCancel");
     }
 
     #[test]
     fn post_outcomes_extracts_id_and_classifies_each_status() {
         let resting = r#"{"channel":"post","data":{"id":42,"response":{"type":"action","payload":{"status":"ok","response":{"type":"order","data":{"statuses":[{"resting":{"oid":777}}]}}}}}}"#;
-        assert_eq!(
-            post_outcomes(resting),
-            (Some(42), vec![Outcome::Resting(777)])
-        );
+        assert_eq!(post_outcomes(resting), (Some(42), vec![Outcome::Resting(777)]));
 
         let rejected = r#"{"channel":"post","data":{"id":7,"response":{"payload":{"status":"ok","response":{"type":"order","data":{"statuses":[{"error":"Price must be divisible by tick size."}]}}}}}}"#;
         assert_eq!(
             post_outcomes(rejected),
-            (
-                Some(7),
-                vec![Outcome::Rejected(
-                    "Price must be divisible by tick size.".to_string()
-                )]
-            )
+            (Some(7), vec![Outcome::Rejected("Price must be divisible by tick size.".to_string())])
         );
 
         assert_eq!(post_outcomes("not json"), (None, Vec::new()));

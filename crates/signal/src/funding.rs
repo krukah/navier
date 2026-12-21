@@ -22,11 +22,7 @@ impl Funding {
     /// The funding context from an asset-context update: `funding` is the hourly rate as a
     /// signed mantissa scaled by `10^SCALE_DECIMALS` (the recorded form).
     pub fn new(oracle: Pxx, marked: Pxx, funded: i64) -> Self {
-        Self {
-            oracle,
-            marked,
-            funded,
-        }
+        Self { oracle, marked, funded }
     }
 
     /// Oracle price — the funding basis (weighted CEX-spot median). **Not** the mark.

@@ -70,8 +70,7 @@ fn transcode(journal: String, lake: String, rest: Vec<String>) -> Result<()> {
 
 /// `scan <lake_dir> <stream> [asset] [dt]` — collect a lazy scan over the lake and print it.
 fn scan(lake: String, stream: String, asset: Option<String>, dt: Option<String>) -> Result<()> {
-    let frame =
-        research::scan(Path::new(&lake), &stream, asset.as_deref(), dt.as_deref())?.collect()?;
+    let frame = research::scan(Path::new(&lake), &stream, asset.as_deref(), dt.as_deref())?.collect()?;
     println!("{} rows\n{frame}", frame.height());
     Ok(())
 }
@@ -90,10 +89,7 @@ fn vpin(args: Vec<String>) -> Result<()> {
 /// `microprice <signals.csv>` — forward-drift validation of the microprice adjustment (§2.3).
 fn microprice(signals: String) -> Result<()> {
     let cols = research::microprice::load(&signals)?;
-    println!(
-        "{}",
-        serde_json::to_string_pretty(&research::microprice::report(&cols))?
-    );
+    println!("{}", serde_json::to_string_pretty(&research::microprice::report(&cols))?);
     Ok(())
 }
 

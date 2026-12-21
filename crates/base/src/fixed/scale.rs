@@ -27,25 +27,13 @@ pub(crate) const SCALE_I128: i128 = 100_000_000;
 pub(crate) fn parse_scaled(s: &str, decimals: u32) -> Result<i64, CoreError> {
     let malformed = || CoreError::MalformedDecimal(s.to_string());
     let (int, frac) = s.split_once('.').unwrap_or((s, ""));
-    if frac.len() as u32 > decimals
-        || (!frac.is_empty() && !frac.bytes().all(|b| b.is_ascii_digit()))
-    {
+    if frac.len() as u32 > decimals || (!frac.is_empty() && !frac.bytes().all(|b| b.is_ascii_digit())) {
         return Err(malformed());
     }
-    let int: i64 = if int.is_empty() {
-        0
-    } else {
-        int.parse().map_err(|_| malformed())?
-    };
-    let frac_val: i64 = if frac.is_empty() {
-        0
-    } else {
-        frac.parse().map_err(|_| malformed())?
-    };
+    let int: i64 = if int.is_empty() { 0 } else { int.parse().map_err(|_| malformed())? };
+    let frac_val: i64 = if frac.is_empty() { 0 } else { frac.parse().map_err(|_| malformed())? };
     let scale = 10i64.checked_pow(decimals).ok_or_else(malformed)?;
-    let frac_scale = 10i64
-        .checked_pow(decimals - frac.len() as u32)
-        .ok_or_else(malformed)?;
+    let frac_scale = 10i64.checked_pow(decimals - frac.len() as u32).ok_or_else(malformed)?;
     int.checked_mul(scale)
         .and_then(|i| i.checked_add(frac_val * frac_scale))
         .ok_or_else(malformed)

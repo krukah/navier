@@ -12,9 +12,7 @@ use std::sync::Arc;
 use anyhow::{Context, Result, anyhow};
 use async_trait::async_trait;
 use base::{Cloid, Universe, WallClock};
-use hyperliquid::{
-    AgentWallet, Network, Tif, account_state, all_mids, cancel_orders, open_orders, place_order,
-};
+use hyperliquid::{AgentWallet, Network, Tif, account_state, all_mids, cancel_orders, open_orders, place_order};
 use tui::{AccountSnapshot, MockVenue, OrderRequest, OrderTif, Position, RestingOrder, Venue};
 use venue::VenueError;
 
@@ -31,9 +29,7 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
             .map_err(|e| anyhow!(e.to_string()));
     }
     let venue = HlVenue::connect(network).await?;
-    tui::run(Arc::new(venue))
-        .await
-        .map_err(|e| anyhow!(e.to_string()))
+    tui::run(Arc::new(venue)).await.map_err(|e| anyhow!(e.to_string()))
 }
 
 /// The hyperliquid-backed [`Venue`]: on-demand REST reads plus signed one-shot writes. The only
@@ -97,21 +93,14 @@ impl Venue for HlVenue {
             .iter()
             .map(|p| Position::new(p.coin(), p.szi(), p.entry_px(), p.unrealized_pnl()))
             .collect();
-        Ok(AccountSnapshot::new(
-            state.account_value(),
-            state.margin_ratio(),
-            positions,
-        ))
+        Ok(AccountSnapshot::new(state.account_value(), state.margin_ratio(), positions))
     }
 
     async fn resting(&self) -> Result<Vec<RestingOrder>, VenueError> {
         let orders = open_orders(&self.info_url, &self.account)
             .await
             .map_err(|e| VenueError::Transport(e.to_string()))?;
-        Ok(orders
-            .iter()
-            .map(|o| RestingOrder::new(o.coin(), o.oid()))
-            .collect())
+        Ok(orders.iter().map(|o| RestingOrder::new(o.coin(), o.oid())).collect())
     }
 
     async fn submit(&self, order: &OrderRequest) -> Result<String, VenueError> {

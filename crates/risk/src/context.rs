@@ -17,11 +17,7 @@ pub struct RiskContext {
 impl RiskContext {
     /// The context for one instrument's gate pass.
     pub fn new(position: SignedQty, mark: Pxx, limits: Limits) -> Self {
-        Self {
-            position,
-            mark,
-            limits,
-        }
+        Self { position, mark, limits }
     }
 
     /// The current signed position.
@@ -49,9 +45,6 @@ impl RiskContext {
     pub fn band(self) -> (i64, i64) {
         let bps = self.limits().price_band_bps() as i128;
         let m = self.mark().mantissa() as i128;
-        (
-            (m * (10_000 - bps) / 10_000) as i64,
-            (m * (10_000 + bps) / 10_000) as i64,
-        )
+        ((m * (10_000 - bps) / 10_000) as i64, (m * (10_000 + bps) / 10_000) as i64)
     }
 }

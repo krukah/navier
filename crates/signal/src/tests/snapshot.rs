@@ -5,10 +5,7 @@ use base::{AssetId, Level, MonoInstant, Pxx, Qty};
 use crate::{Fair, Features, Horizon, Snapshot};
 
 fn lvl(px: f64, sz: f64) -> Level {
-    Level::new(
-        Pxx::from_mantissa((px * 1e8) as i64),
-        Qty::from_mantissa((sz * 1e8) as i64),
-    )
+    Level::new(Pxx::from_mantissa((px * 1e8) as i64), Qty::from_mantissa((sz * 1e8) as i64))
 }
 
 fn fairs() -> Vec<Fair> {

@@ -25,8 +25,7 @@ impl Signals {
     /// Time is re-based per asset to seconds since its first row.
     pub fn load(path: impl AsRef<Path>) -> Result<BTreeMap<String, Self>> {
         let path = path.as_ref();
-        let mut rdr =
-            csv::Reader::from_path(path).with_context(|| format!("open {}", path.display()))?;
+        let mut rdr = csv::Reader::from_path(path).with_context(|| format!("open {}", path.display()))?;
         let head = rdr.headers()?.clone();
         let at = |name: &str| {
             head.iter()
@@ -48,12 +47,7 @@ impl Signals {
         for rec in rdr.records() {
             let rec = rec?;
             let asset = rec.get(col[1]).unwrap_or_default().to_string();
-            let t = rec
-                .get(col[0])
-                .unwrap_or_default()
-                .parse::<f64>()
-                .unwrap_or(0.0)
-                / 1e9;
+            let t = rec.get(col[0]).unwrap_or_default().parse::<f64>().unwrap_or(0.0) / 1e9;
             let t0 = *base.entry(asset.clone()).or_insert(t);
             let s = out.entry(asset).or_default();
             s.t.push(t - t0);

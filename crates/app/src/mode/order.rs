@@ -30,19 +30,14 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
     };
     let size: f64 = size.parse().context("size must be a number")?;
     let reduce_only = args.iter().any(|a| a == "--reduce-only");
-    let tif = if args.iter().any(|a| a == "--alo") {
-        Tif::Alo
-    } else {
-        Tif::Ioc
-    };
+    let tif = if args.iter().any(|a| a == "--alo") { Tif::Alo } else { Tif::Ioc };
     let slippage = flag_value(&args, "--slippage")
         .and_then(|s| s.parse().ok())
         .unwrap_or(0.02_f64);
     let submit = args.iter().any(|a| a == "--submit");
 
-    let agent_key = std::env::var("NAVIER_AGENT_KEY").context(
-        "set NAVIER_AGENT_KEY to the approved agent private key (`navier agent --submit`)",
-    )?;
+    let agent_key = std::env::var("NAVIER_AGENT_KEY")
+        .context("set NAVIER_AGENT_KEY to the approved agent private key (`navier agent --submit`)")?;
 
     let info_url = format!("{}/info", network.rest_url());
     let universe = network_universe(network, std::slice::from_ref(&coin)).await?;
@@ -60,11 +55,7 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
                 .await?
                 .get(&coin)
                 .context("coin mid missing from allMids")?;
-            if is_buy {
-                mid * (1.0 + slippage)
-            } else {
-                mid * (1.0 - slippage)
-            }
+            if is_buy { mid * (1.0 + slippage) } else { mid * (1.0 - slippage) }
         }
     };
     // Round away from the cross (buy up, sell down) so a marketable limit still crosses.
@@ -89,10 +80,7 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
     );
 
     if !submit {
-        println!(
-            "\n(dry run — re-run with --submit to send to {}/exchange)",
-            network.rest_url()
-        );
+        println!("\n(dry run — re-run with --submit to send to {}/exchange)", network.rest_url());
         return Ok(());
     }
 
@@ -100,19 +88,9 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
     let nonce = SystemWall.now_unix_ms().millis();
     let cloid = Cloid::new(nonce as u128);
     println!("\nsubmitting to {}/exchange …", network.rest_url());
-    let response = place_order(
-        &wallet,
-        network,
-        instrument.asset().index(),
-        is_buy,
-        px,
-        sz,
-        reduce_only,
-        tif,
-        cloid,
-        nonce,
-    )
-    .await?;
+    let response =
+        place_order(&wallet, network, instrument.asset().index(), is_buy, px, sz, reduce_only, tif, cloid, nonce)
+            .await?;
     println!("response: {response}");
     Ok(())
 }

@@ -7,9 +7,8 @@
 
 use alloy_primitives::Address;
 use hyperliquid::{
-    AgentWallet, BatchModifyAction, CancelAction, CancelByCloidAction, L1Action, ModifyTarget,
-    Network, OrderAction, OrderWire, ScheduleCancelAction, Tif, UpdateIsolatedMarginAction,
-    UpdateLeverageAction, action_hash,
+    AgentWallet, BatchModifyAction, CancelAction, CancelByCloidAction, L1Action, ModifyTarget, Network, OrderAction,
+    OrderWire, ScheduleCancelAction, Tif, UpdateIsolatedMarginAction, UpdateLeverageAction, action_hash,
 };
 use serde::Serialize;
 
@@ -62,31 +61,13 @@ fn every_vector_matches_the_sdk_byte_for_byte() {
                     num: 100_000_000_000,
                 },
             ),
-            "order_gtc_eth" => check(
-                vector,
-                &fixture.key,
-                &order(1, true, "100", "100", Tif::Gtc, None),
-            ),
-            "order_ioc_production" => check(
-                vector,
-                &fixture.key,
-                &order(4, true, "1670.1", "0.0147", Tif::Ioc, None),
-            ),
-            "order_alo_btc_cloid" => check(
-                vector,
-                &fixture.key,
-                &order(0, true, "50000", "0.001", Tif::Alo, Some(CLOID)),
-            ),
-            "order_alo_vault" => check(
-                vector,
-                &fixture.key,
-                &order(0, true, "50000", "0.001", Tif::Alo, None),
-            ),
-            "cancel" => check(
-                vector,
-                &fixture.key,
-                &L1Action::Cancel(CancelAction::new([(0u32, 77u64)])),
-            ),
+            "order_gtc_eth" => check(vector, &fixture.key, &order(1, true, "100", "100", Tif::Gtc, None)),
+            "order_ioc_production" => check(vector, &fixture.key, &order(4, true, "1670.1", "0.0147", Tif::Ioc, None)),
+            "order_alo_btc_cloid" => {
+                check(vector, &fixture.key, &order(0, true, "50000", "0.001", Tif::Alo, Some(CLOID)))
+            }
+            "order_alo_vault" => check(vector, &fixture.key, &order(0, true, "50000", "0.001", Tif::Alo, None)),
+            "cancel" => check(vector, &fixture.key, &L1Action::Cancel(CancelAction::new([(0u32, 77u64)]))),
             "cancel_by_cloid" => check(
                 vector,
                 &fixture.key,
@@ -108,29 +89,19 @@ fn every_vector_matches_the_sdk_byte_for_byte() {
                     wire(0, false, "50001", "0.002", Tif::Alo, Some(CLOID)),
                 )])),
             ),
-            "schedule_cancel_none" => check(
-                vector,
-                &fixture.key,
-                &L1Action::ScheduleCancel(ScheduleCancelAction::new(None)),
-            ),
-            "schedule_cancel_time" => check(
-                vector,
-                &fixture.key,
-                &L1Action::ScheduleCancel(ScheduleCancelAction::new(Some(123_456_789))),
-            ),
-            "update_leverage" => check(
-                vector,
-                &fixture.key,
-                &L1Action::UpdateLeverage(UpdateLeverageAction::new(0, true, 5)),
-            ),
+            "schedule_cancel_none" => {
+                check(vector, &fixture.key, &L1Action::ScheduleCancel(ScheduleCancelAction::new(None)))
+            }
+            "schedule_cancel_time" => {
+                check(vector, &fixture.key, &L1Action::ScheduleCancel(ScheduleCancelAction::new(Some(123_456_789))))
+            }
+            "update_leverage" => {
+                check(vector, &fixture.key, &L1Action::UpdateLeverage(UpdateLeverageAction::new(0, true, 5)))
+            }
             "update_isolated_margin" => check(
                 vector,
                 &fixture.key,
-                &L1Action::UpdateIsolatedMargin(UpdateIsolatedMarginAction::new(
-                    4,
-                    true,
-                    100_000_000,
-                )),
+                &L1Action::UpdateIsolatedMargin(UpdateIsolatedMarginAction::new(4, true, 100_000_000)),
             ),
             other => panic!("unhandled golden vector: {other}"),
         }
@@ -144,17 +115,9 @@ fn check<T: Serialize>(vector: &Vector, key: &str, action: &T) {
         .as_ref()
         .map(|a| a.parse::<Address>().expect("vault address"));
     let hash = action_hash(action, vector.nonce, vault, vector.expires_after).expect("hash");
-    assert_eq!(
-        format!("{hash:#x}"),
-        vector.connection_id,
-        "{} hash",
-        vector.name
-    );
+    assert_eq!(format!("{hash:#x}"), vector.connection_id, "{} hash", vector.name);
 
-    for (network, expect) in [
-        (Network::Mainnet, &vector.mainnet),
-        (Network::Testnet, &vector.testnet),
-    ] {
+    for (network, expect) in [(Network::Mainnet, &vector.mainnet), (Network::Testnet, &vector.testnet)] {
         let wallet = AgentWallet::from_hex(key, network).expect("wallet");
         let sig = wallet
             .sign_l1(action, vector.nonce, vault, vector.expires_after)
@@ -166,19 +129,9 @@ fn check<T: Serialize>(vector: &Vector, key: &str, action: &T) {
 }
 
 fn wire(asset: u32, is_buy: bool, px: &str, sz: &str, tif: Tif, cloid: Option<&str>) -> OrderWire {
-    OrderWire::new(
-        asset,
-        is_buy,
-        px.to_string(),
-        sz.to_string(),
-        false,
-        tif,
-        cloid.map(str::to_string),
-    )
+    OrderWire::new(asset, is_buy, px.to_string(), sz.to_string(), false, tif, cloid.map(str::to_string))
 }
 
 fn order(asset: u32, is_buy: bool, px: &str, sz: &str, tif: Tif, cloid: Option<&str>) -> L1Action {
-    L1Action::Order(OrderAction::new(vec![wire(
-        asset, is_buy, px, sz, tif, cloid,
-    )]))
+    L1Action::Order(OrderAction::new(vec![wire(asset, is_buy, px, sz, tif, cloid)]))
 }

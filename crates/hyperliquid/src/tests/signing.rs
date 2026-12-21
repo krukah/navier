@@ -6,17 +6,13 @@ mod master_wallet {
     const KEY: &str = "0x0123456789012345678901234567890123456789012345678901234567890123";
 
     fn agent() -> Address {
-        "0x1719884eb866cb12b2287399b15f7db5e7d775ea"
-            .parse()
-            .unwrap()
+        "0x1719884eb866cb12b2287399b15f7db5e7d775ea".parse().unwrap()
     }
 
     /// Each case reproduces `hyperliquid-python-sdk`'s `sign_agent` for this key/agent/nonce.
     fn check(network: Network, name: &str, r: &str, s: &str, v: u8) {
         let master = MasterWallet::from_hex(KEY, network).unwrap();
-        let (_, sig) = master
-            .approve_agent(agent(), name, 1_700_000_000_000)
-            .unwrap();
+        let (_, sig) = master.approve_agent(agent(), name, 1_700_000_000_000).unwrap();
         assert_eq!(sig.r_hex(), r);
         assert_eq!(sig.s_hex(), s);
         assert_eq!(sig.v(), v);
@@ -67,11 +63,7 @@ mod master_wallet {
             .approve_agent_request(agent(), "navier", 1_700_000_000_000)
             .unwrap();
         let hex = master
-            .approve_agent_request_hex(
-                "0x1719884eb866cb12b2287399b15f7db5e7d775ea",
-                "navier",
-                1_700_000_000_000,
-            )
+            .approve_agent_request_hex("0x1719884eb866cb12b2287399b15f7db5e7d775ea", "navier", 1_700_000_000_000)
             .unwrap();
         assert_eq!(typed.to_pretty_json(), hex.to_pretty_json());
     }
@@ -85,15 +77,8 @@ mod agent_wallet {
     #[test]
     fn a_generated_key_round_trips_to_its_address() {
         let (key, address) = generate_agent_key();
-        assert!(
-            key.starts_with("0x") && key.len() == 66,
-            "0x + 32 bytes: {key}"
-        );
+        assert!(key.starts_with("0x") && key.len() == 66, "0x + 32 bytes: {key}");
         let parsed: PrivateKeySigner = key.parse().expect("re-parse generated key");
-        assert_eq!(
-            parsed.address(),
-            address,
-            "key must derive the reported address"
-        );
+        assert_eq!(parsed.address(), address, "key must derive the reported address");
     }
 }

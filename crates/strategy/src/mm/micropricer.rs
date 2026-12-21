@@ -60,18 +60,8 @@ impl Strategy for MicroPricer {
                     continue 'rungs;
                 }
                 let size = self.params.size();
-                out.push(QuoteIntent::new(
-                    self.id(),
-                    asset,
-                    Side::Bid,
-                    Exec::new(Pxx::from_mantissa(bid), size),
-                ));
-                out.push(QuoteIntent::new(
-                    self.id(),
-                    asset,
-                    Side::Ask,
-                    Exec::new(Pxx::from_mantissa(ask), size),
-                ));
+                out.push(QuoteIntent::new(self.id(), asset, Side::Bid, Exec::new(Pxx::from_mantissa(bid), size)));
+                out.push(QuoteIntent::new(self.id(), asset, Side::Ask, Exec::new(Pxx::from_mantissa(ask), size)));
             }
         }
     }

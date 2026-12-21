@@ -2,9 +2,7 @@
 //! vocabulary. The caller resolves `coin → AssetId` from the universe and stamps the
 //! engine receive time; normalization stays pure.
 
-use base::{
-    AssetId, Cloid, CoreError, Exec, Level, MonoInstant, Notional, Oid, Pxx, Qty, Side, WallMs,
-};
+use base::{AssetId, Cloid, CoreError, Exec, Level, MonoInstant, Notional, Oid, Pxx, Qty, Side, WallMs};
 use venue::{MarketEvent, Trade};
 
 use crate::ws::WsAssetCtx;
@@ -47,10 +45,7 @@ fn cloid(raw: &str) -> Result<Cloid, NormalizeError> {
 }
 
 fn level(raw: &WsLevel) -> Result<Level, NormalizeError> {
-    Ok(Level::new(
-        Pxx::from_decimal_str(&raw.px)?,
-        Qty::from_decimal_str(&raw.sz)?,
-    ))
+    Ok(Level::new(Pxx::from_decimal_str(&raw.px)?, Qty::from_decimal_str(&raw.sz)?))
 }
 
 fn levels(raw: &[WsLevel]) -> Result<Vec<Level>, NormalizeError> {
@@ -91,11 +86,7 @@ pub fn normalize_book(
 }
 
 /// Normalize a `bbo` update (either side may be absent).
-pub fn normalize_bbo(
-    bbo: &WsBbo,
-    asset: AssetId,
-    t_mono: MonoInstant,
-) -> Result<MarketEvent, NormalizeError> {
+pub fn normalize_bbo(bbo: &WsBbo, asset: AssetId, t_mono: MonoInstant) -> Result<MarketEvent, NormalizeError> {
     Ok(MarketEvent::Bbo {
         asset,
         bid: bbo.bbo[0].as_ref().map(level).transpose()?,
@@ -197,8 +188,7 @@ where
 {
     let mut events = Vec::new();
     for update in orders {
-        let (Some(asset), Some(raw)) = (resolve(&update.order.coin), update.order.cloid.as_deref())
-        else {
+        let (Some(asset), Some(raw)) = (resolve(&update.order.coin), update.order.cloid.as_deref()) else {
             continue;
         };
         events.push(MarketEvent::OwnOrderUpdate {

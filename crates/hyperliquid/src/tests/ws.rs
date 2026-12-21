@@ -61,10 +61,7 @@ mod subscribe {
 
     #[test]
     fn l2book_subscription_matches_the_wire_envelope() {
-        assert_eq!(
-            subscribe_l2book("BTC"),
-            r#"{"method":"subscribe","subscription":{"type":"l2Book","coin":"BTC"}}"#
-        );
+        assert_eq!(subscribe_l2book("BTC"), r#"{"method":"subscribe","subscription":{"type":"l2Book","coin":"BTC"}}"#);
     }
 
     #[test]
@@ -86,10 +83,7 @@ mod user_channels {
         };
         assert!(data.is_snapshot);
         assert_eq!(data.fills.len(), 1);
-        assert_eq!(
-            data.fills[0].cloid.as_deref(),
-            Some("0x00000000000000000000000000000001")
-        );
+        assert_eq!(data.fills[0].cloid.as_deref(), Some("0x00000000000000000000000000000001"));
     }
 
     #[test]

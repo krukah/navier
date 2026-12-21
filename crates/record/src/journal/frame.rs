@@ -11,11 +11,7 @@ pub struct Frame {
 
 impl Frame {
     pub(crate) fn new(tag: u8, version: u8, payload: Vec<u8>) -> Self {
-        Self {
-            tag,
-            version,
-            payload,
-        }
+        Self { tag, version, payload }
     }
 
     /// The event-kind tag (see [`kind`](crate::kind)).

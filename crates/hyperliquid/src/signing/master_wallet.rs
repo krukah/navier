@@ -44,10 +44,7 @@ impl MasterWallet {
     ) -> Result<(ApproveAgent, Signature), SignError> {
         let action = ApproveAgent::new(self.network, agent, name, nonce);
         let digest = user_signed_digest(action.hash_struct());
-        let signed = self
-            .signer
-            .sign_hash_sync(&digest)
-            .map_err(SignError::sign)?;
+        let signed = self.signer.sign_hash_sync(&digest).map_err(SignError::sign)?;
         let signature = Signature::new(signed.r(), signed.s(), 27 + u8::from(signed.v()));
         Ok((action, signature))
     }

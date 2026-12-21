@@ -31,27 +31,18 @@ pub struct Series {
 /// imbalance, or microprice are skipped.
 pub fn load(path: impl AsRef<Path>) -> Result<BTreeMap<String, Series>> {
     let path = path.as_ref();
-    let mut rdr =
-        csv::Reader::from_path(path).with_context(|| format!("open {}", path.display()))?;
+    let mut rdr = csv::Reader::from_path(path).with_context(|| format!("open {}", path.display()))?;
     let head = rdr.headers()?.clone();
     let at = |name: &str| {
         head.iter()
             .position(|h| h == name)
             .with_context(|| format!("signal CSV missing `{name}` column"))
     };
-    let (ti, ai, mi, ii, pi) = (
-        at("t_mono")?,
-        at("asset")?,
-        at("mid")?,
-        at("imbalance")?,
-        at("microprice")?,
-    );
+    let (ti, ai, mi, ii, pi) = (at("t_mono")?, at("asset")?, at("mid")?, at("imbalance")?, at("microprice")?);
     let mut cols: BTreeMap<String, Series> = BTreeMap::new();
     for rec in rdr.records() {
         let rec = rec?;
-        let (Some(mid), Some(imb), Some(micro)) =
-            (cell(rec.get(mi)), cell(rec.get(ii)), cell(rec.get(pi)))
-        else {
+        let (Some(mid), Some(imb), Some(micro)) = (cell(rec.get(mi)), cell(rec.get(ii)), cell(rec.get(pi))) else {
             continue;
         };
         let s = cols
@@ -98,11 +89,7 @@ fn pearson(xs: &[f64], ys: &[f64]) -> Option<f64> {
     let my = ys.iter().sum::<f64>() / ys.len() as f64;
     let sxx = xs.iter().map(|x| (x - mx).powi(2)).sum::<f64>();
     let syy = ys.iter().map(|y| (y - my).powi(2)).sum::<f64>();
-    let sxy = xs
-        .iter()
-        .zip(ys)
-        .map(|(x, y)| (x - mx) * (y - my))
-        .sum::<f64>();
+    let sxy = xs.iter().zip(ys).map(|(x, y)| (x - mx) * (y - my)).sum::<f64>();
     (sxx > 0.0 && syy > 0.0).then(|| sxy / (sxx * syy).sqrt())
 }
 
@@ -117,8 +104,7 @@ pub fn report(cols: &BTreeMap<String, Series>) -> Value {
             let fit = sweep(&s.t, &s.mid, &s.imb, &s.gsub, &horizons_ns);
             let bins: Vec<Value> = (0..N_BINS)
                 .map(|b| {
-                    let dm: Vec<Option<f64>> =
-                        (0..horizons_ns.len()).map(|h| fit.dm_mean(h, b)).collect();
+                    let dm: Vec<Option<f64>> = (0..horizons_ns.len()).map(|h| fit.dm_mean(h, b)).collect();
                     json!({
                         "imbalance": round_to((b as f64 + 0.5) / N_BINS as f64, 3),
                         "g_sub": fit.g_sub_mean(b),
@@ -140,8 +126,7 @@ pub fn report(cols: &BTreeMap<String, Series>) -> Value {
                 .filter(|(g, _)| g.abs() > 1e-9)
                 .map(|(g, d)| d / g)
                 .collect();
-            let scale = (!ratios.is_empty())
-                .then(|| round_to(ratios.iter().sum::<f64>() / ratios.len() as f64, 3));
+            let scale = (!ratios.is_empty()).then(|| round_to(ratios.iter().sum::<f64>() / ratios.len() as f64, 3));
             let v = json!({
                 "bins": bins,
                 "shape_corr_gsub_vs_dM_long": pearson(&gsv, &dlv).map(|c| round_to(c, 4)),

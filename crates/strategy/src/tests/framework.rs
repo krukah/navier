@@ -22,10 +22,7 @@ mod intent_buf {
         assert!(buf.is_empty());
         // Reusable across the tick boundary: appends resume into the same buffer.
         buf.push(intent(102));
-        assert_eq!(
-            buf.as_slice().iter().map(|q| q.price()).collect::<Vec<_>>(),
-            [Pxx::from_mantissa(102)]
-        );
+        assert_eq!(buf.as_slice().iter().map(|q| q.price()).collect::<Vec<_>>(), [Pxx::from_mantissa(102)]);
     }
 }
 
@@ -54,10 +51,7 @@ mod quote_intent {
 
     #[test]
     fn builders_flip_only_their_own_field() {
-        let q = intent()
-            .taking()
-            .reduce_only()
-            .with_urgency(Urgency::Urgent);
+        let q = intent().taking().reduce_only().with_urgency(Urgency::Urgent);
         assert!(!q.is_maker_only());
         assert!(q.is_reduce_only());
         assert_eq!(q.urgency(), Urgency::Urgent);
@@ -95,12 +89,7 @@ mod strategy {
         fn on_features(&mut self, snap: &Snapshot<'_>, _: &InventoryView<'_>, out: &mut IntentBuf) {
             if let Some(micro) = snap.microprice(ASSET) {
                 let price = Pxx::from_mantissa((micro * 1e8) as i64);
-                out.push(QuoteIntent::new(
-                    self.id(),
-                    ASSET,
-                    Side::Bid,
-                    Exec::new(price, self.size),
-                ));
+                out.push(QuoteIntent::new(self.id(), ASSET, Side::Bid, Exec::new(price, self.size)));
             }
         }
 
@@ -112,10 +101,7 @@ mod strategy {
     }
 
     fn lvl(px: f64, sz: f64) -> Level {
-        Level::new(
-            Pxx::from_mantissa((px * 1e8) as i64),
-            Qty::from_mantissa((sz * 1e8) as i64),
-        )
+        Level::new(Pxx::from_mantissa((px * 1e8) as i64), Qty::from_mantissa((sz * 1e8) as i64))
     }
 
     #[test]

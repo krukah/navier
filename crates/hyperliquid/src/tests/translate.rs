@@ -2,8 +2,8 @@ use base::{AssetId, Cloid, Exec, Oid, Pxx, Qty, Side};
 use venue::{OrderAction as VenueAction, OrderPlan, PlaceOrder};
 
 use crate::{
-    BatchModifyAction, CancelAction, CancelByCloidAction, L1Action, ModifyTarget, OrderAction,
-    OrderWire, Tif, translate,
+    BatchModifyAction, CancelAction, CancelByCloidAction, L1Action, ModifyTarget, OrderAction, OrderWire, Tif,
+    translate,
 };
 
 const BTC: AssetId = AssetId::new(0);
@@ -29,12 +29,7 @@ fn place(side: Side, price: f64, size: f64, cloid: u128) -> PlaceOrder {
 #[test]
 fn place_maps_to_an_alo_order_with_wire_px_sz_and_cloid() {
     let plan = OrderPlan {
-        actions: vec![VenueAction::Place(vec![place(
-            Side::Bid,
-            50000.0,
-            0.001,
-            1,
-        )])],
+        actions: vec![VenueAction::Place(vec![place(Side::Bid, 50000.0, 0.001, 1)])],
     };
     let expect = vec![L1Action::Order(OrderAction::new(vec![OrderWire::new(
         0,
@@ -51,10 +46,7 @@ fn place_maps_to_an_alo_order_with_wire_px_sz_and_cloid() {
 #[test]
 fn cancel_by_cloid_carries_asset_and_padded_hex() {
     let plan = OrderPlan {
-        actions: vec![VenueAction::CancelByCloid(vec![
-            Cloid::new(1),
-            Cloid::new(255),
-        ])],
+        actions: vec![VenueAction::CancelByCloid(vec![Cloid::new(1), Cloid::new(255)])],
     };
     let expect = vec![L1Action::CancelByCloid(CancelByCloidAction::new([
         (0u32, "0x00000000000000000000000000000001".to_string()),
@@ -75,12 +67,7 @@ fn cancel_by_oid_carries_asset_and_oid() {
 #[test]
 fn batch_modify_targets_the_resting_order_by_cloid() {
     let plan = OrderPlan {
-        actions: vec![VenueAction::BatchModify(vec![place(
-            Side::Ask,
-            50001.0,
-            0.002,
-            1,
-        )])],
+        actions: vec![VenueAction::BatchModify(vec![place(Side::Ask, 50001.0, 0.002, 1)])],
     };
     let expect = vec![L1Action::BatchModify(BatchModifyAction::new([(
         ModifyTarget::Cloid("0x00000000000000000000000000000001".to_string()),

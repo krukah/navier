@@ -3,10 +3,7 @@
 
 use base::{AssetId, MonoInstant};
 use book::Book;
-use signal::{
-    CDF, EwmaVol, ExpDecay, Fair, Horizon, LevelWeights, Normal, Substrate, SubstrateConfig,
-    VolEstimator,
-};
+use signal::{CDF, EwmaVol, ExpDecay, Fair, Horizon, LevelWeights, Normal, Substrate, SubstrateConfig, VolEstimator};
 use venue::{MarketDataSource, MarketEvent};
 
 use crate::replay::FeatureRow;
@@ -89,18 +86,10 @@ where
                 SnapshotFold::Update => self.substrate.apply_book(asset, bids, asks, t),
             },
             MarketEvent::Bbo { bid, ask, .. } => self.substrate.apply_bbo(asset, *bid, *ask, t),
-            MarketEvent::Trade { trade, .. } => {
-                self.substrate
-                    .apply_trade(trade.asset, trade.aggressor, trade.exec, t)
-            }
+            MarketEvent::Trade { trade, .. } => self.substrate.apply_trade(trade.asset, trade.aggressor, trade.exec, t),
             MarketEvent::FundingCtx {
-                oracle,
-                mark,
-                funding,
-                ..
-            } => self
-                .substrate
-                .apply_funding(asset, *oracle, *mark, *funding),
+                oracle, mark, funding, ..
+            } => self.substrate.apply_funding(asset, *oracle, *mark, *funding),
             MarketEvent::OwnOrderUpdate { .. } | MarketEvent::OwnFill { .. } => {}
         }
         self.row(asset, t)
@@ -110,10 +99,7 @@ where
     fn row(&mut self, asset: AssetId, t: MonoInstant) -> FeatureRow {
         let (fair, features) = self.substrate.materialize(t);
         let i = asset.index() as usize;
-        let f = fair
-            .get(i)
-            .copied()
-            .unwrap_or_else(|| Fair::from_book(&Book::new()));
+        let f = fair.get(i).copied().unwrap_or_else(|| Fair::from_book(&Book::new()));
         let d = features.get(i).copied().unwrap_or_default();
         let touch = self.substrate.book(asset);
         FeatureRow {
@@ -129,11 +115,7 @@ where
             cvd: d.cvd(),
             ofi: d.ofi(),
             vpin: d.vpin(),
-            sigma: [
-                d.sigma(Horizon::Quote),
-                d.sigma(Horizon::Risk),
-                d.sigma(Horizon::Carry),
-            ],
+            sigma: [d.sigma(Horizon::Quote), d.sigma(Horizon::Risk), d.sigma(Horizon::Carry)],
             oracle: d.funding().map(|x| x.oracle()),
             mark: d.funding().map(|x| x.mark()),
         }

@@ -41,10 +41,6 @@ pub(crate) fn round_px(mantissa: i64, is_buy: bool) -> i64 {
     }
     let pow = 10u64.pow(digits - FIGS);
     // bid → floor the magnitude (lower px); ask → ceil (higher px) — never toward a cross.
-    let rounded = (if is_buy {
-        magnitude / pow * pow
-    } else {
-        magnitude.div_ceil(pow) * pow
-    }) as i64;
+    let rounded = (if is_buy { magnitude / pow * pow } else { magnitude.div_ceil(pow) * pow }) as i64;
     if mantissa < 0 { -rounded } else { rounded }
 }

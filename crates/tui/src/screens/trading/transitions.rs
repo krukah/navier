@@ -45,11 +45,7 @@ pub(crate) fn resting_prev(state: &mut TradingState, count: usize) {
 }
 
 fn step_down(sel: usize, count: usize) -> usize {
-    if count == 0 {
-        0
-    } else {
-        (sel + 1).min(count - 1)
-    }
+    if count == 0 { 0 } else { (sel + 1).min(count - 1) }
 }
 
 fn step_up(sel: usize, count: usize) -> usize {

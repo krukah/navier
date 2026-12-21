@@ -41,14 +41,7 @@ pub struct OrderRequest {
 
 impl OrderRequest {
     /// Assemble a request from already-validated parts.
-    pub fn new(
-        instrument: Instrument,
-        is_buy: bool,
-        px: Pxx,
-        sz: Qty,
-        reduce_only: bool,
-        tif: OrderTif,
-    ) -> Self {
+    pub fn new(instrument: Instrument, is_buy: bool, px: Pxx, sz: Qty, reduce_only: bool, tif: OrderTif) -> Self {
         Self {
             instrument,
             is_buy,
@@ -175,10 +168,7 @@ pub struct RestingOrder {
 impl RestingOrder {
     /// Build a resting-order row.
     pub fn new(coin: impl Into<String>, oid: u64) -> Self {
-        Self {
-            coin: coin.into(),
-            oid,
-        }
+        Self { coin: coin.into(), oid }
     }
 
     /// The instrument symbol.

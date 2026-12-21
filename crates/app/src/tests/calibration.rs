@@ -45,8 +45,5 @@ fn an_unknown_asset_falls_back_to_the_default_bucket() {
     let cal: Calibration = toml::from_str(TOML).unwrap();
     let config = cal.to_substrate_config(&universe());
     let eth = AssetId::new(1); // not in the universe; DOGE never resolved
-    assert_eq!(
-        config.vpin_bucket(eth),
-        SubstrateConfig::default().vpin_bucket(eth)
-    );
+    assert_eq!(config.vpin_bucket(eth), SubstrateConfig::default().vpin_bucket(eth));
 }

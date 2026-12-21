@@ -70,11 +70,7 @@ impl FeatureRow {
             && close(self.microprice, other.microprice, eps)
             && close(self.depth_imbalance, other.depth_imbalance, eps)
             && close(self.vpin, other.vpin, eps)
-            && self
-                .sigma
-                .iter()
-                .zip(&other.sigma)
-                .all(|(a, b)| close(*a, *b, eps))
+            && self.sigma.iter().zip(&other.sigma).all(|(a, b)| close(*a, *b, eps))
             && (self.cvd - other.cvd).abs() <= eps
             && (self.ofi - other.ofi).abs() <= eps
     }

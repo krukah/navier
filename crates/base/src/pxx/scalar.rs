@@ -7,9 +7,7 @@
 //! [`Instrument::price`](crate::Instrument::price) before any intent leaves a strategy.
 
 use crate::error::CoreError;
-use crate::fixed::{
-    Rounding, SCALE, SCALE_DECIMALS, parse_scaled, round_to_decimals, round_to_sig_figs,
-};
+use crate::fixed::{Rounding, SCALE, SCALE_DECIMALS, parse_scaled, round_to_decimals, round_to_sig_figs};
 use crate::instrument::{Instrument, MAX_SIG_FIGS};
 
 /// A venue-valid, tick-aware price. Integer-mantissa fixed point; built from raw math via

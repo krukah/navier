@@ -16,12 +16,7 @@ mod portfolio {
     }
 
     fn intent(src: u16, side: Side, price: f64, size: f64) -> QuoteIntent {
-        QuoteIntent::new(
-            StrategyId::new(src),
-            AssetId::new(0),
-            side,
-            Exec::new(px(price), qty(size)),
-        )
+        QuoteIntent::new(StrategyId::new(src), AssetId::new(0), side, Exec::new(px(price), qty(size)))
     }
 
     fn compose(intents: &[QuoteIntent], budget: Budget) -> TargetBook {
@@ -55,13 +50,7 @@ mod portfolio {
     #[test]
     fn opposing_intents_net_and_never_self_cross() {
         // Bid 100×3 vs ask 100×2 lock against ourselves → residual bid 100×1, no ask.
-        let book = compose(
-            &[
-                intent(1, Side::Bid, 100.0, 3.0),
-                intent(2, Side::Ask, 100.0, 2.0),
-            ],
-            fat(),
-        );
+        let book = compose(&[intent(1, Side::Bid, 100.0, 3.0), intent(2, Side::Ask, 100.0, 2.0)], fat());
         assert_eq!(book.bids(), [TargetLevel::new(px(100.0), qty(1.0), false)]);
         assert!(book.asks().is_empty());
         assert!(!book.is_self_crossing());
@@ -69,13 +58,7 @@ mod portfolio {
 
     #[test]
     fn fully_opposing_region_collapses_to_no_quote() {
-        let book = compose(
-            &[
-                intent(1, Side::Bid, 100.0, 2.0),
-                intent(2, Side::Ask, 100.0, 2.0),
-            ],
-            fat(),
-        );
+        let book = compose(&[intent(1, Side::Bid, 100.0, 2.0), intent(2, Side::Ask, 100.0, 2.0)], fat());
         assert!(book.is_empty());
     }
 
@@ -124,14 +107,8 @@ mod portfolio {
 
     #[test]
     fn composition_is_order_independent() {
-        let a = [
-            intent(1, Side::Bid, 100.0, 2.0),
-            intent(2, Side::Ask, 101.0, 1.0),
-        ];
-        let b = [
-            intent(2, Side::Ask, 101.0, 1.0),
-            intent(1, Side::Bid, 100.0, 2.0),
-        ];
+        let a = [intent(1, Side::Bid, 100.0, 2.0), intent(2, Side::Ask, 101.0, 1.0)];
+        let b = [intent(2, Side::Ask, 101.0, 1.0), intent(1, Side::Bid, 100.0, 2.0)];
         assert_eq!(compose(&a, fat()), compose(&b, fat()));
     }
 }

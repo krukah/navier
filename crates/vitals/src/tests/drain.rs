@@ -3,13 +3,7 @@ use base::MonoInstant;
 use crate::{Drain, IterSample, telemetry_ring};
 
 fn sample(dur_ns: u64, batch: u16, ing: u16, egr: u16) -> IterSample {
-    IterSample::new(
-        MonoInstant::new(0),
-        MonoInstant::new(dur_ns),
-        batch,
-        ing,
-        egr,
-    )
+    IterSample::new(MonoInstant::new(0), MonoInstant::new(dur_ns), batch, ing, egr)
 }
 
 #[test]

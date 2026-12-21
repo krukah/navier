@@ -26,21 +26,10 @@ impl Figure for Micro {
         let cut = lo + ((span as f64 * reveal) as usize).clamp(2, span);
         let (px, pw) = (78.0, W as f64 - 120.0);
         let g: Vec<f64> = (lo..hi).map(|i| d.micro()[i] - d.mid()[i]).collect();
-        let m = percentile(&g, 2.0)
-            .abs()
-            .max(percentile(&g, 98.0).abs())
-            .max(1e-3);
+        let m = percentile(&g, 2.0).abs().max(percentile(&g, 98.0).abs()).max(1e-3);
         let pad = 2.0 * m * 0.18;
-        let gbox = Panel::new(
-            (px, 90.0, pw, 296.0),
-            (d.t()[lo], d.t()[hi - 1]),
-            (-m - pad, m + pad),
-        );
-        let imb = Panel::new(
-            (px, 412.0, pw, 84.0),
-            (d.t()[lo], d.t()[hi - 1]),
-            (0.0, 1.0),
-        );
+        let gbox = Panel::new((px, 90.0, pw, 296.0), (d.t()[lo], d.t()[hi - 1]), (-m - pad, m + pad));
+        let imb = Panel::new((px, 412.0, pw, 84.0), (d.t()[lo], d.t()[hi - 1]), (0.0, 1.0));
         let mut c = Canvas::new(W, H);
         c.header(
             "Microprice − mid = g(I, S) — the imbalance lean",
@@ -49,56 +38,20 @@ impl Figure for Micro {
         gbox.grid(&mut c, None, num);
         imb.grid(&mut c, Some(clock), num);
         c.text((px, 84.0), "microprice − mid", PURPLE, 12.0, Anchor::Start);
-        c.text(
-            (px, 406.0),
-            "imbalance  I = V_bid / (V_bid + V_ask)",
-            GREEN,
-            11.0,
-            Anchor::Start,
-        );
+        c.text((px, 406.0), "imbalance  I = V_bid / (V_bid + V_ask)", GREEN, 11.0, Anchor::Start);
         let step = ((cut - lo) / 1200).max(1);
-        let sel: Vec<usize> = (lo..cut)
-            .step_by(step)
-            .chain(std::iter::once(cut - 1))
-            .collect();
+        let sel: Vec<usize> = (lo..cut).step_by(step).chain(std::iter::once(cut - 1)).collect();
         let zero = gbox.y_at(0.0);
         c.line((px, zero), (px + pw, zero), SUB, 1.0, 1.0, Some("3 3"));
         c.text((px - 6.0, zero + 4.0), "0", AXIS, 11.0, Anchor::End);
-        c.area(
-            sel.iter()
-                .map(|&i| gbox.at(d.t()[i], d.micro()[i] - d.mid()[i])),
-            zero,
-            PURPLE,
-            0.16,
-        );
-        c.polyline(
-            sel.iter()
-                .map(|&i| gbox.at(d.t()[i], d.micro()[i] - d.mid()[i])),
-            PURPLE,
-            1.9,
-            1.0,
-        );
+        c.area(sel.iter().map(|&i| gbox.at(d.t()[i], d.micro()[i] - d.mid()[i])), zero, PURPLE, 0.16);
+        c.polyline(sel.iter().map(|&i| gbox.at(d.t()[i], d.micro()[i] - d.mid()[i])), PURPLE, 1.9, 1.0);
         let half = imb.y_at(0.5);
         c.line((px, half), (px + pw, half), SUB, 1.0, 1.0, Some("3 3"));
         c.text((px - 6.0, half + 4.0), "½", AXIS, 11.0, Anchor::End);
-        c.area(
-            sel.iter().map(|&i| imb.at(d.t()[i], d.imb()[i])),
-            half,
-            GREEN,
-            0.14,
-        );
-        c.polyline(
-            sel.iter().map(|&i| imb.at(d.t()[i], d.imb()[i])),
-            GREEN,
-            1.5,
-            1.0,
-        );
-        c.dot(
-            gbox.at(d.t()[cut - 1], d.micro()[cut - 1] - d.mid()[cut - 1]),
-            3.4,
-            PURPLE,
-            1.0,
-        );
+        c.area(sel.iter().map(|&i| imb.at(d.t()[i], d.imb()[i])), half, GREEN, 0.14);
+        c.polyline(sel.iter().map(|&i| imb.at(d.t()[i], d.imb()[i])), GREEN, 1.5, 1.0);
+        c.dot(gbox.at(d.t()[cut - 1], d.micro()[cut - 1] - d.mid()[cut - 1]), 3.4, PURPLE, 1.0);
         c.dot(imb.at(d.t()[cut - 1], d.imb()[cut - 1]), 3.0, GREEN, 1.0);
         c.text((px + pw, 512.0), "time (mm:ss)", SUB, 11.0, Anchor::End);
         c.into_svg()

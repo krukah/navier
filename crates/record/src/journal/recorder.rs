@@ -34,17 +34,10 @@ impl<W: Write> Recorder<W> {
                 t_mono,
                 t_wall,
             } => {
-                let rec = L2SnapshotRecord::new(
-                    Stamps::new(*t_mono, *t_wall, None),
-                    *asset,
-                    bids.clone(),
-                    asks.clone(),
-                );
-                self.journal.append(
-                    kind::L2_SNAPSHOT,
-                    L2SnapshotRecord::SCHEMA_VERSION,
-                    &rec.encode(),
-                )
+                let rec =
+                    L2SnapshotRecord::new(Stamps::new(*t_mono, *t_wall, None), *asset, bids.clone(), asks.clone());
+                self.journal
+                    .append(kind::L2_SNAPSHOT, L2SnapshotRecord::SCHEMA_VERSION, &rec.encode())
             }
             MarketEvent::Bbo {
                 asset,
@@ -53,16 +46,10 @@ impl<W: Write> Recorder<W> {
                 t_mono,
             } => {
                 let rec = BboRecord::new(Stamps::new(*t_mono, now, None), *asset, *bid, *ask);
-                self.journal
-                    .append(kind::BBO, BboRecord::SCHEMA_VERSION, &rec.encode())
+                self.journal.append(kind::BBO, BboRecord::SCHEMA_VERSION, &rec.encode())
             }
             MarketEvent::Trade { trade, t_mono } => {
-                let rec = TradeRecord::new(
-                    Stamps::new(*t_mono, now, None),
-                    trade.asset,
-                    trade.aggressor,
-                    trade.exec,
-                );
+                let rec = TradeRecord::new(Stamps::new(*t_mono, now, None), trade.asset, trade.aggressor, trade.exec);
                 self.journal
                     .append(kind::TRADE, TradeRecord::SCHEMA_VERSION, &rec.encode())
             }
@@ -73,18 +60,9 @@ impl<W: Write> Recorder<W> {
                 funding,
                 t_mono,
             } => {
-                let rec = AssetCtxRecord::new(
-                    Stamps::new(*t_mono, now, None),
-                    *asset,
-                    *oracle,
-                    *mark,
-                    *funding,
-                );
-                self.journal.append(
-                    kind::ASSET_CTX,
-                    AssetCtxRecord::SCHEMA_VERSION,
-                    &rec.encode(),
-                )
+                let rec = AssetCtxRecord::new(Stamps::new(*t_mono, now, None), *asset, *oracle, *mark, *funding);
+                self.journal
+                    .append(kind::ASSET_CTX, AssetCtxRecord::SCHEMA_VERSION, &rec.encode())
             }
             _ => Ok(()),
         }

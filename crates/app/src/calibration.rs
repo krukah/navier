@@ -67,8 +67,7 @@ impl Calibration {
     /// Parse the calibration artifact at `path`.
     pub(crate) fn load(path: impl AsRef<Path>) -> Result<Self> {
         let path = path.as_ref();
-        let text = std::fs::read_to_string(path)
-            .with_context(|| format!("reading calibration {}", path.display()))?;
+        let text = std::fs::read_to_string(path).with_context(|| format!("reading calibration {}", path.display()))?;
         toml::from_str(&text).with_context(|| format!("parsing calibration {}", path.display()))
     }
 
@@ -86,11 +85,7 @@ impl Calibration {
             config = config.with_levels(m.levels).with_rho(m.rho);
         }
         if let Some(h) = &self.sigma_halflife_secs {
-            config = config.with_halflives([
-                h.quote * NS_PER_SEC,
-                h.risk * NS_PER_SEC,
-                h.carry * NS_PER_SEC,
-            ]);
+            config = config.with_halflives([h.quote * NS_PER_SEC, h.risk * NS_PER_SEC, h.carry * NS_PER_SEC]);
         }
         if let Some(w) = &self.windows {
             config = config
@@ -176,10 +171,7 @@ DOGE = [-1.0, 0.0, 0.0, 1.0]      # not in the universe → skipped
         // Globals loaded from the file.
         assert_eq!(config.levels(), 5);
         assert_eq!(config.ofi_window(), 10 * NS_PER_SEC);
-        assert_eq!(
-            config.halflives(),
-            [10 * NS_PER_SEC, 60 * NS_PER_SEC, 1800 * NS_PER_SEC]
-        );
+        assert_eq!(config.halflives(), [10 * NS_PER_SEC, 60 * NS_PER_SEC, 1800 * NS_PER_SEC]);
         // Buckets resolved to the universe's AssetIds (BTC→0, SOL→5), in notional USDC.
         assert_eq!(config.vpin_bucket(AssetId::new(0)), notional(46_411_681));
         assert_eq!(config.vpin_bucket(AssetId::new(5)), notional(3_313_728));

@@ -29,10 +29,7 @@ fn escalate_never_downgrades() {
     // A pre-existing Halt (e.g. from connectivity) is not relaxed by healthy margin.
     assert_eq!(g.escalate(Posture::Halt, healthy), Posture::Halt);
     // But poor margin escalates a Normal posture.
-    assert_eq!(
-        g.escalate(Posture::Normal, AccountMargin::new(1000.0, 900.0)),
-        Posture::Kill
-    );
+    assert_eq!(g.escalate(Posture::Normal, AccountMargin::new(1000.0, 900.0)), Posture::Kill);
 }
 
 #[test]

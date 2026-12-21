@@ -20,11 +20,7 @@ pub(crate) const COINS: [&str; 3] = ["BTC", "ETH", "SOL"];
 pub(crate) fn take_network(mut args: Vec<String>) -> (Network, Vec<String>) {
     match args.iter().position(|a| a == "mainnet" || a == "testnet") {
         Some(i) => {
-            let network = if args.remove(i) == "mainnet" {
-                Network::Mainnet
-            } else {
-                Network::Testnet
-            };
+            let network = if args.remove(i) == "mainnet" { Network::Mainnet } else { Network::Testnet };
             (network, args)
         }
         None => (Network::Testnet, args),

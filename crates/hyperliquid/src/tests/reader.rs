@@ -27,14 +27,7 @@ fn handle_message_pushes_normalized_events() {
     let trades = r#"{"channel":"trades","data":[
             {"coin":"SOL","side":"B","px":"142.1","sz":"3.0","time":1,"hash":"0x01","tid":11,"users":["0xa","0xb"]},
             {"coin":"SOL","side":"A","px":"142.0","sz":"1.0","time":2,"hash":"0x02","tid":12,"users":["0xc","0xd"]}]}"#;
-    handle_message(
-        trades,
-        &resolver,
-        MonoInstant::new(7),
-        WallMs::new(9),
-        &mut |e| out.push(e),
-    )
-    .unwrap();
+    handle_message(trades, &resolver, MonoInstant::new(7), WallMs::new(9), &mut |e| out.push(e)).unwrap();
     assert_eq!(out.len(), 2);
     assert!(matches!(out[0], MarketEvent::Trade { trade, .. } if trade.aggressor == Side::Bid));
 }
@@ -43,14 +36,7 @@ fn handle_message_pushes_normalized_events() {
 fn handle_message_drops_unknown_coins() {
     let mut out = Vec::new();
     let bbo = r#"{"channel":"bbo","data":{"coin":"DOGE","time":1,"bbo":[{"px":"1.0","sz":"1.0","n":1},null]}}"#;
-    handle_message(
-        bbo,
-        &resolver,
-        MonoInstant::new(0),
-        WallMs::new(0),
-        &mut |e| out.push(e),
-    )
-    .unwrap();
+    handle_message(bbo, &resolver, MonoInstant::new(0), WallMs::new(0), &mut |e| out.push(e)).unwrap();
     assert!(out.is_empty());
 }
 
@@ -85,11 +71,9 @@ async fn smoke_live_btc_feed() {
     let mut reader = Reader::new(resolver, ManualClock::new(0), FixedWall(0), move |_| {
         seen.fetch_add(1, Relaxed);
     });
-    let _ = tokio::time::timeout(
-        Duration::from_secs(10),
-        reader.run("wss://api.hyperliquid.xyz/ws", &["BTC".to_string()]),
-    )
-    .await;
+    let _ =
+        tokio::time::timeout(Duration::from_secs(10), reader.run("wss://api.hyperliquid.xyz/ws", &["BTC".to_string()]))
+            .await;
     let n = count.load(Relaxed);
     println!("smoke: received {n} normalized BTC events in 10s");
     assert!(n > 0, "expected >0 events from the live BTC feed");

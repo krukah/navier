@@ -19,13 +19,7 @@ pub enum FillKind {
 impl FillKind {
     /// Build a fresh per-order fill model. `queue_ahead` is the resting size ahead of us at
     /// submit (ignored by [`TakerFill`](crate::TakerFill)).
-    pub(crate) fn build(
-        self,
-        side: Side,
-        price: Pxx,
-        queue_ahead: Qty,
-        size: Qty,
-    ) -> Box<dyn FillModel> {
+    pub(crate) fn build(self, side: Side, price: Pxx, queue_ahead: Qty, size: Qty) -> Box<dyn FillModel> {
         match self {
             FillKind::Maker => Box::new(MakerFill::new(side, price, queue_ahead, size)),
             FillKind::Taker => Box::new(TakerFill::new(side, price, size)),

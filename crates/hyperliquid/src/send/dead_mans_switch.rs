@@ -37,10 +37,7 @@ impl DeadMansSwitch {
     /// Refresh at wall time `now`: arm the cancel `lead` ms out, or `None` when the last operation
     /// was under the 5s spacing floor (skip this tick). The caller signs + enqueues any action.
     pub fn refresh(&mut self, now: WallMs) -> Option<ScheduleCancelAction> {
-        self.operate(
-            now,
-            ScheduleCancelAction::new(Some(now.millis() + self.lead)),
-        )
+        self.operate(now, ScheduleCancelAction::new(Some(now.millis() + self.lead)))
     }
 
     /// Remove the schedule — e.g. on clean shutdown — if the spacing floor allows it now.
@@ -49,11 +46,7 @@ impl DeadMansSwitch {
     }
 
     /// Emit `action` and record the operation, unless the 5s spacing floor blocks it.
-    fn operate(
-        &mut self,
-        now: WallMs,
-        action: ScheduleCancelAction,
-    ) -> Option<ScheduleCancelAction> {
+    fn operate(&mut self, now: WallMs, action: ScheduleCancelAction) -> Option<ScheduleCancelAction> {
         let ready = match self.last_op {
             None => true,
             Some(last) => now.millis().saturating_sub(last.millis()) >= MIN_SPACING_MS,

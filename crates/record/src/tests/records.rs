@@ -4,22 +4,12 @@ mod asset_ctx_record {
     use crate::{AssetCtxRecord, Stamps};
 
     fn stamps() -> Stamps {
-        Stamps::new(
-            MonoInstant::new(42),
-            WallMs::new(1_700_000_000_001),
-            Some(WallMs::new(1_700_000_000_000)),
-        )
+        Stamps::new(MonoInstant::new(42), WallMs::new(1_700_000_000_001), Some(WallMs::new(1_700_000_000_000)))
     }
 
     #[test]
     fn asset_ctx_round_trips() {
-        let r = AssetCtxRecord::new(
-            stamps(),
-            AssetId::new(0),
-            Pxx::from_mantissa(50),
-            Pxx::from_mantissa(51),
-            -1234,
-        );
+        let r = AssetCtxRecord::new(stamps(), AssetId::new(0), Pxx::from_mantissa(50), Pxx::from_mantissa(51), -1234);
         assert_eq!(AssetCtxRecord::decode(&r.encode()), Some(r));
     }
 }
@@ -30,11 +20,7 @@ mod bbo_record {
     use crate::{BboRecord, JournalReader, JournalWriter, SegmentHeader, Stamps, kind};
 
     fn stamps() -> Stamps {
-        Stamps::new(
-            MonoInstant::new(42),
-            WallMs::new(1_700_000_000_001),
-            Some(WallMs::new(1_700_000_000_000)),
-        )
+        Stamps::new(MonoInstant::new(42), WallMs::new(1_700_000_000_001), Some(WallMs::new(1_700_000_000_000)))
     }
 
     fn lvl(px: i64, sz: i64) -> Level {
@@ -50,19 +36,9 @@ mod bbo_record {
     #[test]
     fn records_round_trip_through_journal_frames() {
         let mut buf = Vec::new();
-        let mut w = JournalWriter::create(
-            &mut buf,
-            SegmentHeader::new(MonoInstant::new(0), WallMs::new(0)),
-        )
-        .unwrap();
-        let bbo = BboRecord::new(
-            stamps(),
-            AssetId::new(0),
-            Some(lvl(100, 2)),
-            Some(lvl(101, 3)),
-        );
-        w.append(kind::BBO, BboRecord::SCHEMA_VERSION, &bbo.encode())
-            .unwrap();
+        let mut w = JournalWriter::create(&mut buf, SegmentHeader::new(MonoInstant::new(0), WallMs::new(0))).unwrap();
+        let bbo = BboRecord::new(stamps(), AssetId::new(0), Some(lvl(100, 2)), Some(lvl(101, 3)));
+        w.append(kind::BBO, BboRecord::SCHEMA_VERSION, &bbo.encode()).unwrap();
         w.flush().unwrap();
         let (_, mut r) = JournalReader::open(buf.as_slice()).unwrap();
         let frame = r.next_frame().unwrap().unwrap();
@@ -77,11 +53,7 @@ mod l2_snapshot_record {
     use crate::{L2SnapshotRecord, Stamps};
 
     fn stamps() -> Stamps {
-        Stamps::new(
-            MonoInstant::new(42),
-            WallMs::new(1_700_000_000_001),
-            Some(WallMs::new(1_700_000_000_000)),
-        )
+        Stamps::new(MonoInstant::new(42), WallMs::new(1_700_000_000_001), Some(WallMs::new(1_700_000_000_000)))
     }
 
     fn lvl(px: i64, sz: i64) -> Level {
@@ -90,12 +62,7 @@ mod l2_snapshot_record {
 
     #[test]
     fn l2_snapshot_round_trips() {
-        let r = L2SnapshotRecord::new(
-            stamps(),
-            AssetId::new(1),
-            vec![lvl(100, 1), lvl(99, 5)],
-            vec![lvl(101, 2)],
-        );
+        let r = L2SnapshotRecord::new(stamps(), AssetId::new(1), vec![lvl(100, 1), lvl(99, 5)], vec![lvl(101, 2)]);
         assert_eq!(L2SnapshotRecord::decode(&r.encode()), Some(r.clone()));
         assert_eq!(r.bids().len(), 2);
     }
@@ -107,11 +74,7 @@ mod own_fill_record {
     use crate::{OwnFillRecord, Stamps};
 
     fn stamps() -> Stamps {
-        Stamps::new(
-            MonoInstant::new(42),
-            WallMs::new(1_700_000_000_001),
-            Some(WallMs::new(1_700_000_000_000)),
-        )
+        Stamps::new(MonoInstant::new(42), WallMs::new(1_700_000_000_001), Some(WallMs::new(1_700_000_000_000)))
     }
 
     fn lvl(px: i64, sz: i64) -> Exec {
@@ -120,15 +83,7 @@ mod own_fill_record {
 
     #[test]
     fn own_fill_round_trips() {
-        let r = OwnFillRecord::new(
-            stamps(),
-            AssetId::new(0),
-            Cloid::new(7),
-            Side::Ask,
-            lvl(100, 2),
-            -5,
-            true,
-        );
+        let r = OwnFillRecord::new(stamps(), AssetId::new(0), Cloid::new(7), Side::Ask, lvl(100, 2), -5, true);
         assert_eq!(OwnFillRecord::decode(&r.encode()), Some(r));
     }
 }
@@ -139,11 +94,7 @@ mod own_order_record {
     use crate::{OrderStatus, OwnOrderRecord, Stamps};
 
     fn stamps() -> Stamps {
-        Stamps::new(
-            MonoInstant::new(42),
-            WallMs::new(1_700_000_000_001),
-            Some(WallMs::new(1_700_000_000_000)),
-        )
+        Stamps::new(MonoInstant::new(42), WallMs::new(1_700_000_000_001), Some(WallMs::new(1_700_000_000_000)))
     }
 
     fn lvl(px: i64, sz: i64) -> Exec {
@@ -171,11 +122,7 @@ mod trade_record {
     use crate::{L2SnapshotRecord, OwnOrderRecord, Stamps, TradeRecord};
 
     fn stamps() -> Stamps {
-        Stamps::new(
-            MonoInstant::new(42),
-            WallMs::new(1_700_000_000_001),
-            Some(WallMs::new(1_700_000_000_000)),
-        )
+        Stamps::new(MonoInstant::new(42), WallMs::new(1_700_000_000_001), Some(WallMs::new(1_700_000_000_000)))
     }
 
     #[test]

@@ -56,13 +56,7 @@ impl Panel {
             if (self.x - 1.0..=self.x + self.w + 1.0).contains(&px) {
                 c.line((px, self.y), (px, self.y + self.h), GRID, 1.0, 1.0, None);
                 if let Some(f) = xfmt {
-                    c.text(
-                        (px, self.y + self.h + 16.0),
-                        &f(v),
-                        AXIS,
-                        11.0,
-                        Anchor::Middle,
-                    );
+                    c.text((px, self.y + self.h + 16.0), &f(v), AXIS, 11.0, Anchor::Middle);
                 }
             }
         }

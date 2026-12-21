@@ -44,8 +44,7 @@ mod feature_row {
 mod harness {
     use base::{AssetId, Exec, Level, MonoInstant, Pxx, Qty, Side, WallMs};
     use record::{
-        AssetCtxRecord, BboRecord, JournalWriter, L2SnapshotRecord, SegmentHeader, Stamps,
-        TradeRecord, kind,
+        AssetCtxRecord, BboRecord, JournalWriter, L2SnapshotRecord, SegmentHeader, Stamps, TradeRecord, kind,
     };
 
     use crate::{FeatureRow, JournalSource, Replay, SnapshotFold};
@@ -60,11 +59,8 @@ mod harness {
 
     fn journal() -> Vec<u8> {
         let mut buf = Vec::new();
-        let mut w = JournalWriter::create(
-            &mut buf,
-            SegmentHeader::new(MonoInstant::new(1_000), WallMs::new(0)),
-        )
-        .unwrap();
+        let mut w =
+            JournalWriter::create(&mut buf, SegmentHeader::new(MonoInstant::new(1_000), WallMs::new(0))).unwrap();
         let snap = L2SnapshotRecord::new(
             stamps(1_001),
             AssetId::new(0),
@@ -76,10 +72,7 @@ mod harness {
             stamps(1_002),
             AssetId::new(0),
             Side::Bid,
-            Exec::new(
-                Pxx::from_mantissa(10_050_000_000),
-                Qty::from_mantissa(150_000_000),
-            ),
+            Exec::new(Pxx::from_mantissa(10_050_000_000), Qty::from_mantissa(150_000_000)),
         );
         w.append(kind::TRADE, 1, &trade.encode()).unwrap();
         let bbo = BboRecord::new(
@@ -122,11 +115,8 @@ mod harness {
     fn update_fold_diffs_consecutive_snapshots_while_reseed_reads_no_flow() {
         // Two full snapshots; the best bid grows 3.0 → 8.0 at the same price (+5.0 of flow).
         let mut buf = Vec::new();
-        let mut w = JournalWriter::create(
-            &mut buf,
-            SegmentHeader::new(MonoInstant::new(1_000), WallMs::new(0)),
-        )
-        .unwrap();
+        let mut w =
+            JournalWriter::create(&mut buf, SegmentHeader::new(MonoInstant::new(1_000), WallMs::new(0))).unwrap();
         for (t, bid_sz) in [(1_001, 300_000_000), (1_002, 800_000_000)] {
             let snap = L2SnapshotRecord::new(
                 stamps(t),
@@ -139,9 +129,7 @@ mod harness {
         w.flush().unwrap();
         // Update mode diffs the snapshots: the 2nd row carries +5.0 of OFI flow.
         let mut src = JournalSource::open(buf.as_slice()).unwrap();
-        let update = Replay::new()
-            .fold_snapshots(SnapshotFold::Update)
-            .run(&mut src);
+        let update = Replay::new().fold_snapshots(SnapshotFold::Update).run(&mut src);
         assert!((update[1].ofi - 5.0).abs() <= 1e-9);
         // Reseed mode (the default) treats each snapshot as a baseline ⇒ no accumulated flow.
         let reseed = replay(&buf);
@@ -169,8 +157,7 @@ mod journal_source {
     use base::{AssetId, Clock, Exec, Level, MonoInstant, Pxx, Qty, Side, WallMs};
     use book::Book;
     use record::{
-        AssetCtxRecord, BboRecord, JournalWriter, L2SnapshotRecord, SegmentHeader, Stamps,
-        TradeRecord, kind,
+        AssetCtxRecord, BboRecord, JournalWriter, L2SnapshotRecord, SegmentHeader, Stamps, TradeRecord, kind,
     };
     use venue::{MarketDataSource, MarketEvent};
 
@@ -181,22 +168,15 @@ mod journal_source {
     }
 
     fn stamps(mono: u64) -> Stamps {
-        Stamps::new(
-            MonoInstant::new(mono),
-            WallMs::new(1_700_000_000_000 + mono),
-            None,
-        )
+        Stamps::new(MonoInstant::new(mono), WallMs::new(1_700_000_000_000 + mono), None)
     }
 
     /// A small recorded session: snapshot, a control frame (skipped on replay), trade, BBO,
     /// asset-ctx — anchored at mono 1_000.
     fn journal() -> Vec<u8> {
         let mut buf = Vec::new();
-        let mut w = JournalWriter::create(
-            &mut buf,
-            SegmentHeader::new(MonoInstant::new(1_000), WallMs::new(0)),
-        )
-        .unwrap();
+        let mut w =
+            JournalWriter::create(&mut buf, SegmentHeader::new(MonoInstant::new(1_000), WallMs::new(0))).unwrap();
         let snap = L2SnapshotRecord::new(
             stamps(1_001),
             AssetId::new(0),
@@ -209,10 +189,7 @@ mod journal_source {
             stamps(1_002),
             AssetId::new(0),
             Side::Ask,
-            Exec::new(
-                Pxx::from_mantissa(10_050_000_000),
-                Qty::from_mantissa(100_000_000),
-            ),
+            Exec::new(Pxx::from_mantissa(10_050_000_000), Qty::from_mantissa(100_000_000)),
         );
         w.append(kind::TRADE, 1, &trade.encode()).unwrap();
         let bbo = BboRecord::new(

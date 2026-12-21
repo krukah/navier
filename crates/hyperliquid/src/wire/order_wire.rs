@@ -52,9 +52,7 @@ struct OrderType {
 
 impl OrderType {
     fn limit(tif: Tif) -> Self {
-        Self {
-            limit: Limit { tif },
-        }
+        Self { limit: Limit { tif } }
     }
 }
 

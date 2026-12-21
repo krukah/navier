@@ -21,13 +21,7 @@ impl IterSample {
     /// Build a sample from the iteration's start/end engine instants and ring readings. The
     /// duration is `end - start` saturating at zero (a clock that appears to go backwards
     /// yields 0, never a panic).
-    pub fn new(
-        start: MonoInstant,
-        end: MonoInstant,
-        batch: u16,
-        ingress_occ: u16,
-        egress_occ: u16,
-    ) -> Self {
+    pub fn new(start: MonoInstant, end: MonoInstant, batch: u16, ingress_occ: u16, egress_occ: u16) -> Self {
         Self {
             dur_ns: end.saturating_nanos_since(start),
             batch,

@@ -44,11 +44,7 @@ where
         tracing::warn!(%endpoint, "OTEL endpoint set but no tokio runtime — traces disabled");
         return None;
     }
-    let exporter = match SpanExporter::builder()
-        .with_tonic()
-        .with_endpoint(endpoint)
-        .build()
-    {
+    let exporter = match SpanExporter::builder().with_tonic().with_endpoint(endpoint).build() {
         Ok(exporter) => exporter,
         Err(error) => {
             tracing::warn!(%error, "otlp span exporter failed to build — traces disabled");

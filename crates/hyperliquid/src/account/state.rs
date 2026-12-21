@@ -58,11 +58,7 @@ impl AccountState {
 
     /// `x / account_value`, guarding the empty-account divide-by-zero (returns `0`).
     fn over_account_value(&self, x: f64) -> f64 {
-        if self.account_value == 0.0 {
-            0.0
-        } else {
-            x / self.account_value
-        }
+        if self.account_value == 0.0 { 0.0 } else { x / self.account_value }
     }
 }
 

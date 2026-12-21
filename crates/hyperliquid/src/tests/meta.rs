@@ -32,14 +32,8 @@ fn resolves_margin_tiers_by_table_id() {
     let universe = parse_universe(body).unwrap();
     let btc = &universe[0];
     assert_eq!(btc.margin_tiers().len(), 2);
-    assert_eq!(
-        btc.max_leverage_at(base::Notional::from_decimal("500000").unwrap()),
-        40
-    );
-    assert_eq!(
-        btc.max_leverage_at(base::Notional::from_decimal("10000000").unwrap()),
-        20
-    );
+    assert_eq!(btc.max_leverage_at(base::Notional::from_decimal("500000").unwrap()), 40);
+    assert_eq!(btc.max_leverage_at(base::Notional::from_decimal("10000000").unwrap()), 20);
     // SOL maps to table 0.
     assert_eq!(universe[1].margin_tiers().len(), 1);
 }

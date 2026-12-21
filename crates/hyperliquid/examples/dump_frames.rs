@@ -20,10 +20,7 @@ async fn main() {
     let a: Vec<String> = args().collect();
     let net = a.get(1).map(String::as_str).unwrap_or("testnet");
     let coin = a.get(2).cloned().unwrap_or_else(|| "BTC".into());
-    let user = a
-        .get(3)
-        .cloned()
-        .or_else(|| var("NAVIER_ACCOUNT_ADDRESS").ok());
+    let user = a.get(3).cloned().or_else(|| var("NAVIER_ACCOUNT_ADDRESS").ok());
     let url = if net == "mainnet" {
         "wss://api.hyperliquid.xyz/ws"
     } else {
@@ -42,16 +39,11 @@ async fn main() {
         subs.push(format!(r#"{{"type":"userFills","user":"{u}"}}"#));
     }
     for s in &subs {
-        ws.send(Message::Text(format!(
-            r#"{{"method":"subscribe","subscription":{s}}}"#
-        )))
-        .await
-        .unwrap();
+        ws.send(Message::Text(format!(r#"{{"method":"subscribe","subscription":{s}}}"#)))
+            .await
+            .unwrap();
     }
-    eprintln!(
-        "subscribed {} channels on {net}/{coin}; capturing …",
-        subs.len()
-    );
+    eprintln!("subscribed {} channels on {net}/{coin}; capturing …", subs.len());
 
     let mut seen: HashSet<String> = HashSet::new();
     let want = if user.is_some() { 6 } else { 4 };

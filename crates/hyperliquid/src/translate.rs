@@ -21,23 +21,18 @@ use crate::wire_decimal;
 /// requotes target the resting order **by cloid**, since the OMS works in cloid-space until
 /// reconciliation maps cloids to oids.
 pub fn translate(asset: AssetId, plan: &OrderPlan) -> Vec<L1Action> {
-    plan.actions
-        .iter()
-        .map(|action| one(asset, action))
-        .collect()
+    plan.actions.iter().map(|action| one(asset, action)).collect()
 }
 
 fn one(asset: AssetId, action: &VenueAction) -> L1Action {
     match action {
-        VenueAction::Place(orders) => L1Action::Order(OrderAction::new(
-            orders.iter().map(|o| wire(asset, o)).collect(),
-        )),
-        VenueAction::Cancel(oids) => L1Action::Cancel(CancelAction::new(
-            oids.iter().map(|o| (asset.index(), o.get())),
-        )),
-        VenueAction::CancelByCloid(cloids) => L1Action::CancelByCloid(CancelByCloidAction::new(
-            cloids.iter().map(|c| (asset.index(), cloid_hex(*c))),
-        )),
+        VenueAction::Place(orders) => {
+            L1Action::Order(OrderAction::new(orders.iter().map(|o| wire(asset, o)).collect()))
+        }
+        VenueAction::Cancel(oids) => L1Action::Cancel(CancelAction::new(oids.iter().map(|o| (asset.index(), o.get())))),
+        VenueAction::CancelByCloid(cloids) => {
+            L1Action::CancelByCloid(CancelByCloidAction::new(cloids.iter().map(|c| (asset.index(), cloid_hex(*c)))))
+        }
         VenueAction::BatchModify(orders) => L1Action::BatchModify(BatchModifyAction::new(
             orders
                 .iter()

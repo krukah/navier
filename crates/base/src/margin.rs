@@ -12,11 +12,7 @@ use crate::side::Side;
 /// initial margin at max leverage (i.e. liquidation leverage is `2 ·` max leverage). `0` for a
 /// nonsensical `max_leverage = 0`.
 pub fn maintenance_margin_fraction(max_leverage: u8) -> f64 {
-    if max_leverage == 0 {
-        0.0
-    } else {
-        1.0 / (2.0 * max_leverage as f64)
-    }
+    if max_leverage == 0 { 0.0 } else { 1.0 / (2.0 * max_leverage as f64) }
 }
 
 /// Maintenance margin required (USD) for a position of `notional` (USD) at `max_leverage` — the
@@ -35,13 +31,7 @@ pub fn maintenance_margin(notional: f64, max_leverage: u8) -> f64 {
 /// account value minus total maintenance margin (USD), the cross buffer before this position
 /// liquidates. `None` when `size` is zero or the denominator vanishes. Returns the raw price as
 /// `f64` (informational/risk — not an order-path value).
-pub fn liquidation_price(
-    entry: f64,
-    side: Side,
-    size: f64,
-    margin_available: f64,
-    max_leverage: u8,
-) -> Option<f64> {
+pub fn liquidation_price(entry: f64, side: Side, size: f64, margin_available: f64, max_leverage: u8) -> Option<f64> {
     let size = size.abs();
     if size == 0.0 {
         return None;
@@ -57,11 +47,7 @@ pub fn liquidation_price(
 /// Fractional distance from `mark` to `liquidation` (`|liq − mark| / mark`) — the headroom a risk
 /// guard watches. `None` when `mark` is zero.
 pub fn liquidation_distance(mark: f64, liquidation: f64) -> Option<f64> {
-    if mark == 0.0 {
-        None
-    } else {
-        Some((liquidation - mark).abs() / mark)
-    }
+    if mark == 0.0 { None } else { Some((liquidation - mark).abs() / mark) }
 }
 
 #[cfg(test)]
@@ -101,10 +87,7 @@ mod tests {
 
     #[test]
     fn flat_position_has_no_liquidation() {
-        assert_eq!(
-            liquidation_price(100_000.0, Side::Bid, 0.0, 4_000.0, 50),
-            None
-        );
+        assert_eq!(liquidation_price(100_000.0, Side::Bid, 0.0, 4_000.0, 50), None);
         assert_eq!(liquidation_distance(0.0, 95_000.0), None);
     }
 

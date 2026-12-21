@@ -48,9 +48,7 @@ impl Canvas {
         opacity: f64,
         dash: Option<&str>,
     ) -> &mut Self {
-        let dash = dash
-            .map(|d| format!(r#" stroke-dasharray="{d}""#))
-            .unwrap_or_default();
+        let dash = dash.map(|d| format!(r#" stroke-dasharray="{d}""#)).unwrap_or_default();
         let _ = write!(
             self.body,
             r#"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="{color}" stroke-width="{width}" opacity="{opacity}"{dash}/>"#,
@@ -99,10 +97,7 @@ impl Canvas {
         let mut poly = format!("{:.1},{:.1} ", first.0, base);
         poly.push_str(&points(pts.iter().copied()));
         let _ = write!(poly, " {:.1},{:.1}", last.0, base);
-        let _ = write!(
-            self.body,
-            r#"<polygon fill="{color}" opacity="{opacity}" points="{poly}"/>"#
-        );
+        let _ = write!(self.body, r#"<polygon fill="{color}" opacity="{opacity}" points="{poly}"/>"#);
         self
     }
 
@@ -117,14 +112,7 @@ impl Canvas {
     }
 
     /// A text label at a pixel anchor.
-    pub fn text(
-        &mut self,
-        at: (f64, f64),
-        s: &str,
-        color: &str,
-        size: f64,
-        anchor: Anchor,
-    ) -> &mut Self {
+    pub fn text(&mut self, at: (f64, f64), s: &str, color: &str, size: f64, anchor: Anchor) -> &mut Self {
         let _ = write!(
             self.body,
             r#"<text x="{:.1}" y="{:.1}" fill="{color}" font-size="{size}" font-family="{FONT}" text-anchor="{}">{}</text>"#,
@@ -170,7 +158,5 @@ fn points(pts: impl IntoIterator<Item = (f64, f64)>) -> String {
 
 /// XML-escape text content.
 fn esc(s: &str) -> String {
-    s.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
+    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
 }

@@ -97,10 +97,7 @@ impl OrderFormState {
                 SelectOption::new("ALO", "ALO (maker/post-only)"),
                 SelectOption::new("GTC", "GTC (rest)"),
             ]),
-            reduce_only: SelectState::new(vec![
-                SelectOption::new("NO", "no"),
-                SelectOption::new("YES", "reduce-only"),
-            ]),
+            reduce_only: SelectState::new(vec![SelectOption::new("NO", "no"), SelectOption::new("YES", "reduce-only")]),
             errors: Vec::new(),
             response: None,
         }

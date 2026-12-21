@@ -18,10 +18,6 @@ impl RiskCheck for ReduceOnly {
         }
         let before = levels.len();
         levels.retain(|level| !level.is_reduce_only());
-        if levels.len() < before {
-            Verdict::Vetoed
-        } else {
-            Verdict::Passed
-        }
+        if levels.len() < before { Verdict::Vetoed } else { Verdict::Passed }
     }
 }

@@ -25,9 +25,8 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
         .unwrap_or(0.02_f64);
     let submit = args.iter().any(|a| a == "--submit");
 
-    let agent_key = std::env::var("NAVIER_AGENT_KEY").context(
-        "set NAVIER_AGENT_KEY to the approved agent private key (`navier agent --submit`)",
-    )?;
+    let agent_key = std::env::var("NAVIER_AGENT_KEY")
+        .context("set NAVIER_AGENT_KEY to the approved agent private key (`navier agent --submit`)")?;
     let account = std::env::var("NAVIER_ACCOUNT_ADDRESS")
         .context("set NAVIER_ACCOUNT_ADDRESS to the funded master account address")?;
 
@@ -55,11 +54,7 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
         .context("coin not in universe")?;
     let mids = all_mids(&info_url).await?;
     let mid = *mids.get(&coin).context("coin mid missing from allMids")?;
-    let raw_px = if is_buy {
-        mid * (1.0 + slippage)
-    } else {
-        mid * (1.0 - slippage)
-    };
+    let raw_px = if is_buy { mid * (1.0 + slippage) } else { mid * (1.0 - slippage) };
     // Round away from the mid (buy up, sell down) so the limit still crosses after rounding.
     let px = if is_buy {
         instrument.price(raw_px).up()?
@@ -79,10 +74,7 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
     );
 
     if !submit {
-        println!(
-            "\n(dry run — re-run with --submit to send to {}/exchange)",
-            network.rest_url()
-        );
+        println!("\n(dry run — re-run with --submit to send to {}/exchange)", network.rest_url());
         return Ok(());
     }
 
@@ -90,19 +82,8 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
     let nonce = SystemWall.now_unix_ms().millis();
     let cloid = Cloid::new(nonce as u128);
     println!("\nsubmitting to {}/exchange …", network.rest_url());
-    let response = place_order(
-        &wallet,
-        network,
-        instrument.asset().index(),
-        is_buy,
-        px,
-        sz,
-        true,
-        Tif::Ioc,
-        cloid,
-        nonce,
-    )
-    .await?;
+    let response =
+        place_order(&wallet, network, instrument.asset().index(), is_buy, px, sz, true, Tif::Ioc, cloid, nonce).await?;
     println!("response: {response}");
     Ok(())
 }

@@ -30,11 +30,7 @@ impl RiskCheck for InventoryCap {
         }
         for level in levels.iter_mut() {
             let scaled = (level.qty().mantissa() as i128 * headroom as i128 / sum as i128) as i64;
-            *level = TargetLevel::new(
-                level.price(),
-                Qty::from_mantissa(scaled),
-                level.is_reduce_only(),
-            );
+            *level = TargetLevel::new(level.price(), Qty::from_mantissa(scaled), level.is_reduce_only());
         }
         Verdict::Scaled
     }

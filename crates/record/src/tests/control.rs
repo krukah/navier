@@ -4,11 +4,7 @@ mod control_record {
     use crate::{ControlEvent, ControlRecord, Stamps};
 
     fn stamps() -> Stamps {
-        Stamps::new(
-            MonoInstant::new(42),
-            WallMs::new(1_700_000_000_001),
-            Some(WallMs::new(1_700_000_000_000)),
-        )
+        Stamps::new(MonoInstant::new(42), WallMs::new(1_700_000_000_001), Some(WallMs::new(1_700_000_000_000)))
     }
 
     #[test]

@@ -39,9 +39,6 @@ impl Universe {
 
     /// The coin symbols, for subscribing.
     pub fn coins(&self) -> Vec<String> {
-        self.instruments
-            .iter()
-            .map(|i| i.coin().to_string())
-            .collect()
+        self.instruments.iter().map(|i| i.coin().to_string()).collect()
     }
 }

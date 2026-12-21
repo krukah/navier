@@ -16,9 +16,7 @@ impl EgressTx {
     /// applies its backpressure policy (the action sender lagging is a connectivity-degraded signal,
     /// RISK). Non-blocking.
     pub fn push(&mut self, plan: OrderPlan) -> Result<(), OrderPlan> {
-        self.0
-            .push(plan)
-            .map_err(|rtrb::PushError::Full(plan)| plan)
+        self.0.push(plan).map_err(|rtrb::PushError::Full(plan)| plan)
     }
 
     /// Whether the ring currently has no free slots.

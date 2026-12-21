@@ -13,21 +13,14 @@ mod journal_reader {
         let mut w = JournalWriter::create(&mut buf, header()).unwrap();
         w.append(kind::TRADE, 1, b"hello").unwrap();
         w.append(kind::BBO, 2, b"").unwrap();
-        w.append(kind::L2_SNAPSHOT, 1, &[0xde, 0xad, 0xbe, 0xef])
-            .unwrap();
+        w.append(kind::L2_SNAPSHOT, 1, &[0xde, 0xad, 0xbe, 0xef]).unwrap();
         w.flush().unwrap();
         let (got_header, mut r) = JournalReader::open(buf.as_slice()).unwrap();
         assert_eq!(got_header, header());
         let f0 = r.next_frame().unwrap().unwrap();
-        assert_eq!(
-            (f0.tag(), f0.version(), f0.payload()),
-            (kind::TRADE, 1, b"hello".as_slice())
-        );
+        assert_eq!((f0.tag(), f0.version(), f0.payload()), (kind::TRADE, 1, b"hello".as_slice()));
         let f1 = r.next_frame().unwrap().unwrap();
-        assert_eq!(
-            (f1.tag(), f1.version(), f1.payload()),
-            (kind::BBO, 2, b"".as_slice())
-        );
+        assert_eq!((f1.tag(), f1.version(), f1.payload()), (kind::BBO, 2, b"".as_slice()));
         let f2 = r.next_frame().unwrap().unwrap();
         assert_eq!(f2.payload(), &[0xde, 0xad, 0xbe, 0xef]);
         assert_eq!(r.next_frame().unwrap(), None);

@@ -48,10 +48,7 @@ impl AgentWallet {
     ) -> Result<Signature, SignError> {
         let hash = action_hash(action, nonce, vault, expires_after)?;
         let digest = phantom_agent_digest(hash, self.network);
-        let sig = self
-            .signer
-            .sign_hash_sync(&digest)
-            .map_err(SignError::sign)?;
+        let sig = self.signer.sign_hash_sync(&digest).map_err(SignError::sign)?;
         Ok(Signature::new(sig.r(), sig.s(), 27 + u8::from(sig.v())))
     }
 }

@@ -84,14 +84,7 @@ impl Oms {
         let mut modifies = Vec::new();
         let mut cancels = Vec::new();
         for side in [Side::Bid, Side::Ask] {
-            self.diff_side(
-                asset,
-                side,
-                target.side(side),
-                &mut places,
-                &mut modifies,
-                &mut cancels,
-            );
+            self.diff_side(asset, side, target.side(side), &mut places, &mut modifies, &mut cancels);
         }
         // Cancels first (free budget/open-order headroom), then requotes, then new levels.
         let mut actions = Vec::new();

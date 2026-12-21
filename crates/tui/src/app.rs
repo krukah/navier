@@ -167,11 +167,7 @@ impl App {
             KeyCode::Delete => order_form::delete(self.form_mut()),
             KeyCode::Left => order_form::move_left(self.form_mut()),
             KeyCode::Right => order_form::move_right(self.form_mut()),
-            KeyCode::Char(c)
-                if !key
-                    .modifiers
-                    .intersects(KeyModifiers::CONTROL | KeyModifiers::SUPER) =>
-            {
+            KeyCode::Char(c) if !key.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::SUPER) => {
                 order_form::input_char(self.form_mut(), c)
             }
             _ => {}
@@ -223,21 +219,10 @@ impl App {
     fn render(&self, frame: &mut Frame) {
         let chunks = Layout::default()
             .direction(Direction::Vertical)
-            .constraints([
-                Constraint::Length(3),
-                Constraint::Min(0),
-                Constraint::Length(1),
-            ])
+            .constraints([Constraint::Length(3), Constraint::Min(0), Constraint::Length(1)])
             .split(frame.area());
         self.render_header(frame, chunks[0]);
-        render_trading(
-            frame,
-            chunks[1],
-            &self.trading,
-            &self.snapshot,
-            &self.mids,
-            &self.resting,
-        );
+        render_trading(frame, chunks[1], &self.trading, &self.snapshot, &self.mids, &self.resting);
         self.render_footer(frame, chunks[2]);
     }
 
@@ -255,32 +240,23 @@ impl App {
             Span::raw("   margin ratio "),
             Span::styled(
                 format!("{:.1}%", ratio * 100.0),
-                Style::default()
-                    .fg(ratio_color)
-                    .add_modifier(Modifier::BOLD),
+                Style::default().fg(ratio_color).add_modifier(Modifier::BOLD),
             ),
         ]);
-        frame.render_widget(
-            Paragraph::new(line).block(Block::default().borders(Borders::ALL).title(" account ")),
-            area,
-        );
+        frame
+            .render_widget(Paragraph::new(line).block(Block::default().borders(Borders::ALL).title(" account ")), area);
     }
 
     fn render_footer(&self, frame: &mut Frame, area: Rect) {
         let hint = match self.trading.mode() {
             Mode::Confirm => "Enter confirm   Esc cancel",
-            Mode::Edit => {
-                "Tab panel   ↑↓ move   Enter submit/next   c cancel order   r refresh   q quit"
-            }
+            Mode::Edit => "Tab panel   ↑↓ move   Enter submit/next   c cancel order   r refresh   q quit",
         };
         let text = match &self.status {
             Some(s) => format!("{s}    {hint}"),
             None => hint.to_string(),
         };
-        frame.render_widget(
-            Paragraph::new(text).style(Style::default().fg(Color::DarkGray)),
-            area,
-        );
+        frame.render_widget(Paragraph::new(text).style(Style::default().fg(Color::DarkGray)), area);
     }
 }
 

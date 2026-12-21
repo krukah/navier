@@ -2,9 +2,7 @@
 //! exit — including on panic, via a hook installed before the loop runs.
 
 use crossterm::event::{DisableBracketedPaste, EnableBracketedPaste};
-use crossterm::terminal::{
-    EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode,
-};
+use crossterm::terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode};
 use crossterm::{ExecutableCommand, execute};
 use ratatui::Terminal as RatatuiTerminal;
 use ratatui::backend::CrosstermBackend;
@@ -24,11 +22,7 @@ pub(crate) fn setup_terminal() -> std::io::Result<Terminal> {
 /// Restore the terminal to its pre-launch state. Safe to call more than once.
 pub(crate) fn restore_terminal(terminal: &mut Terminal) -> std::io::Result<()> {
     disable_raw_mode()?;
-    execute!(
-        terminal.backend_mut(),
-        LeaveAlternateScreen,
-        DisableBracketedPaste
-    )?;
+    execute!(terminal.backend_mut(), LeaveAlternateScreen, DisableBracketedPaste)?;
     terminal.show_cursor()
 }
 

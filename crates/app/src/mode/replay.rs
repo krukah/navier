@@ -34,10 +34,7 @@ pub(crate) fn run(path: String) -> Result<()> {
             }
         };
         if !ok {
-            bail!(
-                "frame (tag {}) failed to decode — journal corrupt or format drift",
-                frame.tag()
-            );
+            bail!("frame (tag {}) failed to decode — journal corrupt or format drift", frame.tag());
         }
     }
     println!(

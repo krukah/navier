@@ -10,10 +10,7 @@ fn decodes_a_line_into_a_snapshot_reusing_live_normalization() {
             "data":{"coin":"BTC","time":1780315200000,
             "levels":[[{"px":"72454.0","sz":"43.0","n":366}],[{"px":"72455.0","sz":"0.5","n":1}]]}}}"#;
     let event = archive_book_event(line, AssetId::new(0)).unwrap();
-    let MarketEvent::L2Snapshot {
-        bids, asks, t_mono, ..
-    } = event
-    else {
+    let MarketEvent::L2Snapshot { bids, asks, t_mono, .. } = event else {
         panic!("expected a snapshot");
     };
     assert_eq!(t_mono, MonoInstant::new(1780315200000 * 1_000_000)); // ms → ns

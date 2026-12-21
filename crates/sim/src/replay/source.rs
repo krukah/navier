@@ -3,10 +3,7 @@
 use std::io::Read;
 
 use base::MonoInstant;
-use record::{
-    AssetCtxRecord, BboRecord, Frame, JournalReader, L2SnapshotRecord, RecordError, TradeRecord,
-    kind,
-};
+use record::{AssetCtxRecord, BboRecord, Frame, JournalReader, L2SnapshotRecord, RecordError, TradeRecord, kind};
 use venue::{MarketDataSource, MarketEvent, Trade};
 
 use crate::replay::VirtualClock;

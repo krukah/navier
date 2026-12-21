@@ -29,28 +29,18 @@ impl<S: Strategy, K: Clock> Spinner<S, K> {
     /// engine time, and push the emitted plans onto `egress`. Returns how many plans were pushed —
     /// a plan dropped because egress is full is **not** counted (backpressure; a lagging action
     /// sender). Allocates a per-tick batch for now (steady-state buffer reuse is later runtime work).
-    pub fn tick(
-        &mut self,
-        ingress: &mut IngressRx,
-        feedback: &mut FeedbackRx,
-        egress: &mut EgressTx,
-    ) -> usize {
+    pub fn tick(&mut self, ingress: &mut IngressRx, feedback: &mut FeedbackRx, egress: &mut EgressTx) -> usize {
         // Drain control-plane feedback first: re-place a dropped order in this same fold (OMS §6),
         // and correct believed inventory from the authoritative poll (MM_SKEW_HANDOFF Feature A).
         for feedback in feedback.by_ref() {
             match feedback {
                 EngineFeedback::Reject(cloid) => self.pipeline.on_reject(cloid),
-                EngineFeedback::Assign(asset, position) => {
-                    self.pipeline.set_inventory(asset, position)
-                }
+                EngineFeedback::Assign(asset, position) => self.pipeline.set_inventory(asset, position),
             }
         }
         let events: Vec<MarketEvent> = ingress.by_ref().collect();
         let plans = self.pipeline.on_events(&events, self.clock.now());
-        plans
-            .into_values()
-            .filter_map(|plan| egress.push(plan).ok())
-            .count()
+        plans.into_values().filter_map(|plan| egress.push(plan).ok()).count()
     }
 
     /// The believed inventory position for `asset` (zero if unseen) — for inspection.

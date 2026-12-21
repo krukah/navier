@@ -1,19 +1,32 @@
-//! The CLI run-modes — one module per subcommand, each a single entry point dispatched from
-//! `main`. `tape`/`record`/`probe`/`config` are live (drive the venue); `replay`/`signals`/
-//! `backtest` are offline (read a journal or the archive); `agent` is the operator's
-//! one-shot agent-wallet authorization (dry-run unless `--submit`); `faucet` claims the testnet
-//! drip; `trade` is the live loop.
+//! The CLI run-modes, one per subcommand. `tape`/`record`/`probe`/`config` drive the live venue;
+//! `replay`/`signals`/`backtest` are offline; `agent`/`faucet`/`order`/`flatten` are one-shot
+//! operator actions; `trade` is the live loop and `tui` the manual cockpit.
 
-pub(crate) mod agent;
-pub(crate) mod backtest;
-pub(crate) mod config;
-pub(crate) mod faucet;
-pub(crate) mod flatten;
-pub(crate) mod order;
-pub(crate) mod probe;
-pub(crate) mod record;
-pub(crate) mod replay;
-pub(crate) mod signals;
-pub(crate) mod tape;
-pub(crate) mod trade;
-pub(crate) mod tui;
+mod agent;
+mod backtest;
+mod config;
+mod faucet;
+mod flatten;
+mod hl_venue;
+mod order;
+mod probe;
+mod record;
+mod replay;
+mod signals;
+mod tape;
+mod trade;
+mod tui;
+
+pub(crate) use agent::*;
+pub(crate) use backtest::*;
+pub(crate) use config::*;
+pub(crate) use faucet::*;
+pub(crate) use flatten::*;
+pub(crate) use order::*;
+pub(crate) use probe::*;
+pub(crate) use record::*;
+pub(crate) use replay::*;
+pub(crate) use signals::*;
+pub(crate) use tape::*;
+pub(crate) use trade::*;
+pub(crate) use tui::*;

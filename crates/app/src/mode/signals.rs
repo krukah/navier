@@ -1,137 +1,159 @@
-//! The `signals` and `archive` subcommands: replay recorded data through the shared
-//! signal `Substrate` and write the **recorded Rust signal output** as CSV (SIGNALS §9.3) —
-//! the parity contract and the calibration input. Both producers share one schema so
-//! `research calibrate` reads one format regardless of source.
+//! The `signals` and `archive` subcommands: replay recorded data through the shared signal
+//! `Substrate` and write the Rust signal output as CSV — the parity contract and the calibration
+//! input. Both producers share one schema, so `research calibrate` reads one format.
 
+use std::fs::File;
 use std::io::{BufRead, BufReader, BufWriter, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use anyhow::Result;
 use base::{AssetId, Pxx};
 use lz4_flex::frame::FrameDecoder;
 use sim::{FeatureRow, JournalSource, Replay, SnapshotFold};
 
+use crate::app_error::AppError;
+use crate::cli_args::CliArgs;
+use crate::command::Command;
 use crate::session::COINS;
 
-/// Replay a recorded journal through the shared signal `Substrate` and write the per-event
-/// feature trajectory to `out` as CSV. Computing the stateful accumulators once, in Rust, and
-/// having research read this is the parity contract: research never reimplements OFI/CVD/VPIN/σ.
-pub(crate) fn run(path: String, out: String) -> Result<()> {
-    let mut source = JournalSource::open(BufReader::new(std::fs::File::open(&path)?))?;
-    let rows = Replay::new().run(&mut source);
-    let mut w = BufWriter::new(std::fs::File::create(&out)?);
-    header(&mut w)?;
-    for r in &rows {
-        row(&mut w, r)?;
-    }
-    w.flush()?;
-    println!("{path} → {out}: {} signal rows", rows.len());
-    Ok(())
-}
+/// `navier signals <file> <csv>` and `navier archive <dir> <csv>`.
+pub(crate) struct Signals;
 
-/// Replay the historical `l2Book` archive under `dir` through the shared signal `Substrate` and
-/// write the same signal-output CSV `run` does — bulk calibration input for OFI `β` (RESEARCH
-/// §1.5). The archive is a snapshot stream with no separate BBO/diff feed, so snapshots fold via
-/// [`SnapshotFold::Update`] (consecutive snapshots diffed → multi-level OFI). One coin at a time
-/// with a fresh `Replay` (per-asset signals are independent and the per-coin clocks differ),
-/// `COINS`-indexed `AssetId`. Malformed lines are skipped defensively, never panicked on.
-pub(crate) fn archive(dir: String, out: String) -> Result<()> {
-    let mut w = BufWriter::new(std::fs::File::create(&out)?);
-    header(&mut w)?;
-    let mut total = 0u64;
-    for (i, coin) in COINS.iter().enumerate() {
-        let asset = AssetId::new(i as u32);
-        let mut replay = Replay::new().fold_snapshots(SnapshotFold::Update);
-        let mut rows = 0u64;
-        for path in archive_files(&dir, coin)? {
-            let reader = BufReader::new(FrameDecoder::new(std::fs::File::open(&path)?));
-            for line in reader.lines() {
-                let line = line?;
-                if let Ok(event) = hyperliquid::archive_book_event(&line, asset) {
-                    row(&mut w, &replay.observe(&event))?;
-                    rows += 1;
+impl Signals {
+    /// Replay a recorded journal and write the per-event feature trajectory as CSV. Computing the
+    /// stateful accumulators once, in Rust, is the parity contract: research never reimplements them.
+    pub(crate) fn replay(args: &CliArgs) -> Result<(), AppError> {
+        let [path, out] = args.exactly(Command::Signals, &[])?;
+        let mut source = JournalSource::open(BufReader::new(Self::open(Path::new(path))?))?;
+        let rows = Replay::new().run(&mut source);
+        let mut w = BufWriter::new(Self::create(Path::new(out))?);
+        Self::header(&mut w)?;
+        for r in &rows {
+            Self::row(&mut w, r)?;
+        }
+        w.flush()?;
+        writeln!(std::io::stdout().lock(), "{path} → {out}: {} signal rows", rows.len())?;
+        Ok(())
+    }
+
+    /// Replay the historical `l2Book` archive under `dir` into the same CSV. The archive is a bare
+    /// snapshot stream, so consecutive snapshots are diffed ([`SnapshotFold::Update`]). Each coin
+    /// replays alone with a fresh `Replay`, as a `COINS`-indexed `AssetId`; bad lines are skipped.
+    pub(crate) fn archive(args: &CliArgs) -> Result<(), AppError> {
+        let [dir, out] = args.exactly(Command::Archive, &[])?;
+        let mut w = BufWriter::new(Self::create(Path::new(out))?);
+        Self::header(&mut w)?;
+        let mut stdout = std::io::stdout().lock();
+        let mut total = 0u64;
+        for (index, coin) in (0u32..).zip(COINS) {
+            let asset = AssetId::new(index);
+            let mut replay = Replay::new().fold_snapshots(SnapshotFold::Update);
+            let mut rows = 0u64;
+            for path in Self::archive_files(Path::new(dir), coin)? {
+                let reader = BufReader::new(FrameDecoder::new(Self::open(&path)?));
+                for line in reader.lines() {
+                    if let Ok(event) = hyperliquid::archive_book_event(&line?, asset) {
+                        Self::row(&mut w, &replay.observe(&event))?;
+                        rows += 1;
+                    }
+                }
+            }
+            writeln!(stdout, "  {coin} (asset {index}): {rows} rows")?;
+            total += rows;
+        }
+        w.flush()?;
+        writeln!(stdout, "{dir} → {out}: {total} signal rows")?;
+        Ok(())
+    }
+
+    fn open(path: &Path) -> Result<File, AppError> {
+        File::open(path).map_err(|source| AppError::Read {
+            path: path.to_owned(),
+            source,
+        })
+    }
+
+    fn create(path: &Path) -> Result<File, AppError> {
+        File::create(path).map_err(|source| AppError::Create {
+            path: path.to_owned(),
+            source,
+        })
+    }
+
+    /// Every hourly `l2Book` `.lz4` for `coin` under `dir/{YYYYMMDD}/{hour}/l2Book/{COIN}.lz4`, in
+    /// chronological order. Hours sort numerically (`0,1,…,23`), not lexically.
+    fn archive_files(dir: &Path, coin: &str) -> Result<Vec<PathBuf>, AppError> {
+        let mut dates = Self::subdirs(dir)?;
+        dates.sort();
+        let mut files = Vec::new();
+        for date in &dates {
+            let mut hours = Self::subdirs(date)?;
+            hours.sort_by_key(|h| {
+                h.file_name()
+                    .and_then(|s| s.to_str())
+                    .and_then(|s| s.parse::<u32>().ok())
+                    .unwrap_or(u32::MAX)
+            });
+            for hour in &hours {
+                let f = hour.join("l2Book").join(format!("{coin}.lz4"));
+                if f.is_file() {
+                    files.push(f);
                 }
             }
         }
-        println!("  {coin} (asset {i}): {rows} rows");
-        total += rows;
+        Ok(files)
     }
-    w.flush()?;
-    println!("{dir} → {out}: {total} signal rows");
-    Ok(())
-}
 
-/// Every hourly `l2Book` `.lz4` for `coin` under a pulled archive `dir`, in chronological order.
-/// Layout: `dir/{YYYYMMDD}/{hour}/l2Book/{COIN}.lz4` (RESEARCH §1.5). Hours sort numerically
-/// (`0,1,…,23`), not lexically.
-fn archive_files(dir: &str, coin: &str) -> Result<Vec<PathBuf>> {
-    let dirs = |p: &PathBuf| -> Result<Vec<PathBuf>> {
-        Ok(std::fs::read_dir(p)?
+    fn subdirs(dir: &Path) -> Result<Vec<PathBuf>, AppError> {
+        let entries = std::fs::read_dir(dir).map_err(|source| AppError::Read {
+            path: dir.to_owned(),
+            source,
+        })?;
+        Ok(entries
             .filter_map(|e| e.ok().map(|e| e.path()))
             .filter(|p| p.is_dir())
             .collect())
-    };
-    let mut dates = dirs(&PathBuf::from(dir))?;
-    dates.sort();
-    let mut files = Vec::new();
-    for date in &dates {
-        let mut hours = dirs(date)?;
-        hours.sort_by_key(|h| {
-            h.file_name()
-                .and_then(|s| s.to_str())
-                .and_then(|s| s.parse::<u32>().ok())
-                .unwrap_or(u32::MAX)
-        });
-        for hour in &hours {
-            let f = hour.join("l2Book").join(format!("{coin}.lz4"));
-            if f.is_file() {
-                files.push(f);
-            }
-        }
     }
-    Ok(files)
-}
 
-/// The signal-output CSV header (SIGNALS §9.3). Shared by both producers so `research
-/// calibrate` reads one schema regardless of source.
-fn header<W: Write>(w: &mut W) -> std::io::Result<()> {
-    writeln!(
-        w,
-        "t_mono,asset,best_bid,best_ask,mid,spread,imbalance,microprice,depth_imbalance,cvd,ofi,vpin,sigma_quote,sigma_risk,sigma_carry,oracle,mark"
-    )
-}
+    /// The signal-output CSV header, shared by both producers.
+    fn header<W: Write>(w: &mut W) -> std::io::Result<()> {
+        writeln!(
+            w,
+            "t_mono,asset,best_bid,best_ask,mid,spread,imbalance,microprice,depth_imbalance,cvd,ofi,vpin,sigma_quote,sigma_risk,sigma_carry,oracle,mark"
+        )
+    }
 
-/// One [`FeatureRow`] as a CSV line (absent optional features render empty).
-fn row<W: Write>(w: &mut W, r: &FeatureRow) -> std::io::Result<()> {
-    writeln!(
-        w,
-        "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
-        r.t_mono.nanos(),
-        r.asset.index(),
-        pxcell(r.best_bid),
-        pxcell(r.best_ask),
-        cell(r.mid),
-        cell(r.spread),
-        cell(r.imbalance),
-        cell(r.microprice),
-        cell(r.depth_imbalance),
-        r.cvd,
-        r.ofi,
-        cell(r.vpin),
-        cell(r.sigma[0]),
-        cell(r.sigma[1]),
-        cell(r.sigma[2]),
-        pxcell(r.oracle),
-        pxcell(r.mark),
-    )
-}
+    /// One [`FeatureRow`] as a CSV line (absent optional features render empty).
+    fn row<W: Write>(w: &mut W, r: &FeatureRow) -> std::io::Result<()> {
+        writeln!(
+            w,
+            "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
+            r.t_mono.nanos(),
+            r.asset.index(),
+            Self::pxcell(r.best_bid),
+            Self::pxcell(r.best_ask),
+            Self::cell(r.mid),
+            Self::cell(r.spread),
+            Self::cell(r.imbalance),
+            Self::cell(r.microprice),
+            Self::cell(r.depth_imbalance),
+            r.cvd,
+            r.ofi,
+            Self::cell(r.vpin),
+            Self::cell(r.sigma[0]),
+            Self::cell(r.sigma[1]),
+            Self::cell(r.sigma[2]),
+            Self::pxcell(r.oracle),
+            Self::pxcell(r.mark),
+        )
+    }
 
-/// CSV cell for an optional `f64` feature: empty when the feature is absent.
-fn cell(x: Option<f64>) -> String {
-    x.map_or_default(|v| v.to_string())
-}
+    /// CSV cell for an optional `f64` feature: empty when absent.
+    fn cell(x: Option<f64>) -> String {
+        x.map_or_default(|v| v.to_string())
+    }
 
-/// CSV cell for an optional fixed-point price: its `f64` value, empty when absent.
-fn pxcell(p: Option<Pxx>) -> String {
-    p.map_or_default(|v| v.as_f64().to_string())
+    /// CSV cell for an optional fixed-point price: its `f64` value, empty when absent.
+    fn pxcell(p: Option<Pxx>) -> String {
+        p.map_or_default(|v| v.as_f64().to_string())
+    }
 }

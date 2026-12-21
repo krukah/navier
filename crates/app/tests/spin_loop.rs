@@ -1,11 +1,7 @@
-//! Full spin loop exercised through sim (RUNTIME §3, ARCHITECTURE).
-//!
-//! Wires the in-memory replay venue (`sim::JournalSource` over the committed reference
-//! journal) into the engine `Pipeline` driving the **reference** `MicroPricer`, and
-//! asserts the whole chain — book reconstruction → signal substrate → strategy → Allocator →
-//! risk gate → OMS diff — turns recorded market data into an `OrderPlan`. `app` is the
-//! composition root, the only crate that may name both `sim` and `engine`, so the end-to-end
-//! wiring test lives here. The maker is an uncalibrated placeholder; the loop is real.
+//! The full spin loop through sim: the committed reference journal, replayed by
+//! `sim::JournalSource` into the engine `Pipeline` driving the reference `MicroPricer`, must carry
+//! book → signals → strategy → allocator → risk → OMS diff to an `OrderPlan`. Only `app` may name
+//! both `sim` and `engine`. The maker is an uncalibrated placeholder; the loop is real.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -20,53 +16,63 @@ use venue::{MarketDataSource, OrderAction};
 
 const BTC: AssetId = AssetId::new(0);
 
-fn px(v: f64) -> Pxx {
-    Pxx::from_mantissa((v * 1e8) as i64)
-}
+/// Decimal literals and the committed reference journal.
+struct Fixture;
 
-fn qty(v: f64) -> Qty {
-    Qty::from_mantissa((v * 1e8) as i64)
-}
+impl Fixture {
+    fn px(v: &str) -> Pxx {
+        Pxx::from_decimal_str(v).unwrap()
+    }
 
-fn usd(v: f64) -> Notional {
-    Notional::of(px(v), qty(1.0))
-}
+    fn qty(v: &str) -> Qty {
+        Qty::from_decimal_str(v).unwrap()
+    }
 
-fn reference_journal() -> Vec<u8> {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../research/fixtures/reference.journal")
-        .canonicalize()
-        .expect("reference fixture exists");
-    fs::read(path).unwrap()
-}
+    fn usd(v: &str) -> Notional {
+        Notional::of(Self::px(v), Self::qty("1"))
+    }
 
-fn placed(plan: &venue::OrderPlan) -> usize {
-    plan.actions
-        .iter()
-        .map(|a| match a {
-            OrderAction::Place(v) => v.len(),
-            _ => 0,
-        })
-        .sum()
+    fn reference_journal() -> Vec<u8> {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../research/fixtures/reference.journal")
+            .canonicalize()
+            .expect("reference fixture exists");
+        fs::read(path).unwrap()
+    }
+
+    fn placed(plan: &venue::OrderPlan) -> usize {
+        plan.actions
+            .iter()
+            .map(|a| match a {
+                OrderAction::Place(v) => v.len(),
+                _ => 0,
+            })
+            .sum()
+    }
 }
 
 #[test]
 fn replayed_session_drives_the_reference_maker_to_an_order_plan() {
-    let journal = reference_journal();
+    let journal = Fixture::reference_journal();
     let mut source = sim::JournalSource::open(journal.as_slice()).unwrap();
     let clock = source.clock();
 
     // One maker rung per side, $1 off the microprice; generous risk/budget so nothing clamps.
-    let maker = MicroPricer::new(StrategyId::new(1), vec![BTC], MmParams::new(px(1.0), px(1.0), 1, qty(1.0), px(0.0)));
+    let (px, qty, usd) = (Fixture::px, Fixture::qty, Fixture::usd);
+    let maker = MicroPricer::new(
+        StrategyId::new(1),
+        vec![BTC],
+        MmParams::new(px("1"), px("1"), 1, qty("1"), Pxx::from_mantissa(0)),
+    );
     let mut pipeline = Pipeline::new(
         vec![maker],
-        Budget::new(8, usd(1_000_000.0)),
-        Limits::new(500, qty(100.0), usd(1_000_000.0), qty(100.0)),
-        Oms::new(px(0.01), qty(0.001)),
+        Budget::new(8, usd("1000000")),
+        Limits::new(500, qty("100"), usd("1000000"), qty("100")),
+        Oms::new(px("0.01"), qty("0.001")),
     );
 
     // Replay the recorded events through the full loop, advancing the engine clock from the
-    // virtual clock the source drives — exactly the live tick boundaries (RESEARCH §3).
+    // virtual clock the source drives — exactly the live tick boundaries.
     let mut plans = BTreeMap::new();
     while let Some(event) = source.poll() {
         // The recorded mark arrives with the asset-ctx event near the end of the session, so
@@ -75,6 +81,6 @@ fn replayed_session_drives_the_reference_maker_to_an_order_plan() {
     }
 
     let plan = plans.get(&BTC).expect("a plan for BTC once the mark is known");
-    assert_eq!(placed(plan), 2, "a two-sided maker quote reached the OrderPlan");
+    assert_eq!(Fixture::placed(plan), 2, "a two-sided maker quote reached the OrderPlan");
     assert_eq!(pipeline.position(BTC), SignedQty::zero()); // no fills replayed → still flat
 }

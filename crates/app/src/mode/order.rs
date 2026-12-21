@@ -1,101 +1,90 @@
 //! The `order` subcommand (operator, run once): place a single order outside the engine. The live
-//! quoting path is `Alo`-only; this is the manual-execution primitive that can also take liquidity
-//! (`--ioc`, the default) — for unwinding, testing, or freeing rate-limit budget. Dry-run unless
-//! `--submit`. The funded agent key comes from `$NAVIER_AGENT_KEY`, never a CLI arg.
+//! quoting path is `Alo`-only; this manual primitive can also take liquidity (IOC, the default) for
+//! unwinding, testing, or freeing rate-limit budget. Dry-run unless `--submit`.
 
-use anyhow::{Context, Result, bail};
+use std::io::Write;
+
 use base::{Cloid, WallClock};
 use hyperliquid::{AgentWallet, Tif, all_mids, place_order};
 
+use crate::app_error::AppError;
+use crate::cli_args::CliArgs;
 use crate::clock::SystemWall;
-use crate::session::{network_universe, take_network};
+use crate::command::Command;
+use crate::env::Env;
+use crate::session::Session;
 
-/// `navier order [testnet|mainnet] <coin> <buy|sell> <size> [--px <limit>] [--alo] [--reduce-only]
-/// [--slippage <frac>] [--submit]`. Without `--px`, a marketable price is derived from the mid
-/// (crossed by `--slippage`, default `0.02`). Default TIF is `Ioc` (taker); `--alo` posts a maker
-/// order instead. Dry-run unless `--submit`.
-pub(crate) async fn run(args: Vec<String>) -> Result<()> {
-    let (network, args) = take_network(args);
-    let positional: Vec<&String> = args.iter().filter(|a| !a.starts_with("--")).collect();
-    let [coin, side, size] = positional.as_slice() else {
-        bail!(
-            "usage: navier order [testnet|mainnet] <coin> <buy|sell> <size> [--px <limit>] [--alo] [--reduce-only] [--submit]"
-        );
-    };
-    let coin = (*coin).clone();
-    let is_buy = match side.to_lowercase().as_str() {
-        "buy" | "b" => true,
-        "sell" | "a" | "s" => false,
-        other => bail!("unknown side {other:?} — expected buy|sell"),
-    };
-    let size: f64 = size.parse().context("size must be a number")?;
-    let reduce_only = args.iter().any(|a| a == "--reduce-only");
-    let tif = if args.iter().any(|a| a == "--alo") { Tif::Alo } else { Tif::Ioc };
-    let slippage = flag_value(&args, "--slippage")
-        .and_then(|s| s.parse().ok())
-        .unwrap_or(0.02_f64);
-    let submit = args.iter().any(|a| a == "--submit");
+/// `navier order [testnet|mainnet] <coin> <buy|sell> <size> [--px <limit>] [--slippage <frac>]
+/// [--alo] [--reduce-only] [--submit]`. Without `--px`, a marketable price crosses the mid by
+/// `--slippage` (default 2%).
+pub(crate) struct Order;
 
-    let agent_key = std::env::var("NAVIER_AGENT_KEY")
-        .context("set NAVIER_AGENT_KEY to the approved agent private key (`navier agent --submit`)")?;
+impl Order {
+    const VALUED: [&str; 2] = ["--px", "--slippage"];
 
-    let info_url = format!("{}/info", network.rest_url());
-    let universe = network_universe(network, std::slice::from_ref(&coin)).await?;
-    let instrument = universe
-        .instruments()
-        .iter()
-        .find(|i| i.coin() == coin)
-        .context("coin not in universe")?;
+    pub(crate) async fn run(mut args: CliArgs) -> Result<(), AppError> {
+        let session = Session::new(args.network());
+        let network = session.network();
+        let [coin, side, size] = args.exactly(Command::Order, &Self::VALUED)?;
+        let coin = coin.to_owned();
+        let is_buy = match side.to_lowercase().as_str() {
+            "buy" | "b" => true,
+            "sell" | "a" | "s" => false,
+            _ => return Err(AppError::UnknownSide(side.into())),
+        };
+        let size: f64 = size.parse().map_err(|_| AppError::NotANumber(size.into()))?;
+        let reduce_only = args.has("--reduce-only");
+        let tif = if args.has("--alo") { Tif::Alo } else { Tif::Ioc };
+        let slippage = args.number("--slippage")?.unwrap_or(0.02);
+        let agent_key = Env::AgentKey.read()?;
 
-    // Use the explicit limit when given; otherwise cross the mid by `slippage` for a marketable IOC.
-    let raw_px = if let Some(px) = flag_value(&args, "--px") { px.parse().context("--px must be a number")? } else {
-        let mid = *all_mids(&info_url)
-            .await?
-            .get(&coin)
-            .context("coin mid missing from allMids")?;
-        if is_buy { mid * (1.0 + slippage) } else { mid * (1.0 - slippage) }
-    };
-    // Round away from the cross (buy up, sell down) so a marketable limit still crosses.
-    let px = if is_buy {
-        instrument.price(raw_px).up()?
-    } else {
-        instrument.price(raw_px).down()?
-    };
-    let sz = instrument.qty(size).nearest()?;
+        let universe = session.universe_of(std::slice::from_ref(&coin)).await?;
+        let instrument = universe
+            .instruments()
+            .iter()
+            .find(|i| i.coin() == coin)
+            .ok_or_else(|| AppError::NotListed(coin.as_str().into()))?;
+        let raw_px = if let Some(px) = args.number("--px")? {
+            px
+        } else {
+            let mids = all_mids(&session.info_url()).await?;
+            let mid = *mids.get(&coin).ok_or_else(|| AppError::NoMid(coin.as_str().into()))?;
+            if is_buy { mid * (1.0 + slippage) } else { mid * (1.0 - slippage) }
+        };
+        // Round away from the cross (buy up, sell down) so a marketable limit still crosses.
+        let px = if is_buy {
+            instrument.price(raw_px).up()?
+        } else {
+            instrument.price(raw_px).down()?
+        };
+        let sz = instrument.qty(size).nearest()?;
 
-    println!("network:  {network:?}");
-    println!(
-        "action:   {} {size} {coin} {}{} @ {}",
-        if is_buy { "BUY" } else { "SELL" },
-        if reduce_only { "reduce-only " } else { "" },
-        match tif {
-            Tif::Ioc => "IOC",
-            Tif::Alo => "ALO",
-            Tif::Gtc => "GTC",
-        },
-        px.as_f64(),
-    );
+        let mut out = std::io::stdout().lock();
+        writeln!(out, "network:  {network:?}")?;
+        writeln!(
+            out,
+            "action:   {} {size} {coin} {}{} @ {}",
+            if is_buy { "BUY" } else { "SELL" },
+            if reduce_only { "reduce-only " } else { "" },
+            match tif {
+                Tif::Ioc => "IOC",
+                Tif::Alo => "ALO",
+                Tif::Gtc => "GTC",
+            },
+            px.as_f64(),
+        )?;
+        if !args.has("--submit") {
+            writeln!(out, "\n(dry run — re-run with --submit to send to {}/exchange)", network.rest_url())?;
+            return Ok(());
+        }
 
-    if !submit {
-        println!("\n(dry run — re-run with --submit to send to {}/exchange)", network.rest_url());
-        return Ok(());
+        let wallet = AgentWallet::from_hex(&agent_key, network)?;
+        let nonce = SystemWall.now_unix_ms().millis();
+        let cloid = Cloid::new(u128::from(nonce));
+        writeln!(out, "\nsubmitting to {}/exchange …", network.rest_url())?;
+        let asset = instrument.asset().index();
+        let response = place_order(&wallet, network, asset, is_buy, px, sz, reduce_only, tif, cloid, nonce).await?;
+        writeln!(out, "response: {response}")?;
+        Ok(())
     }
-
-    let wallet = AgentWallet::from_hex(&agent_key, network)?;
-    let nonce = SystemWall.now_unix_ms().millis();
-    let cloid = Cloid::new(u128::from(nonce));
-    println!("\nsubmitting to {}/exchange …", network.rest_url());
-    let response =
-        place_order(&wallet, network, instrument.asset().index(), is_buy, px, sz, reduce_only, tif, cloid, nonce)
-            .await?;
-    println!("response: {response}");
-    Ok(())
-}
-
-/// The value following `flag` in `args`, if present.
-fn flag_value(args: &[String], flag: &str) -> Option<String> {
-    args.iter()
-        .position(|a| a == flag)
-        .and_then(|i| args.get(i + 1))
-        .cloned()
 }

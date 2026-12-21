@@ -12,8 +12,8 @@ impl IngressRx {
         Self(consumer)
     }
 
-    /// Events currently queued (ring occupancy) — the §7 backpressure early-warning the
-    /// telemetry drain records (RUNTIME §10). Reading the consumer's slot count is wait-free.
+    /// Events currently queued (ring occupancy) — the backpressure early-warning the
+    /// telemetry drain records. Reading the consumer's slot count is wait-free.
     pub fn occupancy(&self) -> usize {
         self.0.slots()
     }

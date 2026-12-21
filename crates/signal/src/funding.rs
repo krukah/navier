@@ -1,16 +1,12 @@
-//! The Hyperliquid funding context the snapshot carries (SIGNALS §7).
+//! The Hyperliquid funding context the snapshot carries.
 
-use base::{Pxx, SCALE_DECIMALS};
+use base::Pxx;
 
-/// The read-only funding feature for one instrument (SIGNALS §7). Carries what the snapshot
-/// _holds_; the carry math itself is CARRY's (`FUNDING_CARRY.md`). Mark and oracle are kept
-/// distinct and never conflated (HYPERLIQUID §8): funding is **hourly on the oracle price**,
-/// `F > 0 ⇒ longs pay shorts`. Mirrors the recorded `asset_ctx` fields, so the live feature
-/// and the Python research view are the same values.
-///
-/// `F_realized` / `F_pred` (the within-hour realized average and the forecast) and
-/// `next_funding` (ms to the UTC hour, a wall-clock edge value) are deferred — `F_pred` is a
-/// research model and `next_funding` is stamped at the edge, not in the substrate.
+use crate::units::Units;
+
+/// The read-only funding feature for one instrument; the carry math lives elsewhere. Mark and
+/// oracle are never conflated: funding is **hourly on the oracle price**, `F > 0 ⇒ longs pay
+/// shorts`. Mirrors the recorded `asset_ctx` fields, so live and research see the same values.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Funding {
     funded: i64,
@@ -35,9 +31,9 @@ impl Funding {
         self.marked
     }
 
-    /// Current hourly funding rate `F_now`, on the oracle price (SIGNALS §7).
+    /// Current hourly funding rate `F_now`, on the oracle price.
     pub fn rate(&self) -> f64 {
-        self.funded as f64 / 10f64.powi(SCALE_DECIMALS as i32)
+        self.funded.units()
     }
 
     /// Whether longs pay shorts this hour (`F > 0`).

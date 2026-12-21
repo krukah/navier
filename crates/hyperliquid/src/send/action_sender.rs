@@ -68,7 +68,7 @@ impl ActionSender {
             match self.session().await {
                 Ok(()) => return Ok(()),
                 Err(error) => {
-                    vitals::metrics::ws_disconnect();
+                    vitals::Metrics::ws_disconnect();
                     tracing::warn!(%error, "action ws session ended; reconnecting");
                     tokio::time::sleep(RECONNECT_BACKOFF).await;
                 }
@@ -84,7 +84,7 @@ impl ActionSender {
         let (mut ws, _) = tokio_tungstenite::connect_async(self.network.ws_url())
             .await
             .map_err(|e| VenueError::Transport(e.to_string()))?;
-        vitals::metrics::ws_connect();
+        vitals::Metrics::ws_connect();
         // A fresh socket has no inflight posts — old id↔cloid correlations are lost with it.
         self.inflight = 0;
         self.inflight_cloids.clear();
@@ -149,12 +149,12 @@ impl ActionSender {
         for (i, outcome) in outcomes.into_iter().enumerate() {
             match outcome {
                 Outcome::Resting(oid) => {
-                    vitals::metrics::order_resting();
+                    vitals::Metrics::order_resting();
                     tracing::debug!(?id, oid, "order resting");
                 }
                 Outcome::Filled => tracing::info!(?id, "order filled (post ack)"),
                 Outcome::Rejected(reason) => {
-                    vitals::metrics::order_rejected();
+                    vitals::Metrics::order_rejected();
                     if let Some(cloid) = cloids.get(i).copied() {
                         tracing::warn!(?id, %reason, ?cloid, "venue rejected order");
                         (self.on_reject)(cloid);

@@ -1,23 +1,14 @@
-use base::{AssetId, MonoInstant, WallMs};
+use base::AssetId;
 use venue::{MarketEvent, OrderAction, OrderPlan};
 
-use crate::{egress, ingress};
-
-fn snapshot(asset: u32) -> MarketEvent {
-    MarketEvent::L2Snapshot {
-        asset: AssetId::new(asset),
-        bids: Vec::new(),
-        asks: Vec::new(),
-        t_mono: MonoInstant::new(0),
-        t_wall: WallMs::new(0),
-    }
-}
+use super::fixture::Fixture;
+use crate::{EgressTx, IngressTx};
 
 #[test]
 fn events_round_trip_in_order() {
-    let (mut tx, mut rx) = ingress(4);
-    tx.push(snapshot(0)).unwrap();
-    tx.push(snapshot(1)).unwrap();
+    let (mut tx, mut rx) = IngressTx::ring(4);
+    tx.push(Fixture::blank(0)).unwrap();
+    tx.push(Fixture::blank(1)).unwrap();
     assert!(matches!(rx.next(), Some(MarketEvent::L2Snapshot { asset, .. }) if asset == AssetId::new(0)));
     assert!(matches!(rx.next(), Some(MarketEvent::L2Snapshot { asset, .. }) if asset == AssetId::new(1)));
     assert!(rx.next().is_none());
@@ -25,21 +16,24 @@ fn events_round_trip_in_order() {
 
 #[test]
 fn full_ring_hands_the_event_back() {
-    let (mut tx, _rx) = ingress(1);
-    tx.push(snapshot(0)).unwrap();
+    let (mut tx, _rx) = IngressTx::ring(1);
+    tx.push(Fixture::blank(0)).unwrap();
     assert!(tx.is_full());
-    assert!(matches!(tx.push(snapshot(9)), Err(MarketEvent::L2Snapshot { asset, .. }) if asset == AssetId::new(9)));
+    assert!(
+        matches!(tx.push(Fixture::blank(9)), Err(MarketEvent::L2Snapshot { asset, .. }) if asset == AssetId::new(9))
+    );
 }
 
 #[test]
 fn egress_plans_round_trip_and_hand_back_when_full() {
-    let (mut tx, mut rx) = egress(1);
+    let (mut tx, mut rx) = EgressTx::ring(1);
     let plan = OrderPlan {
         actions: vec![OrderAction::Cancel(Vec::new())],
     };
     tx.push(plan.clone()).unwrap();
     assert!(tx.is_full());
-    assert!(matches!(tx.push(plan), Err(p) if p.actions.len() == 1)); // full → handed back
+    // A full ring hands the plan back.
+    assert!(matches!(tx.push(plan), Err(p) if p.actions.len() == 1));
     assert_eq!(rx.next().map(|p| p.actions.len()), Some(1));
     assert!(rx.next().is_none());
 }

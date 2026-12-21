@@ -4,13 +4,11 @@ use base::{AssetId, Exec, Level, MonoInstant, Pxx, Side};
 use book::Book;
 
 use crate::features::Features;
-use crate::funding::Funding;
 use crate::signals::DepthImbalance;
 use crate::signals::Fair;
 use crate::stats::CDF;
 use crate::stats::EwmaVol;
 use crate::stats::ExpDecay;
-use crate::stats::Horizon;
 use crate::stats::LevelWeights;
 use crate::stats::Normal;
 use crate::stats::VolEstimator;
@@ -18,13 +16,10 @@ use crate::stats::VolEstimator;
 use super::asset::AssetSignals;
 use super::config::SubstrateConfig;
 
-/// The signal substrate: owns per-instrument book reconstruction and the signal accumulators,
-/// folds the normalized market stream into them, and materializes the per-tick [`Fair`] +
-/// [`Features`] buffers a `Snapshot` borrows (SIGNALS §1). It is driven over `base`/
-/// `book` types — the engine and `sim` both translate their `venue::MarketEvent` stream into
-/// the same `apply_*` calls, so live and replay fold signals through **one** implementation
-/// (the parity contract, ADR-0003). Allocates per-tick scratch on materialize for now;
-/// steady-state buffer reuse is later runtime work.
+/// The signal substrate: owns per-instrument books and accumulators, folds the market stream
+/// into them, and materializes the per-tick [`Fair`] + [`Features`] buffers a `Snapshot`
+/// borrows. The engine and `sim` both drive the same `apply_*` calls, so live and replay fold
+/// signals through **one** implementation. Materialize still allocates per-tick scratch.
 pub struct Substrate<W = ExpDecay, C = Normal, E = EwmaVol> {
     config: SubstrateConfig,
     weights: W,
@@ -37,7 +32,7 @@ impl Substrate<ExpDecay, Normal, EwmaVol> {
     /// A substrate with the given signal config over the **default** policy families —
     /// [`ExpDecay`] depth weights, the [`Normal`] VPIN classifier, and per-horizon
     /// EWMA σ — built from the config priors (`rho`, half-lives). The generic
-    /// [`Substrate::with_policies`] injects alternates behind the same seams (CONVENTIONS §11).
+    /// [`Substrate::with_policies`] injects alternates behind the same seams.
     pub fn new(config: SubstrateConfig) -> Self {
         let [q, r, c] = config.halflives();
         Self::with_policies(
@@ -69,50 +64,37 @@ where
     }
 
     /// Reseed `asset`'s book from a full L2 snapshot (the `isSnapshot` seed / resync), and
-    /// reseed its OFI accumulator and sample σ on the new mid (SIGNALS §9.1).
+    /// reseed its OFI accumulator and sample σ on the new mid.
     pub fn apply_snapshot(&mut self, asset: AssetId, bids: &[Level], asks: &[Level], t: MonoInstant) {
-        let s = self.signals(asset);
-        s.book.apply_snapshot(bids, asks);
-        s.ofi.reseed(s.book.bids(), s.book.asks());
-        s.sample_vol(t);
+        self.signals(asset).reseed(bids, asks, t);
     }
 
-    /// Fold a full-depth book **update** from a snapshot-stream source (the historical `l2Book`
-    /// archive, RESEARCH §1.5): reconstruct the book and **diff** it against the prior snapshot so
-    /// multi-level OFI accumulates flow (SIGNALS §4.2), rather than reseeding the baseline as
-    /// [`apply_snapshot`](Substrate::apply_snapshot) does for an `isSnapshot`/resync. The first
-    /// update after construction only seeds the prior (contributes 0). Use this when consecutive
-    /// snapshots *are* the event stream and there is no separate BBO/diff feed.
+    /// Fold a full-depth book **update** from a snapshot-stream source (the `l2Book` archive),
+    /// diffing it against the prior snapshot so OFI accumulates flow, where
+    /// [`apply_snapshot`](Substrate::apply_snapshot) reseeds the baseline. Use it when
+    /// consecutive snapshots *are* the event stream; the first update only seeds the prior.
     pub fn apply_book(&mut self, asset: AssetId, bids: &[Level], asks: &[Level], t: MonoInstant) {
-        let s = self.signals(asset);
-        s.book.apply_snapshot(bids, asks);
-        s.ofi.update(s.book.bids(), s.book.asks(), t);
-        s.sample_vol(t);
+        self.signals(asset).rebook(bids, asks, t);
     }
 
     /// Refresh `asset`'s touch from a BBO update; fold OFI and sample σ.
     pub fn apply_bbo(&mut self, asset: AssetId, bid: Option<Level>, ask: Option<Level>, t: MonoInstant) {
-        let s = self.signals(asset);
-        s.book.apply_bbo(bid, ask);
-        s.ofi.update(s.book.bids(), s.book.asks(), t);
-        s.sample_vol(t);
+        self.signals(asset).touch(bid, ask, t);
     }
 
     /// Fold one public trade into `asset`'s CVD and VPIN (no book change).
     pub fn apply_trade(&mut self, asset: AssetId, aggressor: Side, exec: Exec, t: MonoInstant) {
-        let s = self.signals(asset);
-        s.cvd.update(aggressor, exec.qty(), t);
-        s.vpin.update(exec.price(), exec.qty());
+        self.signals(asset).trade(aggressor, exec, t);
     }
 
-    /// Update `asset`'s funding context (oracle/mark kept distinct, HYPERLIQUID §8).
+    /// Update `asset`'s funding context (oracle and mark kept distinct).
     pub fn apply_funding(&mut self, asset: AssetId, oracle: Pxx, mark: Pxx, rate: i64) {
-        self.signals(asset).funding = Some(Funding::new(oracle, mark, rate));
+        self.signals(asset).fund(oracle, mark, rate);
     }
 
     /// The reconstructed book for `asset`, once seen.
     pub fn book(&self, asset: AssetId) -> Option<&Book> {
-        self.assets.get(&asset).map(|s| &s.book)
+        self.assets.get(&asset).map(AssetSignals::book)
     }
 
     /// The instruments the substrate has seen, ascending — the universe to materialize/diff.
@@ -132,18 +114,8 @@ where
         let config = &self.config;
         for (asset, s) in &mut self.assets {
             let i = asset.index() as usize;
-            fair[i] = Fair::with_micro(&s.book, config.microprice(*asset));
-            features[i] = Features::default()
-                .with_torque(depth.of(&s.book))
-                .with_ofi(s.ofi.ofi(now, window))
-                .with_cvd(s.cvd.cvd())
-                .with_vpin(s.vpin.vpin())
-                .with_sigma([
-                    s.sigma.sigma(Horizon::Quote),
-                    s.sigma.sigma(Horizon::Risk),
-                    s.sigma.sigma(Horizon::Carry),
-                ])
-                .with_funding(s.funding);
+            fair[i] = s.fair(config.microprice(*asset));
+            features[i] = s.features(&depth, now, window);
         }
         (fair, features)
     }

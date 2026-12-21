@@ -51,20 +51,22 @@ mod sigma {
 
     const S: u64 = 1_000_000_000; // one second in nanos
 
-    fn sigma() -> Sigma<EwmaVol> {
-        Sigma::ewma(10 * S, 60 * S, 1800 * S)
+    impl Sigma<EwmaVol> {
+        fn horizons() -> Self {
+            Sigma::ewma(10 * S, 60 * S, 1800 * S)
+        }
     }
 
     #[test]
     fn no_sigma_before_a_return() {
-        let mut s = sigma();
+        let mut s = Sigma::horizons();
         s.update(100.0, MonoInstant::new(0));
         assert_eq!(s.sigma(Horizon::Quote), None);
     }
 
     #[test]
     fn one_return_seeds_price_unit_sigma() {
-        let mut s = sigma();
+        let mut s = Sigma::horizons();
         s.update(100.0, MonoInstant::new(0));
         s.update(101.0, MonoInstant::new(S));
         // σ_return = |ln(1.01)|, σ_price = σ_return · mid.
@@ -78,7 +80,7 @@ mod sigma {
     fn shorter_halflife_weights_the_recent_move_more() {
         // A small move then a larger move 10s later: the short (Quote) horizon weights the
         // recent larger return more than the long (Carry) horizon → higher σ.
-        let mut s = sigma();
+        let mut s = Sigma::horizons();
         s.update(100.0, MonoInstant::new(0));
         s.update(101.0, MonoInstant::new(S)); // small return, seeds all
         s.update(104.0, MonoInstant::new(11 * S)); // larger return, dt = 10s

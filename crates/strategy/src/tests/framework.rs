@@ -1,48 +1,32 @@
 mod intent_buf {
     use base::*;
 
+    use crate::tests::fixture::Fixture;
     use crate::{IntentBuf, QuoteIntent};
-
-    fn intent(px: i64) -> QuoteIntent {
-        QuoteIntent::new(
-            StrategyId::new(1),
-            AssetId::new(0),
-            Side::Bid,
-            Exec::new(Pxx::from_mantissa(px), Qty::from_mantissa(1)),
-        )
-    }
 
     #[test]
     fn clear_empties_contents_and_the_buffer_is_reusable() {
         let mut buf = IntentBuf::with_capacity(8);
-        buf.push(intent(100));
-        buf.push(intent(101));
+        buf.push(Fixture::bid(100, 1));
+        buf.push(Fixture::bid(101, 1));
         assert_eq!(buf.len(), 2);
         buf.clear();
         assert!(buf.is_empty());
         // Reusable across the tick boundary: appends resume into the same buffer.
-        buf.push(intent(102));
-        assert_eq!(buf.as_slice().iter().map(|q| q.price()).collect::<Vec<_>>(), [Pxx::from_mantissa(102)]);
+        buf.push(Fixture::bid(102, 1));
+        assert_eq!(buf.as_slice().iter().map(QuoteIntent::price).collect::<Vec<_>>(), [Pxx::from_mantissa(102)]);
     }
 }
 
 mod quote_intent {
     use base::*;
 
-    use crate::{QuoteIntent, Urgency};
-
-    fn intent() -> QuoteIntent {
-        QuoteIntent::new(
-            StrategyId::new(1),
-            AssetId::new(0),
-            Side::Bid,
-            Exec::new(Pxx::from_mantissa(100), Qty::from_mantissa(5)),
-        )
-    }
+    use crate::Urgency;
+    use crate::tests::fixture::Fixture;
 
     #[test]
     fn defaults_to_a_passive_maker_quote() {
-        let q = intent();
+        let q = Fixture::bid(100, 5);
         assert!(q.is_maker_only());
         assert!(!q.is_reduce_only());
         assert_eq!(q.urgency(), Urgency::Normal);
@@ -51,7 +35,10 @@ mod quote_intent {
 
     #[test]
     fn builders_flip_only_their_own_field() {
-        let q = intent().taking().reduce_only().with_urgency(Urgency::Urgent);
+        let q = Fixture::bid(100, 5)
+            .taking()
+            .reduce_only()
+            .with_urgency(Urgency::Urgent);
         assert!(!q.is_maker_only());
         assert!(q.is_reduce_only());
         assert_eq!(q.urgency(), Urgency::Urgent);
@@ -64,13 +51,13 @@ mod strategy {
     use book::Book;
     use signal::{Fair, Snapshot};
 
+    use crate::tests::fixture::Fixture;
     use crate::{IntentBuf, InventoryView, QuoteIntent, Strategy};
 
     const ASSET: AssetId = AssetId::new(0);
 
-    /// A throwaway strategy proving the trait composes with the substrate: it rests one
-    /// maker bid at the microprice and targets flat inventory. Not a real MM (that is the
-    /// Phase-3 reference quoter); just enough to exercise the contract.
+    /// A throwaway strategy proving the trait composes with the substrate: one maker bid at
+    /// the microprice, flat target inventory.
     struct AnchorQuoter {
         size: Qty,
     }
@@ -88,7 +75,7 @@ mod strategy {
 
         fn on_features(&mut self, snap: &Snapshot<'_>, _: &InventoryView<'_>, out: &mut IntentBuf) {
             if let Some(micro) = snap.microprice(ASSET) {
-                let price = Pxx::from_mantissa((micro * 1e8) as i64);
+                let price = Fixture::px(micro);
                 out.push(QuoteIntent::new(self.id(), ASSET, Side::Bid, Exec::new(price, self.size)));
             }
         }
@@ -97,17 +84,13 @@ mod strategy {
             SignedQty::zero()
         }
 
-        fn reload(&mut self, _: ()) {}
-    }
-
-    fn lvl(px: f64, sz: f64) -> Level {
-        Level::new(Pxx::from_mantissa((px * 1e8) as i64), Qty::from_mantissa((sz * 1e8) as i64))
+        fn reload(&mut self, (): ()) {}
     }
 
     #[test]
     fn strategy_quotes_around_the_snapshot_microprice() {
         let mut book = Book::new();
-        book.apply_snapshot(&[lvl(100.0, 3.0)], &[lvl(100.5, 2.0)]);
+        book.apply_snapshot(&[Fixture::lvl(100.0, 3.0)], &[Fixture::lvl(100.5, 2.0)]);
         let fair = [Fair::from_book(&book)];
         let snap = Snapshot::new(&fair, MonoInstant::new(1));
         let inv = InventoryView::new(&[]);

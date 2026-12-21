@@ -1,7 +1,7 @@
-//! The depth-weight policy for multi-level book features (SIGNALS §3, §10).
+//! The depth-weight policy for multi-level book features.
 
-/// The per-level weight family for depth-weighted features (`I^(L)`, `OFI^(L)` — SIGNALS §3,
-/// §4.3). A seam, not a constant: the weighting is a pluggable policy (exponential decay by
+/// The per-level weight family for depth-weighted features (`I^(L)`, `OFI^(L)`).
+/// A seam, not a constant: the weighting is a pluggable policy (exponential decay by
 /// default, but price-distance or flat weighting are drop-ins), so the choice is deferred
 /// behind this interface rather than hard-coded. `rank` is the level's distance from the
 /// touch (`0` = best); weights are monotone non-increasing in `rank`.

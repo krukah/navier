@@ -1,12 +1,5 @@
-//! The engine consumer: drains the ingress ring and drives per-instrument book
-//! reconstruction.
-//!
-//! Phase-1 scope. The full spin loop is `book → signal → strategy → allocator → risk →
-//! oms → plan` (RUNTIME §1); only the `book` stage exists, so the engine reseeds a book
-//! per `AssetId` from L2 snapshots and refreshes its touch from BBO. Trades and funding
-//! flow through (counted) until the signal stage consumes them in Phase 2. The pinned
-//! busy-spin thread, the downstream stages, and the egress ring land later; this is the
-//! consumer those stages will hang off.
+//! The book-only engine consumer: drains the ingress ring, reseeds a book per `AssetId` from L2
+//! snapshots and refreshes its touch from BBO; trades and funding are counted and passed over.
 
 use std::collections::BTreeMap;
 
@@ -16,8 +9,8 @@ use venue::MarketEvent;
 
 use crate::ring::IngressRx;
 
-/// Drains [`MarketEvent`]s and maintains a reconstructed [`Book`] per instrument.
-/// `BTreeMap` (not `HashMap`) so any iteration is deterministic (CONVENTIONS §4).
+/// Drains [`MarketEvent`]s and maintains a reconstructed [`Book`] per instrument, in a
+/// `BTreeMap` so any iteration is deterministic.
 #[derive(Default)]
 pub struct Engine {
     books: BTreeMap<AssetId, Book>,

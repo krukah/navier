@@ -1,33 +1,17 @@
-//! Cumulative volume delta / signed trade-flow (SIGNALS §5.1).
+//! Cumulative volume delta / signed trade-flow.
 
 use std::collections::VecDeque;
 
-use base::{MonoInstant, Qty, SCALE_DECIMALS, Side};
+use base::{MonoInstant, Qty, Side};
 
-/// Convert a signed size mantissa to units (SIGNALS exposes flow as `f64`; the sum itself is
-/// the exact integer `total`, so there is no reduction-order drift — §9.1).
-fn units(mantissa: i128) -> f64 {
-    mantissa as f64 / 10f64.powi(SCALE_DECIMALS as i32)
-}
+use crate::units::Units;
 
-/// Signed executed trade-flow for one instrument (SIGNALS §5.1):
-///
-/// ```text
-/// CVD_t  = Σ_{trades ≤ t}  aggressor · size      (aggressor = +1 buy-initiated, −1 sell-initiated)
-/// flow_w = CVD_t − CVD_{t−w}                       (signed flow over a trailing window w)
-/// ```
-///
-/// The sum runs in strict trade (event) order; `total` is kept as an exact fixed-point
-/// integer so live, sim, and research agree exactly (SIGNALS §9.1). The aggressor side is
-/// resolved upstream — the venue field if it is confirmed to denote the aggressor, else the
-/// pinned tick-rule fallback (SIGNALS §5.2) — and handed in here already classified.
-///
-/// `flow` is windowed over the monotonic engine clock; the window `w` is an injected
-/// calibration parameter (SIGNALS Open questions), never baked in.
+/// Signed executed trade-flow: `CVD_t = Σ aggressor · size` and `flow_w = CVD_t − CVD_{t−w}`.
+/// `total` is an exact fixed-point integer folded in trade order, so live, sim, and research
+/// agree exactly. The aggressor arrives already classified; the window `w` is injected.
+/// `history` holds `(event time, total after it)`, pruned to the window by `flow`.
 pub struct CVD {
     total: i128,
-    // (event time, cumulative total after the event), oldest first. Bounds memory to the
-    // window: `flow` prunes everything before the newest sample at or before the cutoff.
     history: VecDeque<(MonoInstant, i128)>,
 }
 
@@ -47,7 +31,7 @@ impl CVD {
     }
 
     /// An accumulator pre-sized to hold roughly `capacity` in-window samples, so steady-state
-    /// folding reuses the backing buffer (CONVENTIONS §1).
+    /// folding reuses the backing buffer.
     pub fn with_capacity(capacity: usize) -> Self {
         Self {
             total: 0,
@@ -65,7 +49,7 @@ impl CVD {
 
     /// Cumulative `CVD_t`.
     pub fn cvd(&self) -> f64 {
-        units(self.total)
+        self.total.units()
     }
 
     /// Signed flow `flow_w = CVD_now − CVD_{now−w}` over the trailing window `w` (nanoseconds
@@ -81,10 +65,10 @@ impl CVD {
             Some(&(t, total)) if t.nanos() <= cutoff => total,
             _ => 0,
         };
-        units(self.total - baseline)
+        (self.total - baseline).units()
     }
 
-    /// Re-seed after a gap/resync (SIGNALS §9.1): the cumulative value carries forward, but
+    /// Re-seed after a gap/resync: the cumulative value carries forward, but
     /// in-window history before the gap is dropped so `flow` does not span the blind window.
     pub fn reseed(&mut self) {
         self.history.clear();

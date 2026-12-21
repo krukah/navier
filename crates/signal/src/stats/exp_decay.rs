@@ -1,9 +1,9 @@
-//! Exponential-decay depth weighting (SIGNALS §3, §10) — the default [`LevelWeights`].
+//! Exponential-decay depth weighting — the default [`LevelWeights`].
 
 use crate::stats::LevelWeights;
 
 /// Exponential decay `w_ℓ = ρ^ℓ` (`ℓ` = rank from the touch), the default depth-weight family
-/// (SIGNALS §10, prior `ρ = 0.5`). `ρ = 1` weights all levels equally; `ρ → 0` collapses to
+/// (prior `ρ = 0.5`). `ρ = 1` weights all levels equally; `ρ → 0` collapses to
 /// best-level only. `ρ` is injected config, calibrated later.
 #[derive(Clone, Copy, Debug)]
 pub struct ExpDecay {
@@ -19,6 +19,6 @@ impl ExpDecay {
 
 impl LevelWeights for ExpDecay {
     fn weight(&self, rank: usize) -> f64 {
-        self.rho.powi(rank as i32)
+        self.rho.powi(i32::try_from(rank).unwrap_or(i32::MAX))
     }
 }

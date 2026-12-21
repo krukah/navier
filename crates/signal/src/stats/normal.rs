@@ -1,4 +1,4 @@
-//! The standard-normal [`CDF`] — the default bulk-volume classifier (SIGNALS §10).
+//! The standard-normal [`CDF`] — the default bulk-volume classifier.
 
 use std::f64::consts::PI;
 
@@ -13,8 +13,14 @@ pub struct Normal;
 
 impl CDF for Normal {
     fn cdf(&self, x: f64) -> f64 {
-        const B: [f64; 5] = [0.319381530, -0.356563782, 1.781477937, -1.821255978, 1.330274429];
-        const P: f64 = 0.2316419;
+        const B: [f64; 5] = [
+            0.319_381_530,
+            -0.356_563_782,
+            1.781_477_937,
+            -1.821_255_978,
+            1.330_274_429,
+        ];
+        const P: f64 = 0.231_641_9;
         let t = 1.0 / (1.0 + P * x.abs());
         let pdf = (-0.5 * x.powi(2)).exp() / (2.0 * PI).sqrt();
         let poly = t * (B[0] + t * (B[1] + t * (B[2] + t * (B[3] + t * B[4]))));

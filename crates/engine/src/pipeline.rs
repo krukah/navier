@@ -11,20 +11,11 @@ use signal::{
 use strategy::{Allocator, Budget, IntentBuf, Inventory, InventoryView, Portfolio, Strategy};
 use venue::{MarketEvent, OrderPlan};
 
-/// The full decision pipeline (RUNTIME §3): folds a batch of [`MarketEvent`]s through the
-/// shared signal [`Substrate`] (book reconstruction + every accumulator), the enabled
-/// strategies, the Allocator, the risk gate, and the OMS diff, emitting one minimal
-/// [`OrderPlan`] per instrument that changed.
-///
-/// The substrate is the *same* code `sim` replays through, so live and replay fold signals
-/// identically (parity, ADR-0003). Generic over every seam it composes (CONVENTIONS §11): the
-/// [`Strategy`] type `S` (a homogeneous fleet for now — heterogeneous MM+CARRY+PREDICTION
-/// composition needs dynamic dispatch and lands when those families do), the [`Allocator`] `A`
-/// (default [`Portfolio`]), and the signal [`Substrate`]'s policy families `W`/`C`/`E`
-/// (depth weights / VPIN distribution / σ estimator — defaults `ExpDecay`/`Normal`/
-/// `EwmaVol`). Default type params keep every default call site (`Pipeline<S>`, `Pipeline::new`)
-/// unchanged. Allocates per-tick scratch for now; the pinned busy-spin thread, the egress ring,
-/// and steady-state buffer reuse are later runtime work.
+/// The full decision pipeline: folds a batch of [`MarketEvent`]s through the shared signal
+/// [`Substrate`] (the same code `sim` replays), the strategies, the Allocator, the risk gate,
+/// and the OMS diff, emitting one minimal [`OrderPlan`] per changed instrument. Generic over
+/// each seam: a homogeneous [`Strategy`] fleet `S`, the [`Allocator`] `A`, and the substrate's
+/// policy families `W`/`C`/`E`, all defaulted. Per-tick scratch is still allocated.
 pub struct Pipeline<S, A = Portfolio, W = ExpDecay, C = Normal, E = EwmaVol> {
     substrate: Substrate<W, C, E>,
     inventories: BTreeMap<AssetId, Inventory>,
@@ -43,13 +34,13 @@ where
 {
     /// Wire the pipeline from its strategies, the per-instrument composition [`Budget`], the
     /// risk [`Limits`], and the [`Oms`], with the default [`Portfolio`] allocator and the
-    /// default signal config + policy families (SIGNALS §10 priors).
+    /// default signal config + policy families (the dev priors).
     pub fn new(strategies: Vec<S>, budget: Budget, limits: Limits, oms: Oms) -> Self {
         Self::with_config(strategies, budget, limits, oms, SubstrateConfig::default())
     }
 
     /// As [`Pipeline::new`], but with an explicit signal [`SubstrateConfig`] — e.g. one loaded
-    /// from the calibration artifact (`config/calibration.toml`) instead of the §10 priors.
+    /// from the calibration artifact (`config/calibration.toml`) instead of the dev priors.
     pub fn with_config(strategies: Vec<S>, budget: Budget, limits: Limits, oms: Oms, config: SubstrateConfig) -> Self {
         Self::with_components(strategies, budget, limits, oms, Portfolio::default(), Substrate::new(config))
     }
@@ -65,7 +56,7 @@ where
 {
     /// As [`Pipeline::with_config`], but over explicit seams — the [`Allocator`] `A` and a
     /// pre-built signal [`Substrate`] (its depth-weight / σ-estimator / VPIN-distribution
-    /// families). Both stay swappable behind their seams (CONVENTIONS §11); [`Portfolio`] + the
+    /// families). Both stay swappable behind their seams; [`Portfolio`] + the
     /// default families are the canonical impls [`Pipeline::new`] picks.
     pub fn with_components(
         strategies: Vec<S>,
@@ -90,10 +81,12 @@ where
 
     /// Believed inventory position for `asset` (zero if unseen) — exposed for inspection.
     pub fn position(&self, asset: AssetId) -> SignedQty {
-        self.inventories.get(&asset).map_or(SignedQty::zero(), strategy::Inventory::position)
+        self.inventories
+            .get(&asset)
+            .map_or(SignedQty::zero(), strategy::Inventory::position)
     }
 
-    /// Run one engine iteration over `events` at engine time `now`: stages 1–8 of RUNTIME §3.
+    /// Run one engine iteration over `events` at engine time `now`: every pipeline stage.
     /// Returns the per-instrument `OrderPlan`s (empty plans omitted — the no-churn steady state).
     pub fn on_events(&mut self, events: &[MarketEvent], now: MonoInstant) -> BTreeMap<AssetId, OrderPlan> {
         for event in events {
@@ -108,12 +101,12 @@ where
             strategy.on_features(&snapshot, &view, &mut self.intents);
         }
         let targets = self.allocator.compose(&self.intents, &self.budget);
-        self.plans(targets, &features)
+        self.plans(&targets, &features)
     }
 
     /// Reconcile a venue rejection into the OMS (looped back from the post-response via the feedback
     /// ring): drop the optimistically-believed order so the next fold re-places its target rung
-    /// (OMS §6). The spinner drains these before folding the event batch.
+    ///. The spinner drains these before folding the event batch.
     pub fn on_reject(&mut self, cloid: Cloid) {
         self.oms.on_reject(cloid);
     }
@@ -121,7 +114,7 @@ where
     /// Overwrite the believed inventory for `asset` with the authoritative `position` from the
     /// control plane's `clearinghouseState` poll (looped in via the feedback ring). This is the
     /// source of truth — it seeds inventory at startup and corrects any drift the low-latency
-    /// fill-fold accrued across a reconnect (`MM_SKEW_HANDOFF` Feature A). `basis` is preserved
+    /// fill-fold accrued across a reconnect. `basis` is preserved
     /// (not needed for linear skew); the per-fill fold keeps running between polls.
     pub fn set_inventory(&mut self, asset: AssetId, position: SignedQty) {
         let entry = self.inventories.entry(asset).or_default();
@@ -169,13 +162,13 @@ where
                 ..
             } => {
                 self.apply_fill(*asset, *side, *qty);
-                self.oms.on_fill(*cloid, *qty); // reconcile believed resting state (OMS §6)
+                self.oms.on_fill(*cloid, *qty); // reconcile believed resting state
             }
             MarketEvent::OwnOrderUpdate { .. } => {}
         }
     }
 
-    /// Fold one own fill into the believed inventory (RUNTIME §3 step 4).
+    /// Fold one own fill into the believed inventory.
     fn apply_fill(&mut self, asset: AssetId, side: Side, qty: Qty) {
         let inventory = self.inventories.entry(asset).or_default();
         let signed = if side.is_buy() { qty.mantissa() } else { -qty.mantissa() };
@@ -202,12 +195,17 @@ where
 
     /// Stages 7–8: gate each managed instrument's composed target (empty if it drew no
     /// intents — so vanished levels cancel) and diff it into a plan. Quoting is gated on a
-    /// known mark, the risk price-sanity reference (RISK §2.1); cancels still flow.
-    fn plans(&mut self, targets: BTreeMap<AssetId, TargetBook>, features: &[Features]) -> BTreeMap<AssetId, OrderPlan> {
+    /// known mark, the risk price-sanity reference; cancels still flow.
+    fn plans(
+        &mut self,
+        targets: &BTreeMap<AssetId, TargetBook>,
+        features: &[Features],
+    ) -> BTreeMap<AssetId, OrderPlan> {
         let assets: Vec<AssetId> = self.substrate.assets().collect();
         let mut approved: Vec<(AssetId, TargetBook)> = Vec::new();
         for asset in assets {
             let mut target = targets.get(&asset).cloned().unwrap_or_default();
+            // No mark: do not quote, since risk needs it; cancels still flow.
             match features
                 .get(asset.index() as usize)
                 .and_then(Features::funding)
@@ -216,7 +214,7 @@ where
                 Some(mark) => {
                     self.risk.admit(&mut target, self.position(asset), mark, &self.limits);
                 }
-                None if !target.is_empty() => continue, // no mark → do not quote (risk needs it)
+                None if !target.is_empty() => continue,
                 None => {}
             }
             approved.push((asset, target));

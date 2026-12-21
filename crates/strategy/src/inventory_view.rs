@@ -1,11 +1,11 @@
-//! The shared read-only inventory view (FRAMEWORK §4.3).
+//! The shared read-only inventory view.
 
 use base::*;
 
 use crate::inventory::Inventory;
 
 /// The one inventory view all strategies and the Allocator read each tick, keyed by
-/// [`AssetId`] (FRAMEWORK §4.3). It borrows the engine's per-instrument [`Inventory`] buffer —
+/// [`AssetId`]. It borrows the engine's per-instrument [`Inventory`] buffer —
 /// pointer-assembly, no allocation — and is **read-only**: a strategy leans on it to decide
 /// reduce-only / target-inventory behavior, but only own fills (via the OMS loopback) move
 /// actual inventory. An asset outside the buffer reads as flat.

@@ -9,11 +9,11 @@ use crate::ring::EgressTx;
 use crate::ring::FeedbackRx;
 use crate::ring::IngressRx;
 
-/// Drives the [`Pipeline`] over the two rings (RUNTIME §1, §3): one [`tick`](Self::tick) drains the
+/// Drives the [`Pipeline`] over the two rings: one [`tick`](Self::tick) drains the
 /// ingress ring, folds the batch through the full `book → signal → strategy → allocator → risk →
 /// oms → plan` loop at the current engine time, and pushes each per-instrument `OrderPlan` onto
 /// the egress ring (the control plane drains it, signs, and sends). This is the spin-loop unit; the
-/// pinned busy-spin thread that calls `tick` in a hot loop is runtime glue (RUNTIME §1).
+/// pinned busy-spin thread that calls `tick` in a hot loop is runtime glue.
 pub struct Spinner<S, K> {
     pipeline: Pipeline<S>,
     clock: K,
@@ -30,8 +30,8 @@ impl<S: Strategy, K: Clock> Spinner<S, K> {
     /// a plan dropped because egress is full is **not** counted (backpressure; a lagging action
     /// sender). Allocates a per-tick batch for now (steady-state buffer reuse is later runtime work).
     pub fn tick(&mut self, ingress: &mut IngressRx, feedback: &mut FeedbackRx, egress: &mut EgressTx) -> usize {
-        // Drain control-plane feedback first: re-place a dropped order in this same fold (OMS §6),
-        // and correct believed inventory from the authoritative poll (MM_SKEW_HANDOFF Feature A).
+        // Drain control-plane feedback first: re-place a dropped order in this same fold,
+        // and correct believed inventory from the authoritative poll.
         for feedback in feedback.by_ref() {
             match feedback {
                 EngineFeedback::Reject(cloid) => self.pipeline.on_reject(cloid),

@@ -3,6 +3,7 @@
 //! never a module's leaf-private items — so the standalone layout costs no visibility.
 
 mod allocator;
+mod fixture;
 mod framework;
 mod inventory;
 mod inventory_view;

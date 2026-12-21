@@ -43,16 +43,16 @@ where
     match parse_message(text)? {
         Inbound::Book(book) => {
             if let Some(asset) = resolve(&book.coin) {
-                vitals::metrics::feed_event("book");
+                vitals::Metrics::feed_event("book");
                 sink(normalize_book(&book, asset, t_mono, t_wall)?);
             }
         }
         Inbound::Bbo(bbo) => {
             if let Some(asset) = resolve(&bbo.coin) {
-                vitals::metrics::feed_event("bbo");
+                vitals::Metrics::feed_event("bbo");
                 let bid = bbo.bbo[0].as_ref().and_then(|l| l.px.parse().ok());
                 let ask = bbo.bbo[1].as_ref().and_then(|l| l.px.parse().ok());
-                vitals::metrics::bbo(&bbo.coin, bid, ask);
+                vitals::Metrics::bbo(&bbo.coin, bid, ask);
                 sink(normalize_bbo(&bbo, asset, t_mono)?);
             }
         }
@@ -60,26 +60,26 @@ where
             if let Some(asset) = trades.first().and_then(|t| resolve(&t.coin)) {
                 let events = normalize_trades(&trades, asset, t_mono)?;
                 events.into_iter().for_each(|e| {
-                    vitals::metrics::feed_event("trades");
+                    vitals::Metrics::feed_event("trades");
                     sink(e);
                 });
             }
         }
         Inbound::AssetCtx(ctx) => {
             if let Some(asset) = resolve(&ctx.coin) {
-                vitals::metrics::feed_event("asset_ctx");
+                vitals::Metrics::feed_event("asset_ctx");
                 sink(normalize_asset_ctx(&ctx, asset, t_mono)?);
             }
         }
         Inbound::OrderUpdates(orders) => {
             for event in normalize_order_updates(&orders, resolve, t_mono)? {
-                vitals::metrics::feed_event("order_updates");
+                vitals::Metrics::feed_event("order_updates");
                 sink(event);
             }
         }
         Inbound::UserFills(fills) => {
             for event in normalize_user_fills(&fills, resolve, t_mono)? {
-                vitals::metrics::feed_event("user_fills");
+                vitals::Metrics::feed_event("user_fills");
                 sink(event);
             }
         }
@@ -131,7 +131,7 @@ where
         let mut attempt: u64 = 0;
         loop {
             if attempt > 0 {
-                vitals::metrics::ws_reconnect();
+                vitals::Metrics::ws_reconnect();
                 tracing::info!(attempt, backoff = ?RECONNECT_BACKOFF, "ws reconnecting");
             }
             attempt += 1;
@@ -139,7 +139,7 @@ where
                 Ok(()) => tracing::warn!("ws session closed; reconnecting"),
                 Err(error) => tracing::warn!(%error, "ws session ended; reconnecting"),
             }
-            vitals::metrics::ws_disconnect();
+            vitals::Metrics::ws_disconnect();
             tokio::time::sleep(RECONNECT_BACKOFF).await;
         }
     }
@@ -167,7 +167,7 @@ where
         let (mut ws, _) = tokio_tungstenite::connect_async(endpoint)
             .await
             .map_err(|e| WsError::Transport(e.to_string()))?;
-        vitals::metrics::ws_connect();
+        vitals::Metrics::ws_connect();
         tracing::info!(endpoint, coins = coins.len(), "ws connected; subscribing");
         for coin in coins {
             for sub in [

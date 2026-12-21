@@ -66,7 +66,7 @@ impl Lake {
     }
 
     fn stream_dir(&self, stream: Stream) -> PathBuf {
-        self.dir.join("market_data").join(format!("stream={stream}"))
+        self.dir().join("market_data").join(format!("stream={stream}"))
     }
 
     /// Lazily scan a stream, with the `asset`/`dt` partition columns restored from the Hive path.
@@ -83,6 +83,7 @@ impl Lake {
     }
 
     /// The lake's root directory.
+    #[must_use]
     pub fn dir(&self) -> &Path {
         &self.dir
     }

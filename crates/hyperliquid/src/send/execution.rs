@@ -18,7 +18,10 @@ use crate::ScheduleCancelAction;
 /// transport drains — so the decision path never blocks on I/O. A full channel is backpressure,
 /// surfaced as [`VenueError::Transport`]. Cancel-only plans carry no `AssetId`, so the sink resolves
 /// it from a `cloid → AssetId` index of every order it placed.
-pub struct Execution<C: WallClock> {
+pub struct Execution<C>
+where
+    C: WallClock,
+{
     wallet: AgentWallet,
     nonce: Nonce,
     clock: C,
@@ -28,7 +31,10 @@ pub struct Execution<C: WallClock> {
     cloid_asset: HashMap<Cloid, AssetId>,
 }
 
-impl<C: WallClock> Execution<C> {
+impl<C> Execution<C>
+where
+    C: WallClock,
+{
     /// Wire the sink to its agent `wallet`, wall `clock`, and the `egress` channel the transport
     /// drains. No vault and no `expiresAfter` by default (HYPERLIQUID §5).
     pub fn new(wallet: AgentWallet, clock: C, egress: Sender<ExchangeRequest>) -> Self {
@@ -46,7 +52,7 @@ impl<C: WallClock> Execution<C> {
     /// Act on a sub-account/vault — every action signs with this `vaultAddress` (HYPERLIQUID §5).
     #[must_use]
     pub fn with_vault(mut self, vault: Address) -> Self {
-        self.vault = Some(vault);
+        *self.vault_mut() = Some(vault);
         self
     }
 
@@ -55,7 +61,7 @@ impl<C: WallClock> Execution<C> {
     fn resolve_asset(&self, plan: &OrderPlan) -> Option<AssetId> {
         plan.actions().iter().find_map(|action| match action {
             OrderAction::Place(orders) | OrderAction::BatchModify(orders) => orders.first().map(PlaceOrder::asset),
-            OrderAction::CancelByCloid(cloids) => cloids.iter().find_map(|c| self.cloid_asset.get(c).copied()),
+            OrderAction::CancelByCloid(cloids) => cloids.iter().find_map(|c| self.cloid_asset().get(c).copied()),
             OrderAction::Cancel(_) => None,
         })
     }
@@ -67,12 +73,12 @@ impl<C: WallClock> Execution<C> {
             match action {
                 OrderAction::Place(orders) | OrderAction::BatchModify(orders) => {
                     for order in orders {
-                        self.cloid_asset.insert(order.cloid(), order.asset());
+                        self.cloid_asset_mut().insert(order.cloid(), order.asset());
                     }
                 }
                 OrderAction::CancelByCloid(cloids) => {
                     for cloid in cloids {
-                        self.cloid_asset.remove(cloid);
+                        self.cloid_asset_mut().remove(cloid);
                     }
                 }
                 OrderAction::Cancel(_) => {}
@@ -84,10 +90,11 @@ impl<C: WallClock> Execution<C> {
     /// Every action — orders **and** the dead-man's switch — goes through here, so they share one
     /// strictly-increasing nonce cursor per agent (HYPERLIQUID §4.4); two signers would race it.
     fn enqueue(&mut self, action: L1Action, cloids: Vec<Cloid>) -> Result<(), VenueError> {
-        let nonce = self.nonce.next(self.clock.now_unix_ms());
-        let request = ExchangeRequest::sign(&self.wallet, action, nonce, self.vault, self.expires_after, cloids)
+        let now = self.clock().now_unix_ms();
+        let nonce = self.nonce_mut().next(now);
+        let request = ExchangeRequest::sign(self.wallet(), action, nonce, self.vault(), self.expires_after(), cloids)
             .map_err(|e| VenueError::Rejected(e.into()))?;
-        self.egress
+        self.egress()
             .try_send(request)
             .map_err(|e| VenueError::Transport(e.into()))
     }
@@ -110,9 +117,48 @@ impl<C: WallClock> Execution<C> {
             OrderAction::Cancel(_) => Vec::new(),
         }
     }
+
+    const fn clock(&self) -> &C {
+        &self.clock
+    }
+
+    const fn cloid_asset(&self) -> &HashMap<Cloid, AssetId> {
+        &self.cloid_asset
+    }
+
+    fn cloid_asset_mut(&mut self) -> &mut HashMap<Cloid, AssetId> {
+        &mut self.cloid_asset
+    }
+
+    const fn egress(&self) -> &Sender<ExchangeRequest> {
+        &self.egress
+    }
+
+    const fn expires_after(&self) -> Option<u64> {
+        self.expires_after
+    }
+
+    fn nonce_mut(&mut self) -> &mut Nonce {
+        &mut self.nonce
+    }
+
+    const fn vault(&self) -> Option<Address> {
+        self.vault
+    }
+
+    fn vault_mut(&mut self) -> &mut Option<Address> {
+        &mut self.vault
+    }
+
+    const fn wallet(&self) -> &AgentWallet {
+        &self.wallet
+    }
 }
 
-impl<C: WallClock> ExecutionSink for Execution<C> {
+impl<C> ExecutionSink for Execution<C>
+where
+    C: WallClock,
+{
     fn submit(&mut self, plan: &OrderPlan) -> Result<(), VenueError> {
         if plan.is_empty() {
             return Ok(());

@@ -5,7 +5,6 @@ use book::Book;
 pub(super) struct Fixture;
 
 impl Fixture {
-    #[allow(clippy::cast_possible_truncation, reason = "test literals sit far inside i64 at the 1e-8 scale")]
     fn mantissa(v: f64) -> i64 {
         (v * 1e8) as i64
     }

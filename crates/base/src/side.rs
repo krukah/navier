@@ -12,6 +12,7 @@ pub enum Side {
 
 impl Side {
     /// `true` for [`Side::Bid`] — the order-wire `b` field.
+    #[must_use]
     pub fn is_buy(self) -> bool {
         matches!(self, Side::Bid)
     }
@@ -27,6 +28,7 @@ impl Side {
 
     /// Position-direction sign: `+1.0` for [`Side::Bid`] (long), `−1.0` for [`Side::Ask`] (short).
     /// For margin/PnL math off the order path.
+    #[must_use]
     pub fn sign(self) -> f64 {
         match self {
             Side::Bid => 1.0,

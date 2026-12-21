@@ -24,4 +24,4 @@ pub(crate) trait ReadExt: Read {
     }
 }
 
-impl<R: Read + ?Sized> ReadExt for R {}
+impl<R> ReadExt for R where R: Read + ?Sized {}

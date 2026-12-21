@@ -17,6 +17,7 @@ pub struct MarginTier {
 impl MarginTier {
     /// Construct a tier from its `lower_bound` notional and the leverage cap that applies at or
     /// above it.
+    #[must_use]
     pub fn new(lower_bound: Notional, max_leverage: u8) -> Self {
         Self {
             lower_bound,
@@ -25,11 +26,13 @@ impl MarginTier {
     }
 
     /// Notional at or above which this tier's cap applies.
+    #[must_use]
     pub fn lower_bound(&self) -> Notional {
         self.lower_bound
     }
 
     /// Max leverage allowed within this tier.
+    #[must_use]
     pub fn max_leverage(&self) -> u8 {
         self.max_leverage
     }

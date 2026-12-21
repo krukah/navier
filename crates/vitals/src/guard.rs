@@ -12,6 +12,7 @@ impl Guard {
     /// Install the `tracing` subscriber (with the OTLP span layer when its endpoint is set) and,
     /// given a metrics address, the Prometheus recorder. Needs a tokio runtime when either
     /// exporter is on, since both spawn a task.
+    #[must_use]
     pub fn init(config: Config) -> Self {
         config.format().install();
         if let Some(addr) = config.metrics_addr() {

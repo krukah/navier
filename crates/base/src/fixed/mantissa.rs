@@ -46,20 +46,12 @@ impl Mantissa {
     }
 
     /// Round a finite `f64` onto the mantissa grid; `None` when it does not fit an `i64`.
-    #[allow(
-        clippy::cast_possible_truncation,
-        reason = "`round()` leaves an integer and the range check precedes the cast"
-    )]
     pub(crate) fn round(v: f64) -> Option<i64> {
         let scaled = (v * Self::SCALE_F64).round();
         (scaled.is_finite() && scaled.abs() < 9.2e18).then_some(scaled as i64)
     }
 
     /// The value as `f64`, for display and signal math only.
-    #[allow(
-        clippy::cast_precision_loss,
-        reason = "the f64 view is lossy by intent; the order path keeps the mantissa"
-    )]
     pub(crate) fn as_f64(self) -> f64 {
         self.0 as f64 / Self::SCALE_F64
     }

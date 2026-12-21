@@ -22,26 +22,30 @@ impl Ladder {
         &self.levels
     }
 
+    fn levels_mut(&mut self) -> &mut Vec<Level> {
+        &mut self.levels
+    }
+
     pub(crate) fn best(&self) -> Option<Level> {
-        self.levels.first().copied()
+        self.levels().first().copied()
     }
 
     pub(crate) fn clear(&mut self) {
-        self.levels.clear();
+        self.levels_mut().clear();
     }
 
     /// Replace the whole ladder from a snapshot, sorting defensively (the venue is
     /// trusted to send best-first, but we do not depend on it).
     pub(crate) fn replace(&mut self, src: &[Level]) {
-        self.levels.clear();
-        self.levels.extend_from_slice(src);
+        self.levels_mut().clear();
+        self.levels_mut().extend_from_slice(src);
         self.sort();
     }
 
     fn sort(&mut self) {
-        match self.side {
-            Side::Bid => self.levels.sort_unstable_by_key(|l| std::cmp::Reverse(l.price())),
-            Side::Ask => self.levels.sort_unstable_by_key(|l| l.price()),
+        match self.side() {
+            Side::Bid => self.levels_mut().sort_unstable_by_key(|l| std::cmp::Reverse(l.price())),
+            Side::Ask => self.levels_mut().sort_unstable_by_key(|l| l.price()),
         }
     }
 
@@ -50,10 +54,11 @@ impl Ladder {
     pub(crate) fn set(&mut self, level: Level) {
         if level.qty().mantissa() == 0 {
             self.remove(level.price());
-        } else if let Some(slot) = self.levels.iter_mut().find(|l| l.price() == level.price()) {
+        } else if let Some(slot) = self.levels_mut().iter_mut().find(|l| l.price() == level.price()) {
             *slot = level;
         } else {
-            self.levels.insert(self.insertion_index(level.price()), level);
+            let at = self.insertion_index(level.price());
+            self.levels_mut().insert(at, level);
         }
     }
 
@@ -61,10 +66,10 @@ impl Ladder {
     /// were consumed), then set it. `None` empties the side.
     pub(crate) fn refresh_touch(&mut self, touch: Option<Level>) {
         match touch {
-            None => self.levels.clear(),
+            None => self.levels_mut().clear(),
             Some(level) => {
-                let side = self.side;
-                self.levels.retain(|l| match side {
+                let side = self.side();
+                self.levels_mut().retain(|l| match side {
                     Side::Bid => l.price() <= level.price(),
                     Side::Ask => l.price() >= level.price(),
                 });
@@ -74,24 +79,28 @@ impl Ladder {
     }
 
     fn remove(&mut self, price: Pxx) {
-        if let Some(i) = self.levels.iter().position(|l| l.price() == price) {
-            self.levels.remove(i);
+        if let Some(i) = self.levels().iter().position(|l| l.price() == price) {
+            self.levels_mut().remove(i);
         }
     }
 
     /// First index whose price is worse (further from the touch) than `price`.
     fn insertion_index(&self, price: Pxx) -> usize {
-        self.levels
+        self.levels()
             .iter()
-            .position(|l| match self.side {
+            .position(|l| match self.side() {
                 Side::Bid => l.price() < price,
                 Side::Ask => l.price() > price,
             })
-            .unwrap_or(self.levels.len())
+            .unwrap_or(self.levels().len())
     }
 
     /// Cumulative resting size over the top `depth` levels.
     pub(crate) fn cumulative(&self, depth: usize) -> Qty {
-        Qty::from_mantissa(self.levels.iter().take(depth).map(|l| l.qty().mantissa()).sum())
+        Qty::from_mantissa(self.levels().iter().take(depth).map(|l| l.qty().mantissa()).sum())
+    }
+
+    const fn side(&self) -> Side {
+        self.side
     }
 }

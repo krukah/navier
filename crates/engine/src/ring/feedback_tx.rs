@@ -14,6 +14,7 @@ pub struct FeedbackTx(Producer<EngineFeedback>);
 
 impl FeedbackTx {
     /// Allocate a ring with room for `capacity` feedback messages once at startup, returning both halves.
+    #[must_use]
     pub fn ring(capacity: usize) -> (Self, FeedbackRx) {
         let (producer, consumer) = RingBuffer::new(capacity);
         (Self(producer), FeedbackRx::new(consumer))

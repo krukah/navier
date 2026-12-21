@@ -71,7 +71,11 @@ impl TradeConfig {
     /// Desired `(is_cross, leverage)` to set per coin at startup, if the `[margin]` section is
     /// present. The caller clamps `leverage` to each coin's venue `maxLeverage` before sending.
     pub(crate) fn margin(&self) -> Option<(bool, u32)> {
-        self.margin.as_ref().map(MarginCfg::margin)
+        self.margin_cfg().map(MarginCfg::margin)
+    }
+
+    const fn margin_cfg(&self) -> Option<&MarginCfg> {
+        self.margin.as_ref()
     }
 
     /// The per-instrument composition budget.

@@ -14,25 +14,28 @@ pub struct Scale {
 
 impl Scale {
     /// A scale from data range `(lo, hi)` to pixel range `(px0, px1)`.
+    #[must_use]
     pub fn new(lo: f64, hi: f64, px0: f64, px1: f64) -> Self {
         Self { lo, hi, px0, px1 }
     }
 
     /// Map a data value to its pixel coordinate (a degenerate data range maps to `px0`).
+    #[must_use]
     pub fn at(&self, v: f64) -> f64 {
-        let d = self.hi - self.lo;
+        let d = self.hi() - self.lo();
         if d == 0.0 {
-            self.px0
+            self.px0()
         } else {
-            self.px0 + (v - self.lo) / d * (self.px1 - self.px0)
+            self.px0() + (v - self.lo()) / d * (self.px1() - self.px0())
         }
     }
 
     /// "Nice" round tick values (1/2/2.5/5 × 10ⁿ) spanning the data range, about `target` of
     /// them — for axis gridlines and labels.
+    #[must_use]
     pub fn ticks(&self, target: usize) -> Vec<f64> {
-        let lo = self.lo;
-        let hi = if self.hi <= lo { lo + 1.0 } else { self.hi };
+        let lo = self.lo();
+        let hi = if self.hi() <= lo { lo + 1.0 } else { self.hi() };
         let raw = (hi - lo) / target.real();
         let mag = 10f64.powf(raw.log10().floor());
         let step = [1.0, 2.0, 2.5, 5.0, 10.0]
@@ -44,6 +47,22 @@ impl Scale {
         std::iter::successors(Some(start), move |&v| Some(v + step))
             .take_while(|&v| v <= hi + step * 1e-6)
             .collect()
+    }
+
+    const fn hi(self) -> f64 {
+        self.hi
+    }
+
+    const fn lo(self) -> f64 {
+        self.lo
+    }
+
+    const fn px0(self) -> f64 {
+        self.px0
+    }
+
+    const fn px1(self) -> f64 {
+        self.px1
     }
 }
 

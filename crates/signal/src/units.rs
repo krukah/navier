@@ -13,10 +13,6 @@ impl Units for f64 {
 }
 
 impl Units for i128 {
-    #[allow(
-        clippy::cast_precision_loss,
-        reason = "signal math is f64 by contract; the exact sum lives in the mantissa"
-    )]
     fn units(self) -> f64 {
         (self as f64).units()
     }

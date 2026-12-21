@@ -28,7 +28,7 @@ impl Stat for [f64] {
     }
 
     fn percentile(&self, p: f64) -> f64 {
-        let mut v: Vec<f64> = self.iter().copied().filter(|x| x.is_finite()).collect();
+        let mut v = self.iter().copied().filter(|x| x.is_finite()).collect::<Vec<f64>>();
         if v.is_empty() {
             return 0.0;
         }

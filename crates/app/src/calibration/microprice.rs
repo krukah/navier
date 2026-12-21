@@ -15,16 +15,24 @@ pub(crate) struct Microprice {
 
 impl Microprice {
     pub(crate) fn apply(&self, mut config: SubstrateConfig, universe: &Universe) -> SubstrateConfig {
-        for (coin, g) in &self.g {
+        for (coin, g) in self.g() {
             // A malformed table is skipped, not fed as a partial anchor: that asset falls back to
             // the weighted mid.
             match universe.resolve(coin) {
-                Some(asset) if g.len() == usize::from(self.bins) => {
+                Some(asset) if g.len() == usize::from(self.bins()) => {
                     config = config.with_microprice(asset, Micro::new(g.clone()));
                 }
                 _ => {}
             }
         }
         config
+    }
+
+    const fn bins(&self) -> u8 {
+        self.bins
+    }
+
+    const fn g(&self) -> &BTreeMap<String, Vec<f64>> {
+        &self.g
     }
 }

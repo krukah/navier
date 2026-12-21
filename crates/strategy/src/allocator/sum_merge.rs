@@ -14,7 +14,7 @@ pub struct SumMerge;
 
 impl ConflictPolicy for SumMerge {
     fn resolve(&self, intents: &[QuoteIntent]) -> (Qty, bool) {
-        let size: i64 = intents.iter().map(|i| i.qty().mantissa()).sum();
+        let size = intents.iter().map(|i| i.qty().mantissa()).sum::<i64>();
         let reduce_only = intents.iter().all(QuoteIntent::is_reduce_only);
         (Qty::from_mantissa(size), reduce_only)
     }

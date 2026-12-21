@@ -14,10 +14,15 @@ pub struct Resvg {
 
 impl Resvg {
     /// A rasterizer with the system font database loaded.
+    #[must_use]
     pub fn new() -> Self {
         let mut opt = usvg::Options::default();
         opt.fontdb_mut().load_system_fonts();
         Self { opt }
+    }
+
+    const fn opt(&self) -> &usvg::Options<'static> {
+        &self.opt
     }
 }
 
@@ -29,7 +34,7 @@ impl Default for Resvg {
 
 impl Rasterizer for Resvg {
     fn rasterize(&self, svg: &str) -> Result<Frame, ResearchError> {
-        let tree = usvg::Tree::from_str(svg, &self.opt)?;
+        let tree = usvg::Tree::from_str(svg, self.opt())?;
         let size = tree.size().to_int_size();
         let (w, h) = (size.width(), size.height());
         let mut pixmap = tiny_skia::Pixmap::new(w, h).ok_or(ResearchError::Pixmap(w, h))?;

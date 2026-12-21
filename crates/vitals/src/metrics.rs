@@ -211,17 +211,11 @@ impl Metrics {
     }
 
     /// A count or nanosecond reading as a gauge level.
-    #[allow(clippy::cast_precision_loss, reason = "gauges are f64; readings sit far below 2^53")]
     fn level(n: u64) -> f64 {
         n as f64
     }
 
     /// Whole USDC for a counter; the cast saturates, so a negative or NaN notional counts as 0.
-    #[allow(
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "counters take whole units and the float cast saturates"
-    )]
     fn whole(usdc: f64) -> u64 {
         usdc as u64
     }

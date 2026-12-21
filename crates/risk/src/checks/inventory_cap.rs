@@ -24,7 +24,7 @@ impl RiskCheck for InventoryCap {
             levels.clear();
             return Verdict::Vetoed;
         }
-        let sum: i64 = levels.iter().map(|l| l.qty().mantissa()).sum();
+        let sum = levels.iter().map(|l| l.qty().mantissa()).sum::<i64>();
         if sum <= headroom {
             return Verdict::Passed;
         }

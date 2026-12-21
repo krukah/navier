@@ -22,6 +22,16 @@ pub struct PxxQuote<'ins> {
     raw: f64,
 }
 
+impl<'ins> PxxQuote<'ins> {
+    const fn ins(&self) -> &'ins Instrument {
+        self.ins
+    }
+
+    const fn raw(&self) -> f64 {
+        self.raw
+    }
+}
+
 impl PxxQuote<'_> {
     /// Round to the nearest valid price.
     pub fn nearest(self) -> Result<Pxx, CoreError> {
@@ -48,6 +58,6 @@ impl PxxQuote<'_> {
 
     /// Round under an explicit [`Rounding`] mode.
     pub fn rounding(self, mode: Rounding) -> Result<Pxx, CoreError> {
-        Pxx::round(self.raw, self.ins, mode)
+        Pxx::round(self.raw(), self.ins(), mode)
     }
 }

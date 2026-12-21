@@ -12,18 +12,20 @@ pub struct Universe {
 
 impl Universe {
     /// Build a universe from a validated instrument set.
+    #[must_use]
     pub fn new(instruments: Vec<Instrument>) -> Self {
         Self { instruments }
     }
 
     /// The instruments in the universe, in venue-index order.
+    #[must_use]
     pub fn instruments(&self) -> &[Instrument] {
         &self.instruments
     }
 
     /// The asset id for a coin symbol, if it is in the universe.
     pub fn resolve(&self, coin: &str) -> Option<AssetId> {
-        self.instruments
+        self.instruments()
             .iter()
             .find(|i| i.coin() == coin)
             .map(Instrument::asset)
@@ -31,14 +33,15 @@ impl Universe {
 
     /// The coin symbol for an asset id, if it is in the universe.
     pub fn name(&self, asset: AssetId) -> Option<&str> {
-        self.instruments
+        self.instruments()
             .iter()
             .find(|i| i.asset() == asset)
             .map(Instrument::coin)
     }
 
     /// The coin symbols, for subscribing.
+    #[must_use]
     pub fn coins(&self) -> Vec<String> {
-        self.instruments.iter().map(|i| i.coin().to_string()).collect()
+        self.instruments().iter().map(|i| i.coin().to_string()).collect()
     }
 }

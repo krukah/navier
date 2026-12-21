@@ -14,6 +14,7 @@ pub struct Micro {
 impl Micro {
     /// A table from the per-bin adjustments (low→high imbalance). An empty table yields no
     /// adjustment, so consumers fall back to the weighted-mid stand-in.
+    #[must_use]
     pub fn new(g: Vec<f64>) -> Self {
         Self { g }
     }
@@ -21,23 +22,23 @@ impl Micro {
     /// The fitted adjustment `g(I)` for imbalance `I`, or `None` when the table is empty (no
     /// calibration ⇒ weighted-mid fallback). Binning mirrors the research sweep:
     /// `bin = ⌊I·B⌋` clamped to `B−1`.
+    #[must_use]
     pub fn adjust(&self, imbalance: f64) -> Option<f64> {
-        (!self.g.is_empty()).then(|| self.g[self.bin(imbalance)])
+        (!self.g().is_empty()).then(|| self.g()[self.bin(imbalance)])
     }
 
     /// `⌊I·B⌋` clamped to `[0, B−1]`; a NaN imbalance lands in bin 0.
-    #[allow(
-        clippy::cast_precision_loss,
-        clippy::cast_possible_truncation,
-        clippy::cast_sign_loss,
-        reason = "B is a small table length and the float→index floor is the binning rule"
-    )]
     fn bin(&self, imbalance: f64) -> usize {
-        ((imbalance * self.g.len() as f64) as usize).min(self.g.len() - 1)
+        ((imbalance * self.g().len() as f64) as usize).min(self.g().len() - 1)
     }
 
     /// The number of imbalance bins `B` the table resolves.
+    #[must_use]
     pub fn bins(&self) -> usize {
         self.g.len()
+    }
+
+    const fn g(&self) -> &[f64] {
+        self.g.as_slice()
     }
 }

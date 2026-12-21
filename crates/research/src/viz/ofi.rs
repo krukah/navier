@@ -21,8 +21,8 @@ impl Figure for Ofi {
     }
 
     fn draw(&self, d: &Signals, reveal: f64) -> String {
-        let xa: Vec<f64> = (1..d.len()).map(|i| d.ofi()[i]).collect();
-        let ya: Vec<f64> = (1..d.len()).map(|i| d.mid()[i] - d.mid()[i - 1]).collect();
+        let xa = (1..d.len()).map(|i| d.ofi()[i]).collect::<Vec<f64>>();
+        let ya = (1..d.len()).map(|i| d.mid()[i] - d.mid()[i - 1]).collect::<Vec<f64>>();
         // Symmetric half-extent from the 1/99th percentile, falling back to 1 only when the
         // spread is degenerate (a constant column) — not a floor (axes pin to the data).
         let bound = |a: &[f64]| {

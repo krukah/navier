@@ -39,7 +39,6 @@ impl Rounding {
     }
 
     /// The base-10 exponent of `x`'s leading digit (`x` finite and non-zero).
-    #[allow(clippy::cast_possible_truncation, reason = "log10 of a finite f64 lies within ±400")]
     fn magnitude(x: f64) -> i32 {
         x.abs().log10().floor() as i32
     }

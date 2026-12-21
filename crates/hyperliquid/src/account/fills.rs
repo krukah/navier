@@ -18,21 +18,25 @@ pub struct FillTotals {
 
 impl FillTotals {
     /// Realized (closed) `PnL` summed across fills, USDC.
+    #[must_use]
     pub fn realized_pnl(&self) -> f64 {
         self.realized_pnl
     }
 
     /// Fees paid summed across fills, USDC (signed; a maker rebate is negative).
+    #[must_use]
     pub fn fees(&self) -> f64 {
         self.fees
     }
 
     /// Traded notional (Σ `px·sz`), USDC.
+    #[must_use]
     pub fn notional(&self) -> f64 {
         self.notional
     }
 
     /// Number of fills summed.
+    #[must_use]
     pub fn count(&self) -> u64 {
         self.count
     }
@@ -41,15 +45,13 @@ impl FillTotals {
 impl FillTotals {
     /// Parse a `userFills` response body (a JSON array) into totals.
     pub fn parse(body: &str) -> Result<Self, MetaError> {
-        let raw: Vec<RawFill> = serde_json::from_str(body)?;
-        let mut totals = Self::default();
-        for fill in &raw {
-            totals.realized_pnl += fill.closed_pnl();
-            totals.fees += fill.fee();
-            totals.notional += fill.notional();
-        }
-        totals.count = raw.len() as u64;
-        Ok(totals)
+        let raw = serde_json::from_str::<Vec<RawFill>>(body)?;
+        Ok(Self {
+            realized_pnl: raw.iter().fold(0.0, |sum, fill| sum + fill.closed_pnl()),
+            fees: raw.iter().fold(0.0, |sum, fill| sum + fill.fee()),
+            notional: raw.iter().fold(0.0, |sum, fill| sum + fill.notional()),
+            count: raw.len() as u64,
+        })
     }
 }
 

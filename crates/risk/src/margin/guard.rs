@@ -14,7 +14,10 @@ pub struct MarginGuard<P = MarginBands> {
     policy: P,
 }
 
-impl<P: MarginPolicy> MarginGuard<P> {
+impl<P> MarginGuard<P>
+where
+    P: MarginPolicy,
+{
     /// A guard over an explicit policy.
     pub fn new(policy: P) -> Self {
         Self { policy }
@@ -22,12 +25,16 @@ impl<P: MarginPolicy> MarginGuard<P> {
 
     /// The posture this margin health warrants on its own.
     pub fn assess(&self, margin: AccountMargin) -> Posture {
-        self.policy.assess(margin)
+        self.policy().assess(margin)
     }
 
     /// Escalate `posture` by the margin health — never downgrades (postures are severity-ordered),
     /// so it composes with the connectivity/kill state machine via `max`.
     pub fn escalate(&self, posture: Posture, margin: AccountMargin) -> Posture {
-        posture.max(self.policy.assess(margin))
+        posture.max(self.policy().assess(margin))
+    }
+
+    const fn policy(&self) -> &P {
+        &self.policy
     }
 }

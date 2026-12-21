@@ -15,25 +15,37 @@ pub struct TakerFill {
 
 impl TakerFill {
     /// A resting order on `side` at `price` for `size`.
+    #[must_use]
     pub fn new(side: Side, price: Pxx, size: Qty) -> Self {
         Self {
             level: RestingLevel::new(side, price),
             remaining: size.mantissa(),
         }
     }
+
+    const fn level(&self) -> RestingLevel {
+        self.level
+    }
+
+    const fn remaining_mantissa(&self) -> i64 {
+        self.remaining
+    }
+
+    const fn remaining_mantissa_mut(&mut self) -> &mut i64 {
+        &mut self.remaining
+    }
 }
 
 impl FillModel for TakerFill {
     fn on_trade(&mut self, aggressor: Side, exec: Exec) -> Qty {
-        if self.remaining == 0 || !self.level.reaches(aggressor, exec.price()) {
+        if self.remaining_mantissa() == 0 || !self.level().reaches(aggressor, exec.price()) {
             return Qty::from_mantissa(0);
         }
-        let newly = self.remaining; // fill it all, regardless of traded size or queue
-        self.remaining = 0;
+        let newly = std::mem::take(self.remaining_mantissa_mut()); // fill it all, regardless of traded size or queue
         Qty::from_mantissa(newly)
     }
 
     fn remaining(&self) -> Qty {
-        Qty::from_mantissa(self.remaining)
+        Qty::from_mantissa(self.remaining_mantissa())
     }
 }

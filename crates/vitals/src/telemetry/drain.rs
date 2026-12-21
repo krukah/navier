@@ -44,7 +44,7 @@ impl Drain {
     /// folded this pass. Call frequently so the ring never overflows.
     pub fn collect(&mut self) -> usize {
         let mut n = 0;
-        while let Some(s) = self.rx.pop() {
+        while let Some(s) = self.rx_mut().pop() {
             self.fold(s);
             n += 1;
         }
@@ -53,10 +53,10 @@ impl Drain {
 
     /// Fold a single sample — exposed for tests and for a caller that pops itself.
     pub fn fold(&mut self, s: IterSample) {
-        let _ = self.latency.record(s.dur_ns());
-        let _ = self.batch.record(u64::from(s.batch()));
-        self.ingress_hwm = self.ingress_hwm.max(u64::from(s.ingress_occ()));
-        self.egress_hwm = self.egress_hwm.max(u64::from(s.egress_occ()));
+        let _ = self.latency_mut().record(s.dur_ns());
+        let _ = self.batch_mut().record(u64::from(s.batch()));
+        *self.ingress_hwm_mut() = self.ingress_hwm().max(u64::from(s.ingress_occ()));
+        *self.egress_hwm_mut() = self.egress_hwm().max(u64::from(s.egress_occ()));
     }
 
     /// Publish the current window's latency quantiles, batch mean, and ring high-water marks
@@ -64,25 +64,65 @@ impl Drain {
     /// reflect recent behavior rather than all-time (matches a Prometheus rate window).
     pub fn publish(&mut self) {
         for q in QUANTILES {
-            Metrics::hot_loop_latency(q, self.latency.value_at_quantile(q));
+            Metrics::hot_loop_latency(q, self.latency().value_at_quantile(q));
         }
-        Metrics::batch_size(self.batch.mean());
-        Metrics::ring_occupancy("ingress", self.ingress_hwm);
-        Metrics::ring_occupancy("egress", self.egress_hwm);
+        Metrics::batch_size(self.batch().mean());
+        Metrics::ring_occupancy("ingress", self.ingress_hwm());
+        Metrics::ring_occupancy("egress", self.egress_hwm());
         self.reset_window();
     }
 
     /// Note that the engine dropped a sample on a full ring (counted off the hot path).
     pub fn note_overflow(&mut self) {
-        self.overflows += 1;
+        *self.overflows_mut() += 1;
         Metrics::ring_overflow("telemetry");
     }
 
     fn reset_window(&mut self) {
-        self.latency.reset();
-        self.batch.reset();
-        self.ingress_hwm = 0;
-        self.egress_hwm = 0;
+        self.latency_mut().reset();
+        self.batch_mut().reset();
+        *self.ingress_hwm_mut() = 0;
+        *self.egress_hwm_mut() = 0;
+    }
+
+    const fn batch(&self) -> &Histogram<u64> {
+        &self.batch
+    }
+
+    fn batch_mut(&mut self) -> &mut Histogram<u64> {
+        &mut self.batch
+    }
+
+    const fn egress_hwm(&self) -> u64 {
+        self.egress_hwm
+    }
+
+    fn egress_hwm_mut(&mut self) -> &mut u64 {
+        &mut self.egress_hwm
+    }
+
+    const fn ingress_hwm(&self) -> u64 {
+        self.ingress_hwm
+    }
+
+    fn ingress_hwm_mut(&mut self) -> &mut u64 {
+        &mut self.ingress_hwm
+    }
+
+    const fn latency(&self) -> &Histogram<u64> {
+        &self.latency
+    }
+
+    fn latency_mut(&mut self) -> &mut Histogram<u64> {
+        &mut self.latency
+    }
+
+    fn overflows_mut(&mut self) -> &mut u64 {
+        &mut self.overflows
+    }
+
+    fn rx_mut(&mut self) -> &mut SampleRx {
+        &mut self.rx
     }
 }
 
@@ -100,8 +140,8 @@ mod tests {
         for ns in 1..=1000u64 {
             drain.fold(IterSample::lasting(ns, 1, 0, 0));
         }
-        let p50 = drain.latency.value_at_quantile(0.5);
-        let p99 = drain.latency.value_at_quantile(0.99);
+        let p50 = drain.latency().value_at_quantile(0.5);
+        let p99 = drain.latency().value_at_quantile(0.99);
         assert!((480..=520).contains(&p50), "p50 was {p50}");
         assert!((985..=1000).contains(&p99), "p99 was {p99}");
     }
@@ -113,8 +153,8 @@ mod tests {
         drain.fold(IterSample::lasting(10, 1, 5, 2));
         drain.fold(IterSample::lasting(10, 1, 3, 9));
         drain.fold(IterSample::lasting(10, 1, 8, 1));
-        assert_eq!(drain.ingress_hwm, 8);
-        assert_eq!(drain.egress_hwm, 9);
+        assert_eq!(drain.ingress_hwm(), 8);
+        assert_eq!(drain.egress_hwm(), 9);
     }
 
     #[test]
@@ -123,8 +163,8 @@ mod tests {
         let mut drain = Drain::new(rx);
         drain.fold(IterSample::lasting(500, 4, 7, 7));
         drain.publish();
-        assert_eq!(drain.ingress_hwm, 0);
-        assert_eq!(drain.egress_hwm, 0);
-        assert_eq!(drain.latency.len(), 0);
+        assert_eq!(drain.ingress_hwm(), 0);
+        assert_eq!(drain.egress_hwm(), 0);
+        assert_eq!(drain.latency().len(), 0);
     }
 }

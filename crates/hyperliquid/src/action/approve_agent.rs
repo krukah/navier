@@ -48,15 +48,34 @@ impl ApproveAgent {
             )
             .as_slice(),
         );
-        buf.extend_from_slice(keccak256(self.chain.as_bytes()).as_slice());
-        buf.extend_from_slice(AbiWord::address(self.agent).as_bytes());
-        buf.extend_from_slice(keccak256(self.agent_name.as_bytes()).as_slice());
-        buf.extend_from_slice(AbiWord::uint(self.nonce).as_bytes());
+        buf.extend_from_slice(keccak256(self.chain().as_bytes()).as_slice());
+        buf.extend_from_slice(AbiWord::address(self.agent()).as_bytes());
+        buf.extend_from_slice(keccak256(self.agent_name().as_bytes()).as_slice());
+        buf.extend_from_slice(AbiWord::uint(self.nonce()).as_bytes());
         keccak256(buf)
     }
 
     /// Serialize an address as lowercase 0x-hex (HL wire convention, HYPERLIQUID §4.1).
-    fn lowercase_hex<S: Serializer>(address: &Address, serializer: S) -> Result<S::Ok, S::Error> {
+    fn lowercase_hex<S>(address: &Address, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
         serializer.serialize_str(&format!("{address:#x}"))
+    }
+
+    const fn agent(&self) -> Address {
+        self.agent
+    }
+
+    const fn agent_name(&self) -> &str {
+        self.agent_name.as_str()
+    }
+
+    const fn chain(&self) -> &'static str {
+        self.chain
+    }
+
+    const fn nonce(&self) -> u64 {
+        self.nonce
     }
 }

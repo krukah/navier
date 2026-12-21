@@ -13,7 +13,15 @@ pub(crate) struct Windows {
 impl Windows {
     pub(crate) fn apply(&self, config: SubstrateConfig) -> SubstrateConfig {
         config
-            .with_vpin_window(self.vpin_buckets)
-            .with_ofi_window(self.ofi_window_secs * Calibration::NS_PER_SEC)
+            .with_vpin_window(self.vpin_buckets())
+            .with_ofi_window(self.ofi_window_secs() * Calibration::NS_PER_SEC)
+    }
+
+    const fn ofi_window_secs(&self) -> u64 {
+        self.ofi_window_secs
+    }
+
+    const fn vpin_buckets(&self) -> u8 {
+        self.vpin_buckets
     }
 }

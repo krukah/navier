@@ -49,13 +49,13 @@ where
         for intent in intents.iter().filter(|i| i.side() == side) {
             by_price.entry(intent.price().mantissa()).or_default().push(*intent);
         }
-        let mut levels: Vec<TargetLevel> = by_price
+        let mut levels = by_price
             .into_iter()
             .map(|(px, group)| {
-                let (size, reduce) = self.policy.resolve(&group);
+                let (size, reduce) = self.policy().resolve(&group);
                 TargetLevel::new(Pxx::from_mantissa(px), size, reduce)
             })
-            .collect();
+            .collect::<Vec<TargetLevel>>();
         // Best-first: bids descending by price, asks ascending (BTreeMap gave ascending).
         if side == Side::Bid {
             levels.reverse();
@@ -84,6 +84,10 @@ where
             }
         }
         (bids.into(), asks.into())
+    }
+
+    const fn policy(&self) -> &P {
+        &self.policy
     }
 }
 

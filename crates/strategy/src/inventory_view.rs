@@ -16,12 +16,13 @@ pub struct InventoryView<'a> {
 
 impl<'a> InventoryView<'a> {
     /// Assemble the view over the engine's `inventories` buffer (indexed by `AssetId`).
+    #[must_use]
     pub fn new(inventories: &'a [Inventory]) -> Self {
         Self { inventories }
     }
 
     fn get(&self, asset: AssetId) -> Option<&Inventory> {
-        self.inventories.get(asset.index() as usize)
+        self.inventories().get(asset.index() as usize)
     }
 
     /// The actual signed position for `asset` — zero if the asset is outside the buffer.
@@ -32,5 +33,9 @@ impl<'a> InventoryView<'a> {
     /// The average entry price for `asset`, or `None` when flat / out of range.
     pub fn basis(&self, asset: AssetId) -> Option<Pxx> {
         self.get(asset).and_then(Inventory::basis)
+    }
+
+    const fn inventories(&self) -> &'a [Inventory] {
+        self.inventories
     }
 }

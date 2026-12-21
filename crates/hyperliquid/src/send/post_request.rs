@@ -17,6 +17,7 @@ pub struct PostRequest {
 
 impl PostRequest {
     /// Wrap a signed action for the WS `post` channel under correlation `id`.
+    #[must_use]
     pub fn new(id: u64, action: ExchangeRequest) -> Self {
         Self {
             method: "post",

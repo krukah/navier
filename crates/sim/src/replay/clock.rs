@@ -14,6 +14,7 @@ pub struct VirtualClock(Rc<Cell<u64>>);
 
 impl VirtualClock {
     /// A virtual clock anchored at `start` (typically the segment header's monotonic anchor).
+    #[must_use]
     pub fn new(start: MonoInstant) -> Self {
         Self(Rc::new(Cell::new(start.nanos())))
     }

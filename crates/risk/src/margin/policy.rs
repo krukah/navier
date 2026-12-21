@@ -24,8 +24,21 @@ pub struct MarginBands {
 
 impl MarginBands {
     /// Bands at the given maintenance-ratio thresholds.
+    #[must_use]
     pub fn new(widen: f64, halt: f64, kill: f64) -> Self {
         Self { widen, halt, kill }
+    }
+
+    const fn halt(self) -> f64 {
+        self.halt
+    }
+
+    const fn kill(self) -> f64 {
+        self.kill
+    }
+
+    const fn widen(self) -> f64 {
+        self.widen
     }
 }
 
@@ -40,11 +53,11 @@ impl Default for MarginBands {
 impl MarginPolicy for MarginBands {
     fn assess(&self, margin: AccountMargin) -> Posture {
         let r = margin.ratio();
-        if r >= self.kill {
+        if r >= self.kill() {
             Posture::Kill
-        } else if r >= self.halt {
+        } else if r >= self.halt() {
             Posture::Halt
-        } else if r >= self.widen {
+        } else if r >= self.widen() {
             Posture::Widen
         } else {
             Posture::Normal

@@ -21,21 +21,25 @@ impl Position {
     }
 
     /// The instrument symbol (e.g. `"ETH"`).
+    #[must_use]
     pub fn coin(&self) -> &str {
         &self.coin
     }
 
     /// Signed position size — positive long, negative short.
+    #[must_use]
     pub fn szi(&self) -> f64 {
         self.szi
     }
 
     /// Average entry price.
+    #[must_use]
     pub fn entry_px(&self) -> f64 {
         self.entry_px
     }
 
     /// Unrealized `PnL` in USDC.
+    #[must_use]
     pub fn upnl(&self) -> f64 {
         self.upnl
     }

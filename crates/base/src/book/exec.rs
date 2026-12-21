@@ -15,16 +15,19 @@ pub struct Exec {
 
 impl Exec {
     /// An execution/order line at `price` for `qty`.
+    #[must_use]
     pub const fn new(price: Pxx, qty: Qty) -> Self {
         Self { price, qty }
     }
 
     /// The price.
+    #[must_use]
     pub const fn price(self) -> Pxx {
         self.price
     }
 
     /// The size.
+    #[must_use]
     pub const fn qty(self) -> Qty {
         self.qty
     }

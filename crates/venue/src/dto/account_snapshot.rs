@@ -11,11 +11,13 @@ pub struct AccountSnapshot {
 
 impl AccountSnapshot {
     /// A snapshot of the orders the venue believes are live.
+    #[must_use]
     pub fn new(resting: Vec<(Cloid, AssetId)>) -> Self {
         Self { resting }
     }
 
     /// Resting orders the venue believes are live, by client order id.
+    #[must_use]
     pub fn resting(&self) -> &[(Cloid, AssetId)] {
         &self.resting
     }

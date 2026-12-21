@@ -11,7 +11,6 @@ pub(super) struct Fx;
 impl Fx {
     pub(super) const BTC: AssetId = AssetId::new(0);
 
-    #[allow(clippy::cast_possible_truncation, reason = "test literals in whole units sit well inside i64")]
     fn mantissa(units: f64) -> i64 {
         (units * 1e8).round() as i64
     }

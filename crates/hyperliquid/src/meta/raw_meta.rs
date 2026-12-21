@@ -23,12 +23,15 @@ impl RawMeta {
     /// The instruments, asset id = position in the universe. Each `marginTableId` resolves into the
     /// shared `marginTables`; absent tiers leave the instrument with its flat `maxLeverage`.
     fn instruments(self) -> Vec<Instrument> {
-        let tiers: HashMap<u32, Vec<MarginTier>> = self
-            .margin_tables
+        let Self {
+            universe,
+            margin_tables,
+        } = self;
+        let tiers = margin_tables
             .into_iter()
             .map(|(id, table)| (id, table.tiers()))
-            .collect();
-        self.universe
+            .collect::<HashMap<u32, Vec<MarginTier>>>();
+        universe
             .into_iter()
             .enumerate()
             .map(|(i, a)| {

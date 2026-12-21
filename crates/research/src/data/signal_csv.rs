@@ -29,7 +29,7 @@ impl SignalCsv {
 
     /// The index of `column` in the header row.
     pub(crate) fn column(&self, column: SignalColumn) -> Result<usize, ResearchError> {
-        self.head
+        self.head()
             .iter()
             .position(|h| h == column.header())
             .ok_or(ResearchError::MissingColumn(column))
@@ -38,5 +38,9 @@ impl SignalCsv {
     /// The data rows, after the header.
     pub(crate) fn records(&mut self) -> StringRecordsIter<'_, File> {
         self.rdr.records()
+    }
+
+    const fn head(&self) -> &StringRecord {
+        &self.head
     }
 }

@@ -21,6 +21,10 @@ impl DeadMan {
     }
 
     pub(crate) fn refresh(&self) -> Duration {
-        Duration::from_secs(self.refresh_secs)
+        Duration::from_secs(self.refresh_secs())
+    }
+
+    const fn refresh_secs(&self) -> u64 {
+        self.refresh_secs
     }
 }

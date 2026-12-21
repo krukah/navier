@@ -14,16 +14,32 @@ pub(crate) struct RawFill {
 impl RawFill {
     /// Traded notional `px·sz`, `0` for an unparseable field.
     pub(crate) fn notional(&self) -> f64 {
-        self.px.parse().unwrap_or(0.0) * self.sz.parse().unwrap_or(0.0)
+        self.px().parse().unwrap_or(0.0) * self.sz().parse().unwrap_or(0.0)
     }
 
     /// The fee, `0` when unparseable.
     pub(crate) fn fee(&self) -> f64 {
-        self.fee.parse().unwrap_or(0.0)
+        self.fee_text().parse().unwrap_or(0.0)
     }
 
     /// The realized `PnL`, `0` when unparseable or absent.
     pub(crate) fn closed_pnl(&self) -> f64 {
-        self.closed_pnl.parse().unwrap_or(0.0)
+        self.closed_pnl_text().parse().unwrap_or(0.0)
+    }
+
+    const fn fee_text(&self) -> &str {
+        self.fee.as_str()
+    }
+
+    const fn closed_pnl_text(&self) -> &str {
+        self.closed_pnl.as_str()
+    }
+
+    const fn px(&self) -> &str {
+        self.px.as_str()
+    }
+
+    const fn sz(&self) -> &str {
+        self.sz.as_str()
     }
 }

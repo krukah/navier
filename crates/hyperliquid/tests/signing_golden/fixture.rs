@@ -23,8 +23,8 @@ impl Fixture {
 
     /// Rebuild each named vector's action and check it against the SDK's hash and signatures.
     pub(crate) fn check(&self) {
-        let key = self.key.as_str();
-        for vector in &self.vectors {
+        let key = self.key();
+        for vector in self.vectors() {
             match vector.name() {
                 "dummy" => vector.check(key, &Dummy::new(100_000_000_000)),
                 "order_gtc_eth" => vector.check(key, &Self::order(1, true, "100", "100", Tif::Gtc, None)),
@@ -73,5 +73,13 @@ impl Fixture {
 
     fn order(asset: u32, is_buy: bool, px: &str, sz: &str, tif: Tif, cloid: Option<&str>) -> L1Action {
         L1Action::Order(OrderAction::new(vec![Self::wire(asset, is_buy, px, sz, tif, cloid)]))
+    }
+
+    const fn key(&self) -> &str {
+        self.key.as_str()
+    }
+
+    const fn vectors(&self) -> &[Vector] {
+        self.vectors.as_slice()
     }
 }

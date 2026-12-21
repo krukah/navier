@@ -14,6 +14,7 @@ pub enum Network {
 
 impl Network {
     /// The phantom-agent `source`: `"a"` mainnet, `"b"` testnet (HYPERLIQUID §4.1).
+    #[must_use]
     pub fn source(self) -> &'static str {
         match self {
             Self::Mainnet => "a",
@@ -22,6 +23,7 @@ impl Network {
     }
 
     /// The user-signed `hyperliquidChain`: `"Mainnet"`/`"Testnet"` (HYPERLIQUID §4.2).
+    #[must_use]
     pub fn chain(self) -> &'static str {
         match self {
             Self::Mainnet => "Mainnet",
@@ -30,6 +32,7 @@ impl Network {
     }
 
     /// The REST base URL (HYPERLIQUID §0). `info`/`exchange` are paths under it.
+    #[must_use]
     pub fn rest_url(self) -> &'static str {
         match self {
             Self::Mainnet => "https://api.hyperliquid.xyz",
@@ -38,6 +41,7 @@ impl Network {
     }
 
     /// The WebSocket URL (HYPERLIQUID §0) — market-data subs and the outbound `post` channel.
+    #[must_use]
     pub fn ws_url(self) -> &'static str {
         match self {
             Self::Mainnet => "wss://api.hyperliquid.xyz/ws",

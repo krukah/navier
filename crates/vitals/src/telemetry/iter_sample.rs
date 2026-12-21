@@ -15,6 +15,7 @@ pub struct IterSample {
 impl IterSample {
     /// A sample from the iteration's start/end instants and ring readings. The duration
     /// saturates at zero, so a clock that appears to go backwards never panics.
+    #[must_use]
     pub fn new(start: MonoInstant, end: MonoInstant, batch: u16, ingress_occ: u16, egress_occ: u16) -> Self {
         Self {
             dur_ns: end.saturating_nanos_since(start),
@@ -25,19 +26,23 @@ impl IterSample {
     }
 
     /// Iteration wall time in nanoseconds.
+    #[must_use]
     pub fn dur_ns(self) -> u64 {
         self.dur_ns
     }
 
     /// Events drained from the ingress ring this iteration.
+    #[must_use]
     pub fn batch(self) -> u16 {
         self.batch
     }
 
+    #[must_use]
     pub fn ingress_occ(self) -> u16 {
         self.ingress_occ
     }
 
+    #[must_use]
     pub fn egress_occ(self) -> u16 {
         self.egress_occ
     }

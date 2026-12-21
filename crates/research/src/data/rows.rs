@@ -65,24 +65,24 @@ impl Rows {
             Record::Snapshot(x) => x.stamps(),
             Record::Ctx(c) => c.stamps(),
         };
-        self.asset.push(Self::asset_name(asset, symbols));
-        self.dt.push(Self::dt_utc(s.wall().millis()));
-        self.mono.push(s.mono().nanos());
-        self.wall.push(s.wall().millis());
-        self.venue.push(s.venue().map(base::WallMs::millis));
+        self.asset_mut().push(Self::asset_name(asset, symbols));
+        self.dt_mut().push(Self::dt_utc(s.wall().millis()));
+        self.mono_mut().push(s.mono().nanos());
+        self.wall_mut().push(s.wall().millis());
+        self.venue_mut().push(s.venue().map(base::WallMs::millis));
     }
 
     /// Build a frame from the base columns plus the stream's own, or `None` if no rows.
     fn frame(self, mut cols: Vec<Column>) -> Result<Option<DataFrame>, ResearchError> {
-        if self.asset.is_empty() {
+        if self.asset().is_empty() {
             return Ok(None);
         }
         let mut all = vec![
-            Column::new("asset".into(), self.asset),
-            Column::new("dt".into(), self.dt),
-            Column::new("mono".into(), self.mono),
-            Column::new("wall".into(), self.wall),
-            Column::new("venue".into(), self.venue),
+            Column::new("asset".into(), self.asset()),
+            Column::new("dt".into(), self.dt()),
+            Column::new("mono".into(), self.mono()),
+            Column::new("wall".into(), self.wall()),
+            Column::new("venue".into(), self.venue()),
         ];
         all.append(&mut cols);
         Ok(Some(DataFrame::new(all)?))
@@ -167,5 +167,45 @@ impl Rows {
             Column::new("px".into(), px),
             Column::new("sz".into(), sz),
         ])
+    }
+
+    const fn asset(&self) -> &[String] {
+        self.asset.as_slice()
+    }
+
+    fn asset_mut(&mut self) -> &mut Vec<String> {
+        &mut self.asset
+    }
+
+    const fn dt(&self) -> &[String] {
+        self.dt.as_slice()
+    }
+
+    fn dt_mut(&mut self) -> &mut Vec<String> {
+        &mut self.dt
+    }
+
+    const fn mono(&self) -> &[u64] {
+        self.mono.as_slice()
+    }
+
+    fn mono_mut(&mut self) -> &mut Vec<u64> {
+        &mut self.mono
+    }
+
+    const fn venue(&self) -> &[Option<u64>] {
+        self.venue.as_slice()
+    }
+
+    fn venue_mut(&mut self) -> &mut Vec<Option<u64>> {
+        &mut self.venue
+    }
+
+    const fn wall(&self) -> &[u64] {
+        self.wall.as_slice()
+    }
+
+    fn wall_mut(&mut self) -> &mut Vec<u64> {
+        &mut self.wall
     }
 }

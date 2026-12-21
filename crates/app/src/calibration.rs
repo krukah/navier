@@ -65,23 +65,43 @@ impl Calibration {
     /// the per-asset VPIN buckets and microprice tables resolved through `universe`.
     pub(crate) fn to_substrate_config(&self, universe: &Universe) -> SubstrateConfig {
         let mut config = SubstrateConfig::default();
-        if let Some(m) = &self.multi_level {
+        if let Some(m) = self.multi_level() {
             config = m.apply(config);
         }
-        if let Some(h) = &self.sigma_halflife_secs {
+        if let Some(h) = self.sigma_halflife_secs() {
             config = h.apply(config);
         }
-        if let Some(w) = &self.windows {
+        if let Some(w) = self.windows() {
             config = w.apply(config);
         }
-        for (coin, usd) in &self.vpin_bucket_usd {
+        for (coin, usd) in self.vpin_bucket_usd() {
             if let Some(asset) = universe.resolve(coin) {
                 config = config.with_vpin_bucket(asset, Self::bucket(*usd));
             }
         }
-        if let Some(m) = &self.microprice {
+        if let Some(m) = self.microprice() {
             config = m.apply(config, universe);
         }
         config
+    }
+
+    const fn microprice(&self) -> Option<&Microprice> {
+        self.microprice.as_ref()
+    }
+
+    const fn multi_level(&self) -> Option<&MultiLevel> {
+        self.multi_level.as_ref()
+    }
+
+    const fn sigma_halflife_secs(&self) -> Option<&SigmaHalflives> {
+        self.sigma_halflife_secs.as_ref()
+    }
+
+    const fn vpin_bucket_usd(&self) -> &BTreeMap<String, i64> {
+        &self.vpin_bucket_usd
+    }
+
+    const fn windows(&self) -> Option<&Windows> {
+        self.windows.as_ref()
     }
 }

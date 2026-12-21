@@ -10,6 +10,14 @@ pub(crate) struct MarginCfg {
 
 impl MarginCfg {
     pub(crate) fn margin(&self) -> (bool, u32) {
-        (self.cross, self.leverage)
+        (self.cross(), self.leverage())
+    }
+
+    const fn cross(&self) -> bool {
+        self.cross
+    }
+
+    const fn leverage(&self) -> u32 {
+        self.leverage
     }
 }

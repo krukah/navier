@@ -78,32 +78,32 @@ impl ActionSender {
     /// is gated on the inflight cap, so a full window pauses sending — not the engine — until
     /// responses free slots (HYPERLIQUID §3.3).
     async fn session(&mut self) -> Result<(), VenueError> {
-        let (mut ws, _) = tokio_tungstenite::connect_async(self.network.ws_url())
+        let (mut ws, _) = tokio_tungstenite::connect_async(self.network().ws_url())
             .await
             .map_err(|e| VenueError::Transport(e.into()))?;
         vitals::Metrics::ws_connect();
         // A fresh socket has no inflight posts — old id↔cloid correlations are lost with it.
-        self.inflight = 0;
-        self.inflight_cloids.clear();
+        *self.inflight_mut() = 0;
+        self.inflight_cloids_mut().clear();
         let mut ping = interval(PING_PERIOD);
         loop {
             tokio::select! {
-                request = self.egress.recv(), if self.inflight < MAX_INFLIGHT => match request {
+                request = self.egress_mut().recv(), if self.inflight() < MAX_INFLIGHT => match request {
                     Some(request) => {
-                        let id = self.next_id;
+                        let id = self.next_id();
                         ws.send(Message::Text(PostRequest::frame(id, &request)))
                             .await
                             .map_err(|e| VenueError::Transport(e.into()))?;
-                        self.inflight_cloids.insert(id, request.cloids().to_vec());
-                        self.next_id += 1;
-                        self.inflight += 1;
+                        self.inflight_cloids_mut().insert(id, request.cloids().to_vec());
+                        *self.next_id_mut() += 1;
+                        *self.inflight_mut() += 1;
                         tracing::debug!(id, "post sent");
                     }
                     None => return Ok(()),
                 },
                 message = ws.next() => match message {
                     Some(Ok(Message::Text(text))) => {
-                        self.inflight = self.inflight.saturating_sub(1);
+                        *self.inflight_mut() = self.inflight().saturating_sub(1);
                         self.handle_response(&text);
                     }
                     Some(Ok(_)) => {}
@@ -123,8 +123,8 @@ impl ActionSender {
     /// unhealthy (HYPERLIQUID §3.3). Returns the venue's response body.
     pub async fn submit_rest(&self, request: &ExchangeRequest) -> Result<String, VenueError> {
         let response = self
-            .rest
-            .post(format!("{}/exchange", self.network.rest_url()))
+            .rest()
+            .post(format!("{}/exchange", self.network().rest_url()))
             .json(request)
             .send()
             .await
@@ -138,7 +138,9 @@ impl ActionSender {
     /// recorded when the action was sent; statuses align with the orders in wire order.
     fn handle_response(&mut self, text: &str) {
         let (id, outcomes) = Outcome::parse_response(text);
-        let cloids = id.and_then(|i| self.inflight_cloids.remove(&i)).unwrap_or_default();
+        let cloids = id
+            .and_then(|i| self.inflight_cloids_mut().remove(&i))
+            .unwrap_or_default();
         if outcomes.is_empty() {
             tracing::debug!(?id, frame = %text, "post response (unclassified)");
             return;
@@ -154,12 +156,48 @@ impl ActionSender {
                     vitals::Metrics::order_rejected();
                     if let Some(cloid) = cloids.get(i).copied() {
                         tracing::warn!(?id, %reason, ?cloid, "venue rejected order");
-                        (self.on_reject)(cloid);
+                        (self.on_reject_mut())(cloid);
                     } else {
                         tracing::warn!(?id, %reason, "venue rejected order");
                     }
                 }
             }
         }
+    }
+
+    fn egress_mut(&mut self) -> &mut Receiver<ExchangeRequest> {
+        &mut self.egress
+    }
+
+    const fn inflight(&self) -> u32 {
+        self.inflight
+    }
+
+    fn inflight_mut(&mut self) -> &mut u32 {
+        &mut self.inflight
+    }
+
+    fn inflight_cloids_mut(&mut self) -> &mut HashMap<u64, Vec<Cloid>> {
+        &mut self.inflight_cloids
+    }
+
+    const fn network(&self) -> Network {
+        self.network
+    }
+
+    const fn next_id(&self) -> u64 {
+        self.next_id
+    }
+
+    fn next_id_mut(&mut self) -> &mut u64 {
+        &mut self.next_id
+    }
+
+    fn on_reject_mut(&mut self) -> &mut Box<dyn FnMut(Cloid) + Send> {
+        &mut self.on_reject
+    }
+
+    const fn rest(&self) -> &reqwest::Client {
+        &self.rest
     }
 }

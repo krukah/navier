@@ -17,8 +17,8 @@ impl<'a> Reader<'a> {
     }
 
     fn take<const N: usize>(&mut self) -> Option<[u8; N]> {
-        let out = self.bytes.get(self.at..self.at + N)?.try_into().ok()?;
-        self.at += N;
+        let out = self.bytes().get(self.at()..self.at() + N)?.try_into().ok()?;
+        *self.at_mut() += N;
         Some(out)
     }
 
@@ -93,5 +93,17 @@ impl<'a> Reader<'a> {
         let present = self.bool()?;
         let venue = WallMs::new(self.u64()?);
         Some(Stamps::new(mono, wall, present.then_some(venue)))
+    }
+
+    const fn at(&self) -> usize {
+        self.at
+    }
+
+    fn at_mut(&mut self) -> &mut usize {
+        &mut self.at
+    }
+
+    const fn bytes(&self) -> &'a [u8] {
+        self.bytes
     }
 }

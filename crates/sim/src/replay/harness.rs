@@ -16,6 +16,24 @@ pub struct Replay<W = ExpDecay, C = Normal, E = EwmaVol> {
     fold: SnapshotFold,
 }
 
+impl<W, C, E> Replay<W, C, E> {
+    const fn fold(&self) -> SnapshotFold {
+        self.fold
+    }
+
+    fn fold_mut(&mut self) -> &mut SnapshotFold {
+        &mut self.fold
+    }
+
+    const fn substrate(&self) -> &Substrate<W, C, E> {
+        &self.substrate
+    }
+
+    fn substrate_mut(&mut self) -> &mut Substrate<W, C, E> {
+        &mut self.substrate
+    }
+}
+
 impl Default for Replay<ExpDecay, Normal, EwmaVol> {
     fn default() -> Self {
         Self::new()
@@ -24,12 +42,14 @@ impl Default for Replay<ExpDecay, Normal, EwmaVol> {
 
 impl Replay<ExpDecay, Normal, EwmaVol> {
     /// A harness with the default signal config and policy families.
+    #[must_use]
     pub fn new() -> Self {
         Self::with_config(SubstrateConfig::default())
     }
 
     /// A harness with an explicit signal config (windows, weights, half-lives),
     /// over the default policy families.
+    #[must_use]
     pub fn with_config(config: SubstrateConfig) -> Self {
         Self {
             substrate: Substrate::new(config),
@@ -57,7 +77,7 @@ where
     /// [`SnapshotFold::Update`] for a snapshot-stream source.
     #[must_use]
     pub fn fold_snapshots(mut self, fold: SnapshotFold) -> Self {
-        self.fold = fold;
+        *self.fold_mut() = fold;
         self
     }
 
@@ -66,15 +86,18 @@ where
     pub fn observe(&mut self, event: &MarketEvent) -> FeatureRow {
         let (asset, t) = event.key();
         match event {
-            MarketEvent::L2Snapshot { bids, asks, .. } => match self.fold {
-                SnapshotFold::Reseed => self.substrate.apply_snapshot(asset, bids, asks, t),
-                SnapshotFold::Update => self.substrate.apply_book(asset, bids, asks, t),
+            MarketEvent::L2Snapshot { bids, asks, .. } => match self.fold() {
+                SnapshotFold::Reseed => self.substrate_mut().apply_snapshot(asset, bids, asks, t),
+                SnapshotFold::Update => self.substrate_mut().apply_book(asset, bids, asks, t),
             },
-            MarketEvent::Bbo { bid, ask, .. } => self.substrate.apply_bbo(asset, *bid, *ask, t),
-            MarketEvent::Trade { trade, .. } => self.substrate.apply_trade(asset, trade.aggressor(), trade.exec(), t),
+            MarketEvent::Bbo { bid, ask, .. } => self.substrate_mut().apply_bbo(asset, *bid, *ask, t),
+            MarketEvent::Trade { trade, .. } => {
+                self.substrate_mut()
+                    .apply_trade(asset, trade.aggressor(), trade.exec(), t);
+            }
             MarketEvent::FundingCtx {
                 oracle, mark, funding, ..
-            } => self.substrate.apply_funding(asset, *oracle, *mark, *funding),
+            } => self.substrate_mut().apply_funding(asset, *oracle, *mark, *funding),
             MarketEvent::OwnOrderUpdate { .. } | MarketEvent::OwnFill { .. } => {}
         }
         self.row(asset, t)
@@ -82,11 +105,11 @@ where
 
     /// Materialize the substrate at time `t` and project the row for `asset`.
     fn row(&mut self, asset: AssetId, t: MonoInstant) -> FeatureRow {
-        let (fair, features) = self.substrate.materialize(t);
+        let (fair, features) = self.substrate_mut().materialize(t);
         let i = asset.index() as usize;
         let f = fair.get(i).copied().unwrap_or_else(|| Fair::from_book(&Book::new()));
         let d = features.get(i).copied().unwrap_or_default();
-        let touch = self.substrate.book(asset);
+        let touch = self.substrate().book(asset);
         FeatureRow::new(
             t,
             asset,

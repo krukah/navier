@@ -46,10 +46,10 @@ impl Series {
             let s = cols
                 .entry(rec.get(ai).unwrap_or_default().to_string())
                 .or_insert_with(Self::new);
-            s.t.push(rec.get(ti).unwrap_or_default().parse().unwrap_or(0));
-            s.mid.push(mid);
-            s.imb.push(imb);
-            s.gsub.push(micro - mid);
+            s.t_mut().push(rec.get(ti).unwrap_or_default().parse().unwrap_or(0));
+            s.mid_mut().push(mid);
+            s.imb_mut().push(imb);
+            s.gsub_mut().push(micro - mid);
         }
         Ok(cols)
     }
@@ -61,8 +61,9 @@ impl Series {
 
     /// Forward-drift sweep of this series at `horizons_ns`: the shared binning the calibration
     /// `g(I)` fit and this validation report both read, so the two bucket identically.
+    #[must_use]
     pub fn sweep(&self, horizons_ns: &[i64]) -> Sweep {
-        Sweep::new(&self.t, &self.mid, &self.imb, &self.gsub, horizons_ns)
+        Sweep::new(self.t(), self.mid(), self.imb(), self.gsub(), horizons_ns)
     }
 
     fn new() -> Self {
@@ -90,16 +91,19 @@ impl Series {
 
     /// Per-asset forward-drift report: each imbalance bin's mean `g_sub` + mean `ΔM` per horizon,
     /// plus the shape correlation and the scale ratio of `ΔM(long)` against `g_sub`.
+    #[must_use]
     pub fn report(cols: &BTreeMap<String, Self>) -> Value {
-        let horizons_ns: Vec<i64> = HORIZONS_S.iter().map(|s| s * NS_PER_SEC).collect();
+        let horizons_ns = HORIZONS_S.iter().map(|s| s * NS_PER_SEC).collect::<Vec<i64>>();
         let last = horizons_ns.len() - 1;
-        let out: Map<String, Value> = cols
+        let out = cols
             .iter()
             .map(|(asset, s)| {
                 let fit = s.sweep(&horizons_ns);
-                let bins: Vec<Value> = (0..N_BINS)
+                let bins = (0..N_BINS)
                     .map(|b| {
-                        let dm: Vec<Option<f64>> = (0..horizons_ns.len()).map(|h| fit.dm_mean(h, b)).collect();
+                        let dm = (0..horizons_ns.len())
+                            .map(|h| fit.dm_mean(h, b))
+                            .collect::<Vec<Option<f64>>>();
                         json!({
                             "imbalance": ((b.real() + 0.5) / N_BINS.real()).round_to(3),
                             "g_sub": fit.g_sub_mean(b),
@@ -107,7 +111,7 @@ impl Series {
                             "n": fit.count(b),
                         })
                     })
-                    .collect();
+                    .collect::<Vec<Value>>();
                 let (mut gsv, mut dlv) = (Vec::new(), Vec::new());
                 for b in 0..N_BINS {
                     if let (Some(g), Some(d)) = (fit.g_sub_mean(b), fit.dm_mean(last, b)) {
@@ -115,12 +119,12 @@ impl Series {
                         dlv.push(d);
                     }
                 }
-                let ratios: Vec<f64> = gsv
+                let ratios = gsv
                     .iter()
                     .zip(&dlv)
                     .filter(|(g, _)| g.abs() > 1e-9)
                     .map(|(g, d)| d / g)
-                    .collect();
+                    .collect::<Vec<f64>>();
                 let scale =
                     (!ratios.is_empty()).then(|| (ratios.iter().sum::<f64>() / ratios.len().real()).round_to(3));
                 let v = json!({
@@ -130,8 +134,40 @@ impl Series {
                 });
                 (asset.clone(), v)
             })
-            .collect();
+            .collect::<Map<String, Value>>();
         Value::Object(out)
+    }
+
+    const fn gsub(&self) -> &[f64] {
+        self.gsub.as_slice()
+    }
+
+    const fn imb(&self) -> &[f64] {
+        self.imb.as_slice()
+    }
+
+    const fn mid(&self) -> &[f64] {
+        self.mid.as_slice()
+    }
+
+    const fn t(&self) -> &[i64] {
+        self.t.as_slice()
+    }
+
+    fn t_mut(&mut self) -> &mut Vec<i64> {
+        &mut self.t
+    }
+
+    fn mid_mut(&mut self) -> &mut Vec<f64> {
+        &mut self.mid
+    }
+
+    fn imb_mut(&mut self) -> &mut Vec<f64> {
+        &mut self.imb
+    }
+
+    fn gsub_mut(&mut self) -> &mut Vec<f64> {
+        &mut self.gsub
     }
 }
 

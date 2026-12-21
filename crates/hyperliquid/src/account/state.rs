@@ -1,5 +1,5 @@
 use crate::Info;
-use crate::account::{AccountPosition, RawState};
+use crate::account::{AccountPosition, RawMargin, RawState};
 use crate::errors::MetaError;
 
 /// Account margin summary plus open positions.
@@ -14,50 +14,58 @@ pub struct AccountState {
 
 impl AccountState {
     /// Total account value in USDC (margin + uPnL).
+    #[must_use]
     pub fn account_value(&self) -> f64 {
         self.account_value
     }
 
     /// Withdrawable margin in USDC.
+    #[must_use]
     pub fn withdrawable(&self) -> f64 {
         self.withdrawable
     }
 
     /// Cross maintenance margin currently used (USDC) — the floor account value may not cross.
+    #[must_use]
     pub fn maintenance_margin(&self) -> f64 {
         self.maintenance_margin
     }
 
     /// Total initial margin currently committed across positions (USDC).
+    #[must_use]
     pub fn total_margin_used(&self) -> f64 {
         self.total_margin_used
     }
 
     /// Total position notional across the book (USDC).
+    #[must_use]
     pub fn total_ntl_pos(&self) -> f64 {
         self.total_ntl_pos
     }
 
     /// The open positions.
+    #[must_use]
     pub fn positions(&self) -> &[AccountPosition] {
         &self.positions
     }
 
     /// Maintenance-margin health: `maintenance_margin / account_value`. Liquidation territory at
     /// `1.0`; the single number to watch. `0` when account value is zero.
+    #[must_use]
     pub fn margin_ratio(&self) -> f64 {
-        self.over_account_value(self.maintenance_margin)
+        self.over_account_value(self.maintenance_margin())
     }
 
     /// Effective account leverage: `total_ntl_pos / account_value`. This — not the per-asset leverage
     /// *setting* — is what actually governs liquidation distance for a cross account.
+    #[must_use]
     pub fn effective_leverage(&self) -> f64 {
-        self.over_account_value(self.total_ntl_pos)
+        self.over_account_value(self.total_ntl_pos())
     }
 
     /// `x / account_value`, guarding the empty-account divide-by-zero (returns `0`).
     fn over_account_value(&self, x: f64) -> f64 {
-        if self.account_value == 0.0 { 0.0 } else { x / self.account_value }
+        if self.account_value() == 0.0 { 0.0 } else { x / self.account_value() }
     }
 }
 
@@ -70,14 +78,24 @@ impl AccountState {
 
 impl From<RawState> for AccountState {
     fn from(raw: RawState) -> Self {
+        let RawState {
+            margin_summary,
+            withdrawable,
+            cross_maintenance_margin_used,
+            asset_positions,
+        } = raw;
+        let RawMargin {
+            account_value,
+            total_margin_used,
+            total_ntl_pos,
+        } = margin_summary;
         Self {
-            account_value: raw.margin_summary.account_value.parse().unwrap_or(0.0),
-            withdrawable: raw.withdrawable.parse().unwrap_or(0.0),
-            maintenance_margin: raw.cross_maintenance_margin_used.parse().unwrap_or(0.0),
-            total_margin_used: raw.margin_summary.total_margin_used.parse().unwrap_or(0.0),
-            total_ntl_pos: raw.margin_summary.total_ntl_pos.parse().unwrap_or(0.0),
-            positions: raw
-                .asset_positions
+            account_value: account_value.parse().unwrap_or(0.0),
+            withdrawable: withdrawable.parse().unwrap_or(0.0),
+            maintenance_margin: cross_maintenance_margin_used.parse().unwrap_or(0.0),
+            total_margin_used: total_margin_used.parse().unwrap_or(0.0),
+            total_ntl_pos: total_ntl_pos.parse().unwrap_or(0.0),
+            positions: asset_positions
                 .into_iter()
                 .map(|a| AccountPosition::from(a.position))
                 .collect(),

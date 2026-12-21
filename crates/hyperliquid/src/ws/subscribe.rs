@@ -10,7 +10,10 @@ pub(crate) struct Subscribe<T> {
     subscription: T,
 }
 
-impl<T: Serialize> Subscribe<T> {
+impl<T> Subscribe<T>
+where
+    T: Serialize,
+{
     /// The serialized subscribe message for `subscription`.
     pub(crate) fn message(subscription: T) -> String {
         serde_json::to_string(&Self {

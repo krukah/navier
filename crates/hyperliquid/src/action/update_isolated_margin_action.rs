@@ -18,6 +18,7 @@ pub struct UpdateIsolatedMarginAction {
 
 impl UpdateIsolatedMarginAction {
     /// Adjust isolated margin on `asset` by `ntli` (USD × 1e6; positive adds, negative removes).
+    #[must_use]
     pub fn new(asset: u32, is_buy: bool, ntli: i64) -> Self {
         Self {
             kind: "updateIsolatedMargin",

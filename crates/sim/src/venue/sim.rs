@@ -42,6 +42,10 @@ where
         self.placed
     }
 
+    fn placed_mut(&mut self) -> &mut u64 {
+        &mut self.placed
+    }
+
     /// Our resting orders currently on the book.
     pub fn open_orders(&self) -> usize {
         self.resting.len()
@@ -51,7 +55,7 @@ where
     /// after `now`, so they cannot match an event at `now` (the no-self-trade invariant). The OMS
     /// keys cancels by Cloid and never emits Oid cancels (no Oids exist in sim).
     pub fn apply_plan(&mut self, plans: &BTreeMap<AssetId, OrderPlan>, now: MonoInstant) {
-        let live_at = self.latency.acts_at(now);
+        let live_at = self.latency().acts_at(now);
         for plan in plans.values() {
             for action in plan.actions() {
                 match action {
@@ -62,7 +66,7 @@ where
                     }
                     OrderAction::CancelByCloid(cloids) => {
                         for cloid in cloids {
-                            self.resting.remove(cloid);
+                            self.resting_mut().remove(cloid);
                         }
                     }
                     OrderAction::Cancel(_) => {
@@ -78,11 +82,11 @@ where
     fn place(&mut self, order: &PlaceOrder, live_at: MonoInstant) {
         let queue_ahead = self.queue_ahead(order.asset(), order.side(), order.exec().price());
         let fill = self
-            .kind
+            .kind()
             .build(order.side(), order.exec().price(), queue_ahead, order.exec().qty());
-        self.resting
+        self.resting_mut()
             .insert(order.cloid(), RestingSim::new(order.asset(), order.side(), order.exec().price(), fill, live_at));
-        self.placed += 1;
+        *self.placed_mut() += 1;
     }
 
     /// Resting size ahead of a new order: 0 if it improves the touch (legitimately no queue),
@@ -92,7 +96,7 @@ where
         if self.improves_touch(asset, side, price) {
             return Qty::from_mantissa(0);
         }
-        self.depth
+        self.depth()
             .get(&(asset, price.mantissa()))
             .copied()
             .unwrap_or(Qty::from_mantissa(0))
@@ -100,7 +104,7 @@ where
 
     /// Whether `price` is strictly better than the current touch on `side` (inside the spread).
     fn improves_touch(&self, asset: AssetId, side: Side, price: Pxx) -> bool {
-        match self.touch.get(&asset) {
+        match self.touch().get(&asset) {
             Some((bid, ask)) => match side {
                 Side::Bid => bid.is_none_or(|b| price > b),
                 Side::Ask => ask.is_none_or(|a| price < a),
@@ -128,23 +132,23 @@ where
 
     /// Replace `asset`'s known depth from a full snapshot and set its touch to the best levels.
     fn reseed_depth(&mut self, asset: AssetId, bids: &[Level], asks: &[Level]) {
-        self.depth.retain(|(a, _), _| *a != asset);
+        self.depth_mut().retain(|(a, _), _| *a != asset);
         for level in bids.iter().chain(asks) {
-            self.depth.insert((asset, level.price().mantissa()), level.qty());
+            self.depth_mut().insert((asset, level.price().mantissa()), level.qty());
         }
-        self.touch
+        self.touch_mut()
             .insert(asset, (bids.first().map(|l| l.price()), asks.first().map(|l| l.price())));
     }
 
     /// Refresh `asset`'s touch and the depth at the two touch prices from a BBO update.
     fn refresh_touch(&mut self, asset: AssetId, bid: Option<Level>, ask: Option<Level>) {
         if let Some(b) = bid {
-            self.depth.insert((asset, b.price().mantissa()), b.qty());
+            self.depth_mut().insert((asset, b.price().mantissa()), b.qty());
         }
         if let Some(a) = ask {
-            self.depth.insert((asset, a.price().mantissa()), a.qty());
+            self.depth_mut().insert((asset, a.price().mantissa()), a.qty());
         }
-        self.touch
+        self.touch_mut()
             .insert(asset, (bid.map(base::Level::price), ask.map(base::Level::price)));
     }
 
@@ -154,7 +158,7 @@ where
     fn match_trade(&mut self, trade: &Trade, now: MonoInstant) -> Vec<MarketEvent> {
         let mut fills = Vec::new();
         let mut filled = Vec::new();
-        for (cloid, order) in &mut self.resting {
+        for (cloid, order) in self.resting_mut() {
             if !order.is_live_for(trade, now) {
                 continue;
             }
@@ -164,8 +168,36 @@ where
             }
         }
         for cloid in filled {
-            self.resting.remove(&cloid);
+            self.resting_mut().remove(&cloid);
         }
         fills
+    }
+
+    const fn depth(&self) -> &BTreeMap<(AssetId, i64), Qty> {
+        &self.depth
+    }
+
+    fn depth_mut(&mut self) -> &mut BTreeMap<(AssetId, i64), Qty> {
+        &mut self.depth
+    }
+
+    const fn kind(&self) -> FillKind {
+        self.kind
+    }
+
+    const fn latency(&self) -> &L {
+        &self.latency
+    }
+
+    fn resting_mut(&mut self) -> &mut BTreeMap<Cloid, RestingSim> {
+        &mut self.resting
+    }
+
+    const fn touch(&self) -> &BTreeMap<AssetId, (Option<Pxx>, Option<Pxx>)> {
+        &self.touch
+    }
+
+    fn touch_mut(&mut self) -> &mut BTreeMap<AssetId, (Option<Pxx>, Option<Pxx>)> {
+        &mut self.touch
     }
 }

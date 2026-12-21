@@ -37,7 +37,10 @@ impl Figure for Cvd {
         bot.grid(&mut c, Some(Label::Clock), Label::Num);
         c.text((px, 72.0), "mid", BLUE, 12.0, Anchor::Start);
         c.text((px, 294.0), "CVD", GOLD, 12.0, Anchor::Start);
-        let idx: Vec<usize> = d.t()[..cut].downsample(1400).chain(std::iter::once(cut - 1)).collect();
+        let idx = d.t()[..cut]
+            .downsample(1400)
+            .chain(std::iter::once(cut - 1))
+            .collect::<Vec<usize>>();
         c.polyline(idx.iter().map(|&i| top.at(d.t()[i], d.mid()[i])), BLUE, 1.8, 1.0);
         let zero = bot.y_at(0.0);
         c.line((px, zero), (px + pw, zero), SUB, 1.0, 1.0, Some("3 3"));

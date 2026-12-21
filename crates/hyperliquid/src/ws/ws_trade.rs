@@ -25,3 +25,20 @@ pub struct WsTrade {
     /// `[maker, taker]` (or counterpart) addresses involved in the print.
     pub users: Vec<String>,
 }
+
+impl WsTrade {
+    #[must_use]
+    pub const fn px(&self) -> &str {
+        self.px.as_str()
+    }
+
+    #[must_use]
+    pub const fn side(&self) -> &str {
+        self.side.as_str()
+    }
+
+    #[must_use]
+    pub const fn sz(&self) -> &str {
+        self.sz.as_str()
+    }
+}

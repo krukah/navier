@@ -12,6 +12,7 @@ pub struct IngressTx(Producer<MarketEvent>);
 
 impl IngressTx {
     /// Allocate a ring with room for `capacity` events once at startup, returning both halves.
+    #[must_use]
     pub fn ring(capacity: usize) -> (Self, IngressRx) {
         let (producer, consumer) = RingBuffer::new(capacity);
         (Self(producer), IngressRx::new(consumer))

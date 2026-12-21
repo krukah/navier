@@ -17,12 +17,14 @@ pub struct Fair {
 
 impl Fair {
     /// The closed-form set with no calibrated microprice table: the anchor is the weighted mid.
+    #[must_use]
     pub fn from_book(book: &Book) -> Self {
         Self::with_micro(book, None)
     }
 
     /// The closed-form set anchored on the fitted microprice `M + g(I)` when `micro` has a table,
     /// else (or on a degraded book) on the weighted mid.
+    #[must_use]
     pub fn with_micro(book: &Book, micro: Option<&Micro>) -> Self {
         let mid = book.mid();
         let imbalance = book.imbalance();
@@ -40,27 +42,32 @@ impl Fair {
     }
 
     /// Mid `M = (P_bid + P_ask)/2`. `None` unless both touches exist.
+    #[must_use]
     pub fn mid(&self) -> Option<f64> {
         self.mid
     }
 
     /// Spread `S = P_ask − P_bid`. `None` unless both touches exist.
+    #[must_use]
     pub fn spread(&self) -> Option<f64> {
         self.spread
     }
 
     /// Best-level imbalance `I = V_bid/(V_bid + V_ask) ∈ [0,1]`. `None` on an empty/locked
     /// touch — the `degraded` case strategies fall back to `M` for.
+    #[must_use]
     pub fn imbalance(&self) -> Option<f64> {
         self.imbalance
     }
 
     /// The microprice anchor `P_micro` quotes center on (`M + g(I)`, or `P_wmid` uncalibrated).
+    #[must_use]
     pub fn microprice(&self) -> Option<f64> {
         self.microprice
     }
 
     /// Whether there is no usable best-level imbalance, so consumers fall back to `M`.
+    #[must_use]
     pub fn degraded(&self) -> bool {
         self.imbalance().is_none()
     }

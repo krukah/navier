@@ -43,58 +43,67 @@ impl Signals {
             let t = rec.get(col[0]).unwrap_or_default().parse::<f64>().unwrap_or(0.0) / 1e9;
             let t0 = *base.entry(asset.clone()).or_insert(t);
             let s = out.entry(asset).or_default();
-            s.t.push(t - t0);
-            s.mid.push(Self::cell(rec.get(col[2])));
-            s.cvd.push(Self::cell(rec.get(col[3])));
-            s.ofi.push(Self::cell(rec.get(col[4])));
-            s.vpin.push(Self::cell(rec.get(col[5])));
-            s.imb.push(Self::cell(rec.get(col[6])));
-            s.micro.push(Self::cell(rec.get(col[7])));
+            s.t_mut().push(t - t0);
+            s.mid_mut().push(Self::cell(rec.get(col[2])));
+            s.cvd_mut().push(Self::cell(rec.get(col[3])));
+            s.ofi_mut().push(Self::cell(rec.get(col[4])));
+            s.vpin_mut().push(Self::cell(rec.get(col[5])));
+            s.imb_mut().push(Self::cell(rec.get(col[6])));
+            s.micro_mut().push(Self::cell(rec.get(col[7])));
         }
         Ok(out)
     }
 
     /// The row count.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.t.len()
     }
 
     /// Whether the asset has no rows.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.t.is_empty()
     }
 
     /// Monotonic time, seconds since the asset's first row.
+    #[must_use]
     pub fn t(&self) -> &[f64] {
         &self.t
     }
 
     /// Mid price `M`.
+    #[must_use]
     pub fn mid(&self) -> &[f64] {
         &self.mid
     }
 
     /// Cumulative volume delta `CVD`.
+    #[must_use]
     pub fn cvd(&self) -> &[f64] {
         &self.cvd
     }
 
     /// Rolling order-flow imbalance `OFI`.
+    #[must_use]
     pub fn ofi(&self) -> &[f64] {
         &self.ofi
     }
 
     /// VPIN toxicity (`NaN` until the volume buckets fill).
+    #[must_use]
     pub fn vpin(&self) -> &[f64] {
         &self.vpin
     }
 
     /// Best-level imbalance `I ∈ [0, 1]`.
+    #[must_use]
     pub fn imb(&self) -> &[f64] {
         &self.imb
     }
 
     /// Microprice `= M + g(I, S)`.
+    #[must_use]
     pub fn micro(&self) -> &[f64] {
         &self.micro
     }
@@ -104,5 +113,33 @@ impl Signals {
         s.filter(|c| !c.is_empty())
             .and_then(|c| c.parse().ok())
             .unwrap_or(f64::NAN)
+    }
+
+    fn t_mut(&mut self) -> &mut Vec<f64> {
+        &mut self.t
+    }
+
+    fn mid_mut(&mut self) -> &mut Vec<f64> {
+        &mut self.mid
+    }
+
+    fn cvd_mut(&mut self) -> &mut Vec<f64> {
+        &mut self.cvd
+    }
+
+    fn ofi_mut(&mut self) -> &mut Vec<f64> {
+        &mut self.ofi
+    }
+
+    fn vpin_mut(&mut self) -> &mut Vec<f64> {
+        &mut self.vpin
+    }
+
+    fn imb_mut(&mut self) -> &mut Vec<f64> {
+        &mut self.imb
+    }
+
+    fn micro_mut(&mut self) -> &mut Vec<f64> {
+        &mut self.micro
     }
 }

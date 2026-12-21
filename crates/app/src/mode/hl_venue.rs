@@ -40,9 +40,20 @@ impl HlVenue {
 
     /// The signing wallet, or a `Rejected` error naming the missing key (read-only mode).
     fn wallet(&self) -> Result<&AgentWallet, VenueError> {
-        self.wallet
-            .as_ref()
+        self.agent_wallet()
             .ok_or_else(|| VenueError::Rejected("read-only: set NAVIER_AGENT_KEY to trade".into()))
+    }
+
+    const fn agent_wallet(&self) -> Option<&AgentWallet> {
+        self.wallet.as_ref()
+    }
+
+    const fn account(&self) -> &str {
+        self.account.as_str()
+    }
+
+    const fn info(&self) -> &Info {
+        &self.info
     }
 }
 
@@ -53,13 +64,16 @@ impl Venue for HlVenue {
     }
 
     async fn mids(&self) -> Result<HashMap<String, f64>, VenueError> {
-        self.info.all_mids().await.map_err(|e| VenueError::Transport(e.into()))
+        self.info()
+            .all_mids()
+            .await
+            .map_err(|e| VenueError::Transport(e.into()))
     }
 
     async fn snapshot(&self) -> Result<AccountSnapshot, VenueError> {
         let state = self
-            .info
-            .account_state(&self.account)
+            .info()
+            .account_state(self.account())
             .await
             .map_err(|e| VenueError::Transport(e.into()))?;
         let positions = state
@@ -72,8 +86,8 @@ impl Venue for HlVenue {
 
     async fn resting(&self) -> Result<Vec<RestingOrder>, VenueError> {
         let orders = self
-            .info
-            .open_orders(&self.account)
+            .info()
+            .open_orders(self.account())
             .await
             .map_err(|e| VenueError::Transport(e.into()))?;
         Ok(orders.iter().map(|o| RestingOrder::new(o.coin(), o.oid())).collect())
@@ -105,7 +119,7 @@ impl Venue for HlVenue {
     async fn cancel(&self, coin: &str, oid: u64) -> Result<String, VenueError> {
         let wallet = self.wallet()?;
         let asset = self
-            .universe
+            .universe()
             .resolve(coin)
             .ok_or_else(|| VenueError::Rejected(format!("{coin} not in universe").into()))?
             .index();

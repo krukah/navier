@@ -32,7 +32,7 @@ impl Cli {
 
     /// Run the subcommand, writing reports to `out` and usage to `err`.
     pub fn run(&self, out: &mut impl Write, err: &mut impl Write) -> Result<(), ResearchError> {
-        let mut args = self.args.iter().cloned();
+        let mut args = self.args().iter().cloned();
         match args.next().as_deref() {
             Some("calibrate") => match args.next() {
                 Some(journal) => Self::calibrate(out, &journal, args.next().as_deref()),
@@ -171,5 +171,9 @@ impl Cli {
     fn usage(err: &mut impl Write) -> Result<(), ResearchError> {
         writeln!(err, "research {} — {USAGE}", env!("CARGO_PKG_VERSION"))?;
         Ok(())
+    }
+
+    const fn args(&self) -> &[String] {
+        self.args.as_slice()
     }
 }

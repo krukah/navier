@@ -10,7 +10,6 @@ pub(crate) trait FromDecimal: Sized {
     }
 
     /// The one lossy edge conversion, hence the allow: truncation below `1e-8` is intended.
-    #[allow(clippy::cast_possible_truncation)]
     fn mantissa(value: f64) -> i64 {
         (value * 1e8) as i64
     }

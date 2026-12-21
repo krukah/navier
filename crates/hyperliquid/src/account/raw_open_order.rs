@@ -10,7 +10,7 @@ pub(crate) struct RawOpenOrder {
 }
 
 impl From<RawOpenOrder> for OpenOrder {
-    fn from(raw: RawOpenOrder) -> Self {
-        Self::new(raw.coin, raw.oid)
+    fn from(RawOpenOrder { coin, oid }: RawOpenOrder) -> Self {
+        Self::new(coin, oid)
     }
 }

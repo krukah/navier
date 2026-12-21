@@ -1,16 +1,12 @@
 //! The order-entry form widget: coin/side/price/size/tif/reduce-only, live-validated through the
-//! instrument's tick/lot rules. Four-file split — `model` (data + predicates), `transitions`
-//! (mutations), `validate` (build/validate), `render` (draw).
+//! instrument's tick/lot rules. Split into `model` (data + predicates, with its `transitions` and
+//! `validate` children) and `render` (draw).
 
+mod form_field;
+mod form_submit_result;
 mod model;
 mod render;
-mod transitions;
-mod validate;
 
-pub(crate) use model::{FormSubmitResult, OrderFormState};
-pub(crate) use render::render_order_form;
-pub(crate) use transitions::{
-    backspace, clear, clear_field, delete, input_char, move_left, move_right, next_field, previous_field, set_focused,
-    set_response,
-};
-pub(crate) use validate::validate;
+pub(crate) use form_field::FormField;
+pub(crate) use form_submit_result::FormSubmitResult;
+pub(crate) use model::OrderFormState;

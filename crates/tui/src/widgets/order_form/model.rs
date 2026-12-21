@@ -1,77 +1,30 @@
-//! Order-form data model: fields, focus, and pure derived predicates. No mutation, no I/O — the
-//! single source of truth for what the form *is*. Mutations live in `transitions.rs`, validation in
-//! `validate.rs`, drawing in `render.rs`.
+//! Order-form data model: fields, focus, and pure derived predicates. No I/O — the single source
+//! of truth for what the form *is*. Mutations live in the child `transitions`, validation in the
+//! child `validate` (children so they reach the private fields), drawing in `render.rs`.
 
-use crate::widgets::input::InputState;
-use crate::widgets::select::{SelectOption, SelectState};
+mod transitions;
+mod validate;
+
 use base::Universe;
 
-/// The outcome of a submit attempt, shown under the form until the next edit.
-#[derive(Clone, Debug)]
-pub(crate) enum FormSubmitResult {
-    /// The venue accepted the order; carries the raw response line.
-    Ack(String),
-    /// The order was rejected (validation or venue); carries the reason.
-    Error(String),
-}
-
-/// Which field currently holds the cursor. Order defines the tab sequence.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) enum FormField {
-    /// The instrument (select over the universe).
-    #[default]
-    Coin,
-    /// Buy or sell (select).
-    Side,
-    /// Limit price (text).
-    Price,
-    /// Order size (text).
-    Size,
-    /// Time-in-force (select).
-    Tif,
-    /// Reduce-only toggle (select).
-    ReduceOnly,
-}
-
-impl FormField {
-    /// The next field in tab order, wrapping.
-    pub(crate) fn next(self) -> Self {
-        match self {
-            Self::Coin => Self::Side,
-            Self::Side => Self::Price,
-            Self::Price => Self::Size,
-            Self::Size => Self::Tif,
-            Self::Tif => Self::ReduceOnly,
-            Self::ReduceOnly => Self::Coin,
-        }
-    }
-
-    /// The previous field in tab order, wrapping.
-    pub(crate) fn previous(self) -> Self {
-        match self {
-            Self::Coin => Self::ReduceOnly,
-            Self::Side => Self::Coin,
-            Self::Price => Self::Side,
-            Self::Size => Self::Price,
-            Self::Tif => Self::Size,
-            Self::ReduceOnly => Self::Tif,
-        }
-    }
-}
+use crate::widgets::input::InputState;
+use crate::widgets::order_form::{FormField, FormSubmitResult};
+use crate::widgets::select::SelectState;
+use crate::widgets::select_option::SelectOption;
 
 /// The complete order-form state.
 #[derive(Clone, Debug)]
 pub(crate) struct OrderFormState {
-    pub(super) focused_field: FormField,
-    pub(super) focused: bool,
-    pub(super) coin: SelectState,
-    pub(super) side: SelectState,
-    pub(super) price: InputState,
-    pub(super) size: InputState,
-    pub(super) tif: SelectState,
-    pub(super) reduce_only: SelectState,
-    pub(super) errors: Vec<String>,
-    pub(super) response: Option<FormSubmitResult>,
+    focused_field: FormField,
+    focused: bool,
+    coin: SelectState,
+    side: SelectState,
+    price: InputState,
+    size: InputState,
+    tif: SelectState,
+    reduce_only: SelectState,
+    errors: Vec<String>,
+    response: Option<FormSubmitResult>,
 }
 
 impl OrderFormState {

@@ -5,10 +5,10 @@
 //! live action), so `render` stays synchronous while the async fetches happen between frames. Input
 //! handlers are pure; anything needing the network returns a [`Step`] the loop runs afterward.
 
-use crate::screens::trading::{self, Mode, Panel, Pending, TradingState, render_trading};
-use crate::terminal::{Terminal, restore_terminal, setup_panic_handler, setup_terminal};
-use crate::venue::{AccountSnapshot, RestingOrder, Venue};
-use crate::widgets::order_form::{self, FormSubmitResult};
+use std::collections::HashMap;
+use std::sync::Arc;
+use std::time::Duration;
+
 use base::Universe;
 use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, poll, read};
 use ratatui::Frame;
@@ -16,22 +16,17 @@ use ratatui::layout::{Constraint, Direction, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Paragraph};
-use std::collections::HashMap;
-use std::sync::Arc;
-use std::time::Duration;
 
-/// What the sync input handler asks the (async) loop to do after handling a key.
-enum Step {
-    /// Nothing further.
-    None,
-    /// Re-pull venue reads.
-    Refresh,
-    /// Execute the staged confirm action, then refresh.
-    Execute,
-}
+use crate::TuiError;
+use crate::screens::trading::{Mode, Panel, Pending, TradingState};
+use crate::step::Step;
+use crate::terminal::Tty;
+use crate::venue::{AccountSnapshot, RestingOrder, Venue};
+use crate::widgets::order_form::{FormSubmitResult, OrderFormState};
 
-/// The cockpit application: the venue seam, cached reads, and the trading screen.
-pub(crate) struct App {
+/// The cockpit application: the venue seam, cached reads, and the trading screen. Run it against a
+/// [`Venue`] with `App::new(venue).run().await`.
+pub struct App {
     venue: Arc<dyn Venue>,
     universe: Universe,
     running: bool,
@@ -44,7 +39,7 @@ pub(crate) struct App {
 
 impl App {
     /// Build the app around a venue, with empty caches (populated by the first refresh).
-    pub(crate) fn new(venue: Arc<dyn Venue>) -> Self {
+    pub fn new(venue: Arc<dyn Venue>) -> Self {
         let universe = venue.universe().clone();
         let trading = TradingState::new(&universe);
         Self {
@@ -59,19 +54,20 @@ impl App {
         }
     }
 
-    /// Set up the terminal (and panic hook), run the loop, and always restore the terminal.
-    pub(crate) async fn run(&mut self) -> Result<(), crate::TuiError> {
-        setup_panic_handler();
-        let mut terminal = setup_terminal()?;
+    /// Run the cockpit until the operator quits: set up the terminal (and panic hook), run the
+    /// loop, and always restore the terminal.
+    pub async fn run(&mut self) -> Result<(), TuiError> {
+        Tty::install_panic_hook();
+        let mut tty = Tty::enter()?;
         self.refresh().await;
-        let result = self.main_loop(&mut terminal).await;
-        restore_terminal(&mut terminal)?;
+        let result = self.main_loop(&mut tty).await;
+        tty.restore()?;
         result
     }
 
-    async fn main_loop(&mut self, terminal: &mut Terminal) -> Result<(), crate::TuiError> {
+    async fn main_loop(&mut self, tty: &mut Tty) -> Result<(), TuiError> {
         while self.running {
-            terminal.draw(|frame| self.render(frame))?;
+            tty.draw(|frame| self.render(frame))?;
             if poll(Duration::from_millis(100))? {
                 let mut step = Step::None;
                 loop {
@@ -102,7 +98,7 @@ impl App {
         if self.trading.mode() == Mode::Confirm {
             match key.code {
                 KeyCode::Enter => return Step::Execute,
-                KeyCode::Esc => trading::cancel_confirm(&mut self.trading),
+                KeyCode::Esc => self.trading.cancel_confirm(),
                 _ => {}
             }
             return Step::None;
@@ -114,11 +110,11 @@ impl App {
             }
             KeyCode::Char('r') => Step::Refresh,
             KeyCode::Tab => {
-                trading::next_panel(&mut self.trading);
+                self.trading.next_panel();
                 Step::None
             }
             KeyCode::BackTab => {
-                trading::previous_panel(&mut self.trading);
+                self.trading.previous_panel();
                 Step::None
             }
             _ => self.handle_panel_key(key),
@@ -131,8 +127,8 @@ impl App {
             Panel::Positions => {
                 let n = self.snapshot.positions().len();
                 match key.code {
-                    KeyCode::Up => trading::positions_prev(&mut self.trading, n),
-                    KeyCode::Down => trading::positions_next(&mut self.trading, n),
+                    KeyCode::Up => self.trading.positions_prev(),
+                    KeyCode::Down => self.trading.positions_next(n),
                     _ => {}
                 }
                 Step::None
@@ -140,10 +136,10 @@ impl App {
             Panel::Resting => {
                 let n = self.resting.len();
                 match key.code {
-                    KeyCode::Up => trading::resting_prev(&mut self.trading, n),
-                    KeyCode::Down => trading::resting_next(&mut self.trading, n),
+                    KeyCode::Up => self.trading.resting_prev(),
+                    KeyCode::Down => self.trading.resting_next(n),
                     KeyCode::Char('c') | KeyCode::Enter => {
-                        trading::stage_cancel(&mut self.trading, &self.resting);
+                        self.trading.stage_cancel(&self.resting);
                     }
                     _ => {}
                 }
@@ -155,39 +151,38 @@ impl App {
     fn handle_order_key(&mut self, key: KeyEvent) -> Step {
         let form = self.trading.order_form();
         match key.code {
-            KeyCode::Up => order_form::previous_field(self.form_mut()),
-            KeyCode::Down => order_form::next_field(self.form_mut()),
+            KeyCode::Up => self.form_mut().previous_field(),
             KeyCode::Enter if form.is_on_last_field() => {
                 // Validate + stage; the confirm dialog is the actual fire trigger.
-                trading::stage_submit(&mut self.trading, &self.universe);
+                self.trading.stage_submit(&self.universe);
             }
-            KeyCode::Enter => order_form::next_field(self.form_mut()),
-            KeyCode::Backspace if has_modifier(&key) => order_form::clear_field(self.form_mut()),
-            KeyCode::Backspace => order_form::backspace(self.form_mut()),
-            KeyCode::Delete => order_form::delete(self.form_mut()),
-            KeyCode::Left => order_form::move_left(self.form_mut()),
-            KeyCode::Right => order_form::move_right(self.form_mut()),
+            KeyCode::Down | KeyCode::Enter => self.form_mut().next_field(),
+            KeyCode::Backspace if Self::has_modifier(&key) => self.form_mut().clear_field(),
+            KeyCode::Backspace => self.form_mut().backspace(),
+            KeyCode::Delete => self.form_mut().delete(),
+            KeyCode::Left => self.form_mut().move_left(),
+            KeyCode::Right => self.form_mut().move_right(),
             KeyCode::Char(c) if !key.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::SUPER) => {
-                order_form::input_char(self.form_mut(), c);
+                self.form_mut().input_char(c);
             }
             _ => {}
         }
         Step::None
     }
 
-    fn form_mut(&mut self) -> &mut crate::widgets::order_form::OrderFormState {
+    fn form_mut(&mut self) -> &mut OrderFormState {
         self.trading.order_form_mut()
     }
 
     /// Execute the staged submit/cancel, record the outcome, and re-pull reads.
     async fn execute(&mut self) {
-        match trading::take_pending(&mut self.trading) {
+        match self.trading.take_pending() {
             Some(Pending::Submit(order)) => {
                 let result = match self.venue.submit(&order).await {
                     Ok(ack) => FormSubmitResult::Ack(ack),
                     Err(e) => FormSubmitResult::Error(e.to_string()),
                 };
-                trading::set_submit_result(&mut self.trading, result);
+                self.trading.set_submit_result(result);
             }
             Some(Pending::Cancel { coin, oid }) => {
                 self.status = Some(match self.venue.cancel(&coin, oid).await {
@@ -222,7 +217,8 @@ impl App {
             .constraints([Constraint::Length(3), Constraint::Min(0), Constraint::Length(1)])
             .split(frame.area());
         self.render_header(frame, chunks[0]);
-        render_trading(frame, chunks[1], &self.trading, &self.snapshot, &self.mids, &self.resting);
+        self.trading
+            .render(frame, chunks[1], &self.snapshot, &self.mids, &self.resting);
         self.render_footer(frame, chunks[2]);
     }
 
@@ -258,9 +254,9 @@ impl App {
         };
         frame.render_widget(Paragraph::new(text).style(Style::default().fg(Color::DarkGray)), area);
     }
-}
 
-fn has_modifier(key: &KeyEvent) -> bool {
-    key.modifiers
-        .intersects(KeyModifiers::CONTROL | KeyModifiers::SUPER | KeyModifiers::ALT)
+    fn has_modifier(key: &KeyEvent) -> bool {
+        key.modifiers
+            .intersects(KeyModifiers::CONTROL | KeyModifiers::SUPER | KeyModifiers::ALT)
+    }
 }

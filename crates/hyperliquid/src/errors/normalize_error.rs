@@ -5,6 +5,7 @@ use std::num::{ParseFloatError, ParseIntError};
 use base::CoreError;
 
 /// Errors normalizing a parsed frame into core types.
+// lint:allow(stringly-error) `UnknownSide` carries the offending wire token, itself the typed value
 #[derive(thiserror::Error, Debug)]
 pub enum NormalizeError {
     /// A `px`/`sz` string was not an exact, valid decimal.
@@ -12,7 +13,6 @@ pub enum NormalizeError {
     Decimal(#[from] CoreError),
 
     /// A trade `side` was neither `"B"` nor `"A"`.
-    // lint:allow(stringly-error) the offending wire token is itself the value; no richer type exists
     #[error("unknown trade side {0:?}")]
     UnknownSide(String),
 

@@ -24,12 +24,16 @@ use crate::session::{configured_universe, take_network};
 pub(crate) async fn run(args: Vec<String>) -> Result<()> {
     let (network, args) = take_network(args);
     if args.iter().any(|a| a == "--mock") {
-        return tui::run(Arc::new(MockVenue::new()))
+        return tui::App::new(Arc::new(MockVenue::new()))
+            .run()
             .await
             .map_err(|e| anyhow!(e.to_string()));
     }
     let venue = HlVenue::connect(network).await?;
-    tui::run(Arc::new(venue)).await.map_err(|e| anyhow!(e.to_string()))
+    tui::App::new(Arc::new(venue))
+        .run()
+        .await
+        .map_err(|e| anyhow!(e.to_string()))
 }
 
 /// The hyperliquid-backed [`Venue`]: on-demand REST reads plus signed one-shot writes. The only

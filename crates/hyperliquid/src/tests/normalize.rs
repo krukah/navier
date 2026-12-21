@@ -96,7 +96,7 @@ fn unknown_trade_side_is_rejected() {
     }];
     assert!(matches!(
         WsTrade::normalize_batch(&raw, AssetId::new(0), MonoInstant::new(0)),
-        Err(NormalizeError::UnknownSide(_))
+        Err(NormalizeError::UnknownSide)
     ));
 }
 

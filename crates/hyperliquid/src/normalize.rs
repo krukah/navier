@@ -17,7 +17,7 @@ impl WireToken<'_> {
         match self.0 {
             "B" => Ok(Side::Bid),
             "A" => Ok(Side::Ask),
-            other => Err(NormalizeError::UnknownSide(other.to_string())),
+            _ => Err(NormalizeError::UnknownSide),
         }
     }
 

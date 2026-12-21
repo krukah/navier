@@ -83,9 +83,10 @@ position network="testnet":
         curl -s -X POST $api/info -H 'content-type: application/json' \
         -d '{"type":"openOrders","user":"'"$NAVIER_ACCOUNT_ADDRESS"'"}' | python3 -c 'import sys,json; o=json.load(sys.stdin); print("  "+str(len(o))+" resting"); [print("  ",x["side"],x["coin"],"px="+x["limitPx"],"sz="+x["sz"]) for x in sorted(o,key=lambda r: -float(r["limitPx"]))]'
 
-# advisory audit of CONVENTIONS §10 "one file, one type" (warn-only, never fails)
-lint-layout:
-    @python3 scripts/one_type_per_file.py
+# the shared house style (github:krukah/lint): treefmt + manifest checks, then House Lint over every file
+lint:
+    nix flake check -L
+    nix run .#lints -- --all
 
 # render the whole-workspace rustdoc (warnings denied, mirrors the `docs` CI job) → target/doc/navier/index.html
 doc:
@@ -108,14 +109,12 @@ iac-check:
     cd infra/aws/pulumi && npm ci && npx tsc --noEmit
 
 # Mirrors ci.yml (warnings denied); excludes `research` — `just ci-research`/`ci-all` cover it.
-# the CI `check` job locally — fmt · clippy · build · test · doc · layout audit
+# the CI `check` job locally — clippy · build · test · doc (formatting lives in `just lint` / `nix fmt`)
 ci:
-    cargo fmt --all --check
     RUSTFLAGS="-D warnings" cargo clippy --locked --workspace --exclude research --all-targets -- -D warnings
     RUSTFLAGS="-D warnings" cargo build --locked --workspace --exclude research --all-targets
     RUSTFLAGS="-D warnings" cargo test --locked --workspace --exclude research
     RUSTDOCFLAGS="-D warnings" cargo doc --locked --workspace --exclude research --no-deps
-    @just lint-layout
 
 # the CI `research` job (offline calibration crate — polars + duckdb, slow first build)
 ci-research:
@@ -127,5 +126,5 @@ ci-research:
 ci-deny:
     cargo deny --config .github/deny.toml check
 
-# everything CI runs (core + research + deny)
-ci-all: ci ci-research ci-deny
+# everything CI runs (core + research + deny + lint)
+ci-all: ci ci-research ci-deny lint

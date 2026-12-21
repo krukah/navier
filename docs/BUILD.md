@@ -8,7 +8,7 @@ strategy implementation can start on a sim-backed platform.
 
 1. Read this file; pick the **first unchecked** task.
 2. Read the cited spec doc first; build to it, in the owning crate (respect the DAG).
-3. Keep every gate green: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps`, and the dep-direction test.
+3. Keep every gate green: `just lint` (treefmt + House Lint, github:krukah/lint), `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps`, and the dep-direction test.
 4. Commit locally (no push/PR), check the task off here in the same commit.
 5. Conventions are binding: `docs/CONVENTIONS.md` (one type per file, no `f64` on the order path, terse docs, code-as-prose).
 

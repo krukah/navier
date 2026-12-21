@@ -25,6 +25,11 @@
       forAllSystems = f: lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
     in
     {
+      # House Lint, pinned by flake.lock: `nix run .#lints -- --all`.
+      packages = forAllSystems (pkgs: {
+        inherit (lint.packages.${pkgs.stdenv.hostPlatform.system}) lints;
+      });
+
       formatter = forAllSystems (pkgs: lint.lib.treefmt { inherit pkgs; });
 
       checks = forAllSystems (pkgs: {

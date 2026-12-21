@@ -83,7 +83,7 @@ impl ActionSender {
     async fn session(&mut self) -> Result<(), VenueError> {
         let (mut ws, _) = tokio_tungstenite::connect_async(self.network.ws_url())
             .await
-            .map_err(|e| VenueError::Transport(e.to_string()))?;
+            .map_err(|e| VenueError::Transport(e.into()))?;
         vitals::metrics::ws_connect();
         // A fresh socket has no inflight posts — old id↔cloid correlations are lost with it.
         self.inflight = 0;
@@ -96,7 +96,7 @@ impl ActionSender {
                         let id = self.next_id;
                         ws.send(Message::Text(post_frame(id, &request)))
                             .await
-                            .map_err(|e| VenueError::Transport(e.to_string()))?;
+                            .map_err(|e| VenueError::Transport(e.into()))?;
                         self.inflight_cloids.insert(id, request.cloids().to_vec());
                         self.next_id += 1;
                         self.inflight += 1;
@@ -110,13 +110,13 @@ impl ActionSender {
                         self.handle_response(&text);
                     }
                     Some(Ok(_)) => {}
-                    Some(Err(e)) => return Err(VenueError::Transport(e.to_string())),
+                    Some(Err(e)) => return Err(VenueError::Transport(e.into())),
                     None => return Err(VenueError::Transport("ws closed".into())),
                 },
                 _ = ping.tick() => {
                     ws.send(Message::Text(PING.to_string()))
                         .await
-                        .map_err(|e| VenueError::Transport(e.to_string()))?;
+                        .map_err(|e| VenueError::Transport(e.into()))?;
                 }
             }
         }
@@ -131,8 +131,8 @@ impl ActionSender {
             .json(request)
             .send()
             .await
-            .map_err(|e| VenueError::Transport(e.to_string()))?;
-        response.text().await.map_err(|e| VenueError::Transport(e.to_string()))
+            .map_err(|e| VenueError::Transport(e.into()))?;
+        response.text().await.map_err(|e| VenueError::Transport(e.into()))
     }
 
     /// Handle one `post` response: log each order outcome (rejections at `warn`, rests at `debug`,
@@ -158,7 +158,9 @@ impl ActionSender {
                     if let Some(cloid) = cloids.get(i).copied() {
                         tracing::warn!(?id, %reason, ?cloid, "venue rejected order");
                         (self.on_reject)(cloid);
-                    } else { tracing::warn!(?id, %reason, "venue rejected order") }
+                    } else {
+                        tracing::warn!(?id, %reason, "venue rejected order")
+                    }
                 }
             }
         }

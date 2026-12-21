@@ -28,7 +28,7 @@ fn key(event: &MarketEvent) -> (AssetId, MonoInstant) {
         | MarketEvent::FundingCtx { asset, t_mono, .. }
         | MarketEvent::OwnOrderUpdate { asset, t_mono, .. }
         | MarketEvent::OwnFill { asset, t_mono, .. } => (*asset, *t_mono),
-        MarketEvent::Trade { trade, t_mono } => (trade.asset, *t_mono),
+        MarketEvent::Trade { trade, t_mono } => (trade.asset(), *t_mono),
     }
 }
 
@@ -86,7 +86,10 @@ where
                 SnapshotFold::Update => self.substrate.apply_book(asset, bids, asks, t),
             },
             MarketEvent::Bbo { bid, ask, .. } => self.substrate.apply_bbo(asset, *bid, *ask, t),
-            MarketEvent::Trade { trade, .. } => self.substrate.apply_trade(trade.asset, trade.aggressor, trade.exec, t),
+            MarketEvent::Trade { trade, .. } => {
+                self.substrate
+                    .apply_trade(trade.asset(), trade.aggressor(), trade.exec(), t)
+            }
             MarketEvent::FundingCtx {
                 oracle, mark, funding, ..
             } => self.substrate.apply_funding(asset, *oracle, *mark, *funding),

@@ -90,7 +90,9 @@ where
 
     /// Believed inventory position for `asset` (zero if unseen) — exposed for inspection.
     pub fn position(&self, asset: AssetId) -> SignedQty {
-        self.inventories.get(&asset).map_or(SignedQty::zero(), strategy::Inventory::position)
+        self.inventories
+            .get(&asset)
+            .map_or(SignedQty::zero(), strategy::Inventory::position)
     }
 
     /// Run one engine iteration over `events` at engine time `now`: stages 1–8 of RUNTIME §3.
@@ -150,7 +152,7 @@ where
             }
             MarketEvent::Trade { trade, t_mono } => {
                 self.substrate
-                    .apply_trade(trade.asset, trade.aggressor, trade.exec, *t_mono);
+                    .apply_trade(trade.asset(), trade.aggressor(), trade.exec(), *t_mono);
             }
             MarketEvent::FundingCtx {
                 asset,

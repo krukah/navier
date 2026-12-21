@@ -1,4 +1,4 @@
-//! Outbound order-action sink trait. SKETCH (ADR-0004).
+//! Outbound order-action sink trait. A sketch.
 
 use crate::dto::OrderPlan;
 use crate::error::VenueError;

@@ -41,7 +41,7 @@ fn reference_journal() -> Vec<u8> {
 }
 
 fn placed(plan: &venue::OrderPlan) -> usize {
-    plan.actions
+    plan.actions()
         .iter()
         .map(|a| match a {
             OrderAction::Place(v) => v.len(),

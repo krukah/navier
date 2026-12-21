@@ -258,7 +258,7 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
                 }
                 _ = poll.tick() => egress_rx.by_ref().for_each(|plan| {
                     if !plan.is_empty() {
-                        tracing::debug!(actions = plan.actions.len(), "submitting order plan");
+                        tracing::debug!(actions = plan.actions().len(), "submitting order plan");
                     }
                     let _ = execution
                         .submit(&plan)

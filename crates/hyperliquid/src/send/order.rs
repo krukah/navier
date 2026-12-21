@@ -51,12 +51,12 @@ pub async fn place_order(
     );
     let action = L1Action::Order(OrderAction::new(vec![wire]));
     let request = ExchangeRequest::sign(wallet, action, nonce, None, None, vec![cloid])
-        .map_err(|e| VenueError::Rejected(e.to_string()))?;
+        .map_err(|e| VenueError::Rejected(e.into()))?;
     let response = reqwest::Client::new()
         .post(format!("{}/exchange", network.rest_url()))
         .json(&request)
         .send()
         .await
-        .map_err(|e| VenueError::Transport(e.to_string()))?;
-    response.text().await.map_err(|e| VenueError::Transport(e.to_string()))
+        .map_err(|e| VenueError::Transport(e.into()))?;
+    response.text().await.map_err(|e| VenueError::Transport(e.into()))
 }

@@ -67,11 +67,7 @@ mod recorder {
             t_wall: WallMs::new(7),
         };
         let trade = MarketEvent::Trade {
-            trade: Trade {
-                asset: AssetId::new(0),
-                aggressor: Side::Bid,
-                exec: Exec::new(Pxx::from_mantissa(100), Qty::from_mantissa(3)),
-            },
+            trade: Trade::new(AssetId::new(0), Side::Bid, Exec::new(Pxx::from_mantissa(100), Qty::from_mantissa(3))),
             t_mono: MonoInstant::new(2),
         };
         let mut recorder = Recorder::new(Vec::new(), header()).unwrap();

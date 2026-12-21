@@ -21,7 +21,7 @@ use crate::wire_decimal;
 /// requotes target the resting order **by cloid**, since the OMS works in cloid-space until
 /// reconciliation maps cloids to oids.
 pub fn translate(asset: AssetId, plan: &OrderPlan) -> Vec<L1Action> {
-    plan.actions.iter().map(|action| one(asset, action)).collect()
+    plan.actions().iter().map(|action| one(asset, action)).collect()
 }
 
 fn one(asset: AssetId, action: &VenueAction) -> L1Action {
@@ -36,7 +36,7 @@ fn one(asset: AssetId, action: &VenueAction) -> L1Action {
         VenueAction::BatchModify(orders) => L1Action::BatchModify(BatchModifyAction::new(
             orders
                 .iter()
-                .map(|o| (ModifyTarget::Cloid(cloid_hex(o.cloid)), wire(asset, o))),
+                .map(|o| (ModifyTarget::Cloid(cloid_hex(o.cloid())), wire(asset, o))),
         )),
     }
 }
@@ -45,12 +45,12 @@ fn one(asset: AssetId, action: &VenueAction) -> L1Action {
 fn wire(asset: AssetId, order: &PlaceOrder) -> OrderWire {
     OrderWire::new(
         asset.index(),
-        order.side.is_buy(),
-        wire_decimal(round_px(order.exec.price().mantissa(), order.side.is_buy())),
-        wire_decimal(order.exec.qty().mantissa()),
-        order.reduce_only,
+        order.side().is_buy(),
+        wire_decimal(round_px(order.exec().price().mantissa(), order.side().is_buy())),
+        wire_decimal(order.exec().qty().mantissa()),
+        order.reduce_only(),
         Tif::Alo,
-        Some(cloid_hex(order.cloid)),
+        Some(cloid_hex(order.cloid())),
     )
 }
 

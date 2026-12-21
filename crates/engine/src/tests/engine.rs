@@ -31,11 +31,7 @@ fn drains_ring_and_reconstructs_book() {
     };
     sink(snapshot(0, 100.0, 101.0));
     sink(MarketEvent::Trade {
-        trade: Trade {
-            asset: AssetId::new(0),
-            aggressor: Side::Bid,
-            exec: exc(100.0, 1.0),
-        },
+        trade: Trade::new(AssetId::new(0), Side::Bid, exc(100.0, 1.0)),
         t_mono: MonoInstant::new(1),
     });
     assert_eq!(engine.drain(&mut rx), 2);

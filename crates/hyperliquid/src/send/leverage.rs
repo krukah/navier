@@ -24,12 +24,12 @@ pub async fn update_leverage(
 ) -> Result<String, VenueError> {
     let action = L1Action::UpdateLeverage(UpdateLeverageAction::new(asset, is_cross, leverage));
     let request = ExchangeRequest::sign(wallet, action, nonce, None, None, Vec::new())
-        .map_err(|e| VenueError::Rejected(e.to_string()))?;
+        .map_err(|e| VenueError::Rejected(e.into()))?;
     let response = reqwest::Client::new()
         .post(format!("{}/exchange", network.rest_url()))
         .json(&request)
         .send()
         .await
-        .map_err(|e| VenueError::Transport(e.to_string()))?;
-    response.text().await.map_err(|e| VenueError::Transport(e.to_string()))
+        .map_err(|e| VenueError::Transport(e.into()))?;
+    response.text().await.map_err(|e| VenueError::Transport(e.into()))
 }

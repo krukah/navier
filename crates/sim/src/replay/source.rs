@@ -67,11 +67,7 @@ where
             kind::TRADE => {
                 let r = TradeRecord::decode(frame.payload())?;
                 Some(MarketEvent::Trade {
-                    trade: Trade {
-                        asset: r.asset(),
-                        aggressor: r.side(),
-                        exec: r.exec(),
-                    },
+                    trade: Trade::new(r.asset(), r.side(), r.exec()),
                     t_mono: r.stamps().mono(),
                 })
             }

@@ -1,4 +1,4 @@
-//! Inbound market + account data source trait. SKETCH (ADR-0004).
+//! Inbound market + account data source trait. A sketch.
 
 use crate::dto::MarketEvent;
 
@@ -6,6 +6,6 @@ use crate::dto::MarketEvent;
 /// implementation drives normalized [`MarketEvent`]s toward the ingress ring.
 pub trait MarketDataSource {
     /// Pull the next available normalized event, if any. (The eventual hot-path shape
-    /// drains into a pre-sized buffer; this single-event form is the Phase-0 sketch.)
+    /// drains into a pre-sized buffer; this single-event form is a sketch.)
     fn poll(&mut self) -> Option<MarketEvent>;
 }

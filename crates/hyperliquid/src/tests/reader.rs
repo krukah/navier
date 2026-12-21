@@ -29,7 +29,7 @@ fn handle_message_pushes_normalized_events() {
             {"coin":"SOL","side":"A","px":"142.0","sz":"1.0","time":2,"hash":"0x02","tid":12,"users":["0xc","0xd"]}]}"#;
     handle_message(trades, &resolver, MonoInstant::new(7), WallMs::new(9), &mut |e| out.push(e)).unwrap();
     assert_eq!(out.len(), 2);
-    assert!(matches!(out[0], MarketEvent::Trade { trade, .. } if trade.aggressor == Side::Bid));
+    assert!(matches!(out[0], MarketEvent::Trade { trade, .. } if trade.aggressor() == Side::Bid));
 }
 
 #[test]

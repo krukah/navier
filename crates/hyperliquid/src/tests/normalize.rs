@@ -54,7 +54,7 @@ fn trades_normalize_with_aggressor_side() {
     let sides: Vec<_> = events
         .iter()
         .map(|e| match e {
-            MarketEvent::Trade { trade, .. } => trade.aggressor,
+            MarketEvent::Trade { trade, .. } => trade.aggressor(),
             _ => unreachable!(),
         })
         .collect();

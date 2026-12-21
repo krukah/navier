@@ -33,26 +33,20 @@ fn place(cloid: u128, side: Side, price: f64, size: f64) -> BTreeMap<AssetId, Or
     let mut plans = BTreeMap::new();
     plans.insert(
         BTC,
-        OrderPlan {
-            actions: vec![OrderAction::Place(vec![PlaceOrder {
-                asset: BTC,
-                side,
-                exec: Exec::new(px(price), qty(size)),
-                cloid: Cloid::new(cloid),
-                reduce_only: false,
-            }])],
-        },
+        OrderPlan::new(vec![OrderAction::Place(vec![PlaceOrder::new(
+            BTC,
+            side,
+            Exec::new(px(price), qty(size)),
+            Cloid::new(cloid),
+            false,
+        )])]),
     );
     plans
 }
 
 fn sell(price: f64, size: f64, t: u64) -> MarketEvent {
     MarketEvent::Trade {
-        trade: Trade {
-            asset: BTC,
-            aggressor: Side::Ask,
-            exec: Exec::new(px(price), qty(size)),
-        },
+        trade: Trade::new(BTC, Side::Ask, Exec::new(px(price), qty(size))),
         t_mono: MonoInstant::new(t),
     }
 }

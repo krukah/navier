@@ -105,11 +105,11 @@ pub fn normalize_trades(
         .iter()
         .map(|t| {
             Ok(MarketEvent::Trade {
-                trade: Trade {
+                trade: Trade::new(
                     asset,
-                    aggressor: side(&t.side)?,
-                    exec: Exec::new(Pxx::from_decimal_str(&t.px)?, Qty::from_decimal_str(&t.sz)?),
-                },
+                    side(&t.side)?,
+                    Exec::new(Pxx::from_decimal_str(&t.px)?, Qty::from_decimal_str(&t.sz)?),
+                ),
                 t_mono,
             })
         })

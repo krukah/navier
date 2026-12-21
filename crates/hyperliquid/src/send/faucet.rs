@@ -18,6 +18,6 @@ pub async fn claim_drip(network: Network, user: &str) -> Result<String, VenueErr
         .json(&serde_json::json!({ "type": "claimDrip", "user": user }))
         .send()
         .await
-        .map_err(|e| VenueError::Transport(e.to_string()))?;
-    response.text().await.map_err(|e| VenueError::Transport(e.to_string()))
+        .map_err(|e| VenueError::Transport(e.into()))?;
+    response.text().await.map_err(|e| VenueError::Transport(e.into()))
 }

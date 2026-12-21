@@ -60,8 +60,8 @@ impl<C: WallClock> Execution<C> {
     /// Resolve the plan's instrument: from an order-bearing action if present, else from the
     /// `cloid → AssetId` index for a cancel-only plan.
     fn resolve_asset(&self, plan: &OrderPlan) -> Option<AssetId> {
-        plan.actions.iter().find_map(|action| match action {
-            OrderAction::Place(orders) | OrderAction::BatchModify(orders) => orders.first().map(|o| o.asset),
+        plan.actions().iter().find_map(|action| match action {
+            OrderAction::Place(orders) | OrderAction::BatchModify(orders) => orders.first().map(|o| o.asset()),
             OrderAction::CancelByCloid(cloids) => cloids.iter().find_map(|c| self.cloid_asset.get(c).copied()),
             OrderAction::Cancel(_) => None,
         })
@@ -70,11 +70,11 @@ impl<C: WallClock> Execution<C> {
     /// Track each placed/modified cloid's asset and forget cancelled ones, so a later cancel-only
     /// plan still resolves its instrument.
     fn index(&mut self, plan: &OrderPlan) {
-        for action in &plan.actions {
+        for action in plan.actions() {
             match action {
                 OrderAction::Place(orders) | OrderAction::BatchModify(orders) => {
                     for order in orders {
-                        self.cloid_asset.insert(order.cloid, order.asset);
+                        self.cloid_asset.insert(order.cloid(), order.asset());
                     }
                 }
                 OrderAction::CancelByCloid(cloids) => {
@@ -93,10 +93,10 @@ impl<C: WallClock> Execution<C> {
     fn enqueue(&mut self, action: L1Action, cloids: Vec<Cloid>) -> Result<(), VenueError> {
         let nonce = self.nonce.next(self.clock.now_unix_ms());
         let request = ExchangeRequest::sign(&self.wallet, action, nonce, self.vault, self.expires_after, cloids)
-            .map_err(|e| VenueError::Rejected(e.to_string()))?;
+            .map_err(|e| VenueError::Rejected(e.into()))?;
         self.egress
             .try_send(request)
-            .map_err(|e| VenueError::Transport(e.to_string()))
+            .map_err(|e| VenueError::Transport(e.into()))
     }
 
     /// Sign and enqueue a `scheduleCancel` dead-man's-switch action through the shared signer
@@ -111,7 +111,7 @@ impl<C: WallClock> Execution<C> {
 /// the post response back to the order the venue refused (the OMS reconcile path). Cancels carry none.
 fn action_cloids(action: &OrderAction) -> Vec<Cloid> {
     match action {
-        OrderAction::Place(orders) | OrderAction::BatchModify(orders) => orders.iter().map(|o| o.cloid).collect(),
+        OrderAction::Place(orders) | OrderAction::BatchModify(orders) => orders.iter().map(|o| o.cloid()).collect(),
         OrderAction::CancelByCloid(cloids) => cloids.clone(),
         OrderAction::Cancel(_) => Vec::new(),
     }
@@ -130,7 +130,7 @@ impl<C: WallClock> ExecutionSink for Execution<C> {
         // actions' cloids to carry them onto the signed request (HYPERLIQUID §5).
         translate(asset, plan)
             .into_iter()
-            .zip(plan.actions.iter().map(action_cloids))
+            .zip(plan.actions().iter().map(action_cloids))
             .try_for_each(|(action, cloids)| self.enqueue(action, cloids))
     }
 }

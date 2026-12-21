@@ -89,7 +89,7 @@ fn full_loop_emits_a_two_sided_plan() {
     let plans = pipe.on_events(&[snapshot(), funding(100.25)], MonoInstant::new(3));
     let plan = plans.get(&BTC).expect("a plan for BTC");
     let placed: usize = plan
-        .actions
+        .actions()
         .iter()
         .map(|a| match a {
             venue::OrderAction::Place(v) => v.len(),

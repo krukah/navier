@@ -49,7 +49,8 @@ impl<W: Write> Recorder<W> {
                 self.journal.append(kind::BBO, BboRecord::SCHEMA_VERSION, &rec.encode())
             }
             MarketEvent::Trade { trade, t_mono } => {
-                let rec = TradeRecord::new(Stamps::new(*t_mono, now, None), trade.asset, trade.aggressor, trade.exec);
+                let rec =
+                    TradeRecord::new(Stamps::new(*t_mono, now, None), trade.asset(), trade.aggressor(), trade.exec());
                 self.journal
                     .append(kind::TRADE, TradeRecord::SCHEMA_VERSION, &rec.encode())
             }

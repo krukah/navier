@@ -60,7 +60,7 @@ where
     pub fn apply_plan(&mut self, plans: &BTreeMap<AssetId, OrderPlan>, now: MonoInstant) {
         let live_at = self.latency.acts_at(now);
         for plan in plans.values() {
-            for action in &plan.actions {
+            for action in plan.actions() {
                 match action {
                     OrderAction::Place(orders) | OrderAction::BatchModify(orders) => {
                         for order in orders {
@@ -85,16 +85,16 @@ where
     /// Place or replace one order (`BatchModify` reuses the Cloid → overwrite, resetting the
     /// queue, which models a modify losing HL queue priority).
     fn place(&mut self, order: &PlaceOrder, live_at: MonoInstant) {
-        let queue_ahead = self.queue_ahead(order.asset, order.side, order.exec.price());
+        let queue_ahead = self.queue_ahead(order.asset(), order.side(), order.exec().price());
         let fill = self
             .kind
-            .build(order.side, order.exec.price(), queue_ahead, order.exec.qty());
+            .build(order.side(), order.exec().price(), queue_ahead, order.exec().qty());
         self.resting.insert(
-            order.cloid,
+            order.cloid(),
             RestingSim {
-                asset: order.asset,
-                side: order.side,
-                price: order.exec.price(),
+                asset: order.asset(),
+                side: order.side(),
+                price: order.exec().price(),
                 fill,
                 live_at,
             },
@@ -172,10 +172,10 @@ where
         let mut fills = Vec::new();
         let mut filled = Vec::new();
         for (cloid, order) in &mut self.resting {
-            if order.asset != trade.asset || now <= order.live_at {
+            if order.asset != trade.asset() || now <= order.live_at {
                 continue;
             }
-            let qty = order.fill.on_trade(trade.aggressor, trade.exec);
+            let qty = order.fill.on_trade(trade.aggressor(), trade.exec());
             if qty.mantissa() > 0 {
                 fills.push(MarketEvent::OwnFill {
                     asset: order.asset,
@@ -235,26 +235,20 @@ mod tests {
         let mut plans = BTreeMap::new();
         plans.insert(
             BTC,
-            OrderPlan {
-                actions: vec![OrderAction::Place(vec![PlaceOrder {
-                    asset: BTC,
-                    side,
-                    exec: Exec::new(px(price), qty(size)),
-                    cloid: Cloid::new(cloid),
-                    reduce_only: false,
-                }])],
-            },
+            OrderPlan::new(vec![OrderAction::Place(vec![PlaceOrder::new(
+                BTC,
+                side,
+                Exec::new(px(price), qty(size)),
+                Cloid::new(cloid),
+                false,
+            )])]),
         );
         plans
     }
 
     fn sell(price: f64, size: f64, t: u64) -> MarketEvent {
         MarketEvent::Trade {
-            trade: Trade {
-                asset: BTC,
-                aggressor: Side::Ask,
-                exec: Exec::new(px(price), qty(size)),
-            },
+            trade: Trade::new(BTC, Side::Ask, Exec::new(px(price), qty(size))),
             t_mono: MonoInstant::new(t),
         }
     }
@@ -268,15 +262,13 @@ mod tests {
         let mut modify = BTreeMap::new();
         modify.insert(
             BTC,
-            OrderPlan {
-                actions: vec![OrderAction::BatchModify(vec![PlaceOrder {
-                    asset: BTC,
-                    side: Side::Bid,
-                    exec: Exec::new(px(100.0), qty(1.0)),
-                    cloid: Cloid::new(1),
-                    reduce_only: false,
-                }])],
-            },
+            OrderPlan::new(vec![OrderAction::BatchModify(vec![PlaceOrder::new(
+                BTC,
+                Side::Bid,
+                Exec::new(px(100.0), qty(1.0)),
+                Cloid::new(1),
+                false,
+            )])]),
         );
         venue.apply_plan(&modify, MonoInstant::new(3));
         assert_eq!(venue.resting.len(), 1, "modify reuses the cloid, not a new order");
@@ -284,12 +276,7 @@ mod tests {
         assert_eq!(venue.on_event(&sell(100.0, 1.0, 4), MonoInstant::new(4)).len(), 1);
         // After it filled and was dropped, a cancel of a gone cloid is harmless.
         let mut cancel = BTreeMap::new();
-        cancel.insert(
-            BTC,
-            OrderPlan {
-                actions: vec![OrderAction::CancelByCloid(vec![Cloid::new(1)])],
-            },
-        );
+        cancel.insert(BTC, OrderPlan::new(vec![OrderAction::CancelByCloid(vec![Cloid::new(1)])]));
         venue.apply_plan(&cancel, MonoInstant::new(5));
         assert!(venue.resting.is_empty());
     }

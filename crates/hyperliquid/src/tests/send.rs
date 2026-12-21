@@ -118,13 +118,7 @@ mod execution {
     }
 
     fn place(cloid: u128) -> PlaceOrder {
-        PlaceOrder {
-            asset: BTC,
-            side: Side::Bid,
-            exec: Exec::new(px(50000.0), qty(0.001)),
-            cloid: Cloid::new(cloid),
-            reduce_only: false,
-        }
+        PlaceOrder::new(BTC, Side::Bid, Exec::new(px(50000.0), qty(0.001)), Cloid::new(cloid), false)
     }
 
     fn sink(egress: Sender<ExchangeRequest>) -> Execution<FixedWall> {
@@ -135,9 +129,7 @@ mod execution {
     fn submit_signs_and_enqueues_one_request_per_action_at_the_wall_nonce() {
         let (tx, mut rx) = mpsc::channel(8);
         let mut exec = sink(tx);
-        let plan = OrderPlan {
-            actions: vec![OrderAction::Place(vec![place(1)])],
-        };
+        let plan = OrderPlan::new(vec![OrderAction::Place(vec![place(1)])]);
         exec.submit(&plan).unwrap();
         let request = rx.try_recv().expect("one enqueued request");
         assert_eq!(request.nonce(), 1_700_000_000_000);
@@ -148,16 +140,12 @@ mod execution {
     fn a_cancel_only_plan_resolves_its_asset_from_a_prior_place() {
         let (tx, mut rx) = mpsc::channel(8);
         let mut exec = sink(tx);
-        exec.submit(&OrderPlan {
-            actions: vec![OrderAction::Place(vec![place(1)])],
-        })
-        .unwrap();
+        exec.submit(&OrderPlan::new(vec![OrderAction::Place(vec![place(1)])]))
+            .unwrap();
         let _ = rx.try_recv(); // drain the place
         // Cancel by cloid only — no order-bearing action; asset must come from the index.
-        exec.submit(&OrderPlan {
-            actions: vec![OrderAction::CancelByCloid(vec![Cloid::new(1)])],
-        })
-        .unwrap();
+        exec.submit(&OrderPlan::new(vec![OrderAction::CancelByCloid(vec![Cloid::new(1)])]))
+            .unwrap();
         assert!(rx.try_recv().is_ok(), "cancel-only plan was signed and enqueued");
     }
 
@@ -166,9 +154,7 @@ mod execution {
         let (tx, _rx) = mpsc::channel(8);
         let mut exec = sink(tx);
         let err = exec
-            .submit(&OrderPlan {
-                actions: vec![OrderAction::CancelByCloid(vec![Cloid::new(99)])],
-            })
+            .submit(&OrderPlan::new(vec![OrderAction::CancelByCloid(vec![Cloid::new(99)])]))
             .unwrap_err();
         assert!(matches!(err, VenueError::Rejected(_)));
     }
@@ -178,9 +164,7 @@ mod execution {
         let (tx, _rx) = mpsc::channel(1); // capacity one, never drained
         let mut exec = sink(tx);
         // A plan with two actions (cancel then place) signs two requests; the second can't enqueue.
-        let plan = OrderPlan {
-            actions: vec![OrderAction::CancelByCloid(vec![]), OrderAction::Place(vec![place(1)])],
-        };
+        let plan = OrderPlan::new(vec![OrderAction::CancelByCloid(vec![]), OrderAction::Place(vec![place(1)])]);
         let err = exec.submit(&plan).unwrap_err();
         assert!(matches!(err, VenueError::Transport(_)));
     }
@@ -190,10 +174,8 @@ mod execution {
         let (tx, mut rx) = mpsc::channel(8);
         let mut exec = sink(tx);
         // An order takes the first nonce off the agent's cursor...
-        exec.submit(&OrderPlan {
-            actions: vec![OrderAction::Place(vec![place(1)])],
-        })
-        .unwrap();
+        exec.submit(&OrderPlan::new(vec![OrderAction::Place(vec![place(1)])]))
+            .unwrap();
         assert_eq!(rx.try_recv().unwrap().nonce(), 1_700_000_000_000);
         // ...and arming the dead-man's switch takes the next nonce from the SAME cursor.
         exec.arm(crate::ScheduleCancelAction::new(Some(1_700_000_015_000)))

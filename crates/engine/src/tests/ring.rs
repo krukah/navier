@@ -34,12 +34,10 @@ fn full_ring_hands_the_event_back() {
 #[test]
 fn egress_plans_round_trip_and_hand_back_when_full() {
     let (mut tx, mut rx) = egress(1);
-    let plan = OrderPlan {
-        actions: vec![OrderAction::Cancel(Vec::new())],
-    };
+    let plan = OrderPlan::new(vec![OrderAction::Cancel(Vec::new())]);
     tx.push(plan.clone()).unwrap();
     assert!(tx.is_full());
-    assert!(matches!(tx.push(plan), Err(p) if p.actions.len() == 1)); // full → handed back
-    assert_eq!(rx.next().map(|p| p.actions.len()), Some(1));
+    assert!(matches!(tx.push(plan), Err(p) if p.actions().len() == 1)); // full → handed back
+    assert_eq!(rx.next().map(|p| p.actions().len()), Some(1));
     assert!(rx.next().is_none());
 }

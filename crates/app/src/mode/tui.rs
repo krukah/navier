@@ -81,13 +81,13 @@ impl Venue for HlVenue {
     async fn mids(&self) -> Result<HashMap<String, f64>, VenueError> {
         all_mids(&self.info_url)
             .await
-            .map_err(|e| VenueError::Transport(e.to_string()))
+            .map_err(|e| VenueError::Transport(e.into()))
     }
 
     async fn snapshot(&self) -> Result<AccountSnapshot, VenueError> {
         let state = account_state(&self.info_url, &self.account)
             .await
-            .map_err(|e| VenueError::Transport(e.to_string()))?;
+            .map_err(|e| VenueError::Transport(e.into()))?;
         let positions = state
             .positions()
             .iter()
@@ -99,7 +99,7 @@ impl Venue for HlVenue {
     async fn resting(&self) -> Result<Vec<RestingOrder>, VenueError> {
         let orders = open_orders(&self.info_url, &self.account)
             .await
-            .map_err(|e| VenueError::Transport(e.to_string()))?;
+            .map_err(|e| VenueError::Transport(e.into()))?;
         Ok(orders.iter().map(|o| RestingOrder::new(o.coin(), o.oid())).collect())
     }
 
@@ -132,7 +132,7 @@ impl Venue for HlVenue {
         let asset = self
             .universe
             .resolve(coin)
-            .ok_or_else(|| VenueError::Rejected(format!("{coin} not in universe")))?
+            .ok_or_else(|| VenueError::Rejected(format!("{coin} not in universe").into()))?
             .index();
         let nonce = SystemWall.now_unix_ms().millis();
         cancel_orders(wallet, self.network, &[(asset, oid)], nonce).await

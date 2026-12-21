@@ -30,7 +30,6 @@ impl WireToken<'_> {
     /// funding) that never re-enter the order path, so the `f64` parse is acceptable.
     fn mantissa(&self) -> Result<i64, std::num::ParseFloatError> {
         // Truncating the scaled float to fixed point is the intent; telemetry values sit far inside i64.
-        #[allow(clippy::cast_possible_truncation)]
         Ok((self.0.parse::<f64>()? * 1e8) as i64)
     }
 }
@@ -38,7 +37,7 @@ impl WireToken<'_> {
 impl WsLevel {
     /// The level as exact `base` price and size.
     pub fn to_level(&self) -> Result<Level, NormalizeError> {
-        Ok(Level::new(Pxx::from_decimal_str(&self.px)?, Qty::from_decimal_str(&self.sz)?))
+        Ok(Level::new(Pxx::from_decimal_str(self.px())?, Qty::from_decimal_str(self.sz())?))
     }
 
     fn to_levels(raw: &[Self]) -> Result<Vec<Level>, NormalizeError> {
@@ -56,8 +55,8 @@ impl WsBook {
     ) -> Result<MarketEvent, NormalizeError> {
         Ok(MarketEvent::L2Snapshot {
             asset,
-            bids: WsLevel::to_levels(&self.levels[0])?,
-            asks: WsLevel::to_levels(&self.levels[1])?,
+            bids: WsLevel::to_levels(&self.levels()[0])?,
+            asks: WsLevel::to_levels(&self.levels()[1])?,
             t_mono,
             t_wall,
         })
@@ -69,8 +68,8 @@ impl WsBbo {
     pub fn normalize(&self, asset: AssetId, t_mono: MonoInstant) -> Result<MarketEvent, NormalizeError> {
         Ok(MarketEvent::Bbo {
             asset,
-            bid: self.bbo[0].as_ref().map(WsLevel::to_level).transpose()?,
-            ask: self.bbo[1].as_ref().map(WsLevel::to_level).transpose()?,
+            bid: self.bbo()[0].as_ref().map(WsLevel::to_level).transpose()?,
+            ask: self.bbo()[1].as_ref().map(WsLevel::to_level).transpose()?,
             t_mono,
         })
     }
@@ -82,8 +81,8 @@ impl WsTrade {
         Ok(MarketEvent::Trade {
             trade: Trade::new(
                 asset,
-                WireToken(&self.side).side()?,
-                Exec::new(Pxx::from_decimal_str(&self.px)?, Qty::from_decimal_str(&self.sz)?),
+                WireToken(self.side()).side()?,
+                Exec::new(Pxx::from_decimal_str(self.px())?, Qty::from_decimal_str(self.sz())?),
             ),
             t_mono,
         })
@@ -105,9 +104,9 @@ impl WsAssetCtx {
     pub fn normalize(&self, asset: AssetId, t_mono: MonoInstant) -> Result<MarketEvent, NormalizeError> {
         Ok(MarketEvent::FundingCtx {
             asset,
-            oracle: Pxx::from_decimal_str(&self.ctx.oracle_px)?,
-            mark: Pxx::from_decimal_str(&self.ctx.mark_px)?,
-            funding: WireToken(&self.ctx.funding)
+            oracle: Pxx::from_decimal_str(&self.ctx().oracle_px)?,
+            mark: Pxx::from_decimal_str(&self.ctx().mark_px)?,
+            funding: WireToken(&self.ctx().funding)
                 .mantissa()
                 .map_err(NormalizeError::Funding)?,
             t_mono,
@@ -124,11 +123,11 @@ impl WsUserFills {
     {
         // The first batch is an `isSnapshot` backfill of historical fills; folding it would
         // double-count inventory on every (re)connect, so only post-subscribe batches are live.
-        if self.is_snapshot {
+        if self.is_snapshot() {
             return Ok(Vec::new());
         }
         let mut events = Vec::new();
-        for fill in &self.fills {
+        for fill in self.fills() {
             let (Some(asset), Some(raw)) = (resolve(&fill.coin), fill.cloid.as_deref()) else {
                 continue;
             };

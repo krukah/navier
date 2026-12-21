@@ -8,7 +8,6 @@ pub(crate) trait Whole {
     fn whole(self) -> i64;
 }
 
-#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // truncation is the intent
 impl Whole for f64 {
     fn index(self) -> usize {
         self as usize

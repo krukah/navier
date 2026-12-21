@@ -14,6 +14,7 @@ pub struct Budget {
 impl Budget {
     /// A budget admitting at most `max_levels` levels per side and `max_notional` resting
     /// notional per side.
+    #[must_use]
     pub fn new(max_levels: usize, max_notional: Notional) -> Self {
         Self {
             max_levels,
@@ -22,17 +23,20 @@ impl Budget {
     }
 
     /// The maximum number of resting levels per side.
+    #[must_use]
     pub fn max_levels(&self) -> usize {
         self.max_levels
     }
 
     /// The maximum resting notional per side.
+    #[must_use]
     pub fn max_notional(&self) -> Notional {
         self.max_notional
     }
 
     /// Size one best-first side: keep levels while the level cap and the running notional cap
     /// allow, skipping any level below the min notional.
+    #[must_use]
     pub fn fit(&self, levels: Vec<TargetLevel>) -> Vec<TargetLevel> {
         let mut kept = Vec::new();
         let mut notional = 0i128;

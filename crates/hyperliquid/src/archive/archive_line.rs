@@ -21,9 +21,13 @@ impl ArchiveLine {
     /// ms `time` is the replay clock (ns for `t_mono`, ms for `t_wall`): no engine monotonic clock
     /// exists historically, which suffices for calibration but not for parity.
     pub fn decode(line: &str, asset: AssetId) -> Result<MarketEvent, ArchiveError> {
-        let book = serde_json::from_str::<Self>(line)?.raw.into_data();
+        let book = serde_json::from_str::<Self>(line)?.raw().into_data();
         let t_mono = MonoInstant::new(book.time.saturating_mul(1_000_000));
         let t_wall = WallMs::new(book.time);
         Ok(book.normalize(asset, t_mono, t_wall)?)
+    }
+
+    fn raw(self) -> ArchiveRaw {
+        self.raw
     }
 }

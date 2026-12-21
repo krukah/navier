@@ -42,7 +42,6 @@ impl Link {
     /// One WS session: drive the `Reader` with an in-memory frame stream in place of the socket and
     /// collect the events it emits. `pump` returns when the stream ends, i.e. a disconnect. The
     /// stream's `Err` is the large `tungstenite::Error`, never constructed here (every frame is `Ok`).
-    #[allow(clippy::result_large_err)]
     async fn session(frames: &[&str]) -> Vec<MarketEvent> {
         let mut out = Vec::new();
         let stream = futures_util::stream::iter(

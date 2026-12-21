@@ -34,14 +34,11 @@ impl Rounding {
         if x == 0.0 {
             return 0.0;
         }
-        let decimals = i32::try_from(sig_figs)
-            .unwrap_or(i32::MAX)
-            .saturating_sub(1 + Self::magnitude(x));
+        let decimals = sig_figs as i32 - 1 - Self::magnitude(x);
         self.to_decimals(x, decimals)
     }
 
     /// The base-10 exponent of `x`'s leading digit (`x` finite and non-zero).
-    #[allow(clippy::cast_possible_truncation, reason = "log10 of a finite f64 lies within ±400")]
     fn magnitude(x: f64) -> i32 {
         x.abs().log10().floor() as i32
     }

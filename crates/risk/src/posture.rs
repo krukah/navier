@@ -54,21 +54,25 @@ impl Posture {
     }
 
     /// Whether to place/requote orders now — only [`Normal`](Self::Normal) or [`Widen`](Self::Widen).
+    #[must_use]
     pub fn quoting(self) -> bool {
         matches!(self, Self::Normal | Self::Widen)
     }
 
     /// Whether to widen quotes defensively ([`Widen`](Self::Widen)).
+    #[must_use]
     pub fn widening(self) -> bool {
         self == Self::Widen
     }
 
     /// Whether to cancel all resting orders now ([`Kill`](Self::Kill)).
+    #[must_use]
     pub fn cancelling(self) -> bool {
         self == Self::Kill
     }
 
     /// Severity level for telemetry: 0 `Normal`, 1 `Widen`, 2 `Halt`, 3 `Kill`.
+    #[must_use]
     pub fn severity(self) -> u8 {
         match self {
             Self::Normal => 0,

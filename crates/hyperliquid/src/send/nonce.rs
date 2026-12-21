@@ -12,6 +12,7 @@ pub struct Nonce {
 
 impl Nonce {
     /// A fresh cursor — no nonce issued yet.
+    #[must_use]
     pub fn new() -> Self {
         Self { last: 0 }
     }
@@ -19,14 +20,19 @@ impl Nonce {
     /// The next strictly-increasing nonce for the current wall clock: `max(now_ms, last + 1)`.
     /// Tracks wall time when it advances, bumps by one on a within-ms collision or backward skew.
     pub fn next(&mut self, now: WallMs) -> u64 {
-        let next = now.millis().max(self.last + 1);
-        self.last = next;
+        let next = now.millis().max(self.last() + 1);
+        *self.last_mut() = next;
         next
     }
 
     /// The most recently issued nonce (`0` before the first).
+    #[must_use]
     pub fn last(&self) -> u64 {
         self.last
+    }
+
+    fn last_mut(&mut self) -> &mut u64 {
+        &mut self.last
     }
 }
 

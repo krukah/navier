@@ -22,16 +22,19 @@ impl Qty {
     }
 
     /// Construct directly from a mantissa scaled by `10^SCALE_DECIMALS`.
+    #[must_use]
     pub const fn from_mantissa(mantissa: i64) -> Self {
         Qty(mantissa)
     }
 
     /// The raw mantissa (scaled by `10^SCALE_DECIMALS`).
+    #[must_use]
     pub const fn mantissa(self) -> i64 {
         self.0
     }
 
     /// Lossy conversion to `f64`, for signal math and display only.
+    #[must_use]
     pub fn as_f64(self) -> f64 {
         Mantissa::new(self.mantissa()).as_f64()
     }

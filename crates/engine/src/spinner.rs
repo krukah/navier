@@ -19,7 +19,25 @@ pub struct Spinner<S, K> {
     clock: K,
 }
 
-impl<S: Strategy, K: Clock> Spinner<S, K> {
+impl<S, K> Spinner<S, K> {
+    const fn clock(&self) -> &K {
+        &self.clock
+    }
+
+    const fn pipeline(&self) -> &Pipeline<S> {
+        &self.pipeline
+    }
+
+    fn pipeline_mut(&mut self) -> &mut Pipeline<S> {
+        &mut self.pipeline
+    }
+}
+
+impl<S, K> Spinner<S, K>
+where
+    S: Strategy,
+    K: Clock,
+{
     /// Wire the spinner from its decision [`Pipeline`] and the monotonic engine `clock`.
     pub fn new(pipeline: Pipeline<S>, clock: K) -> Self {
         Self { pipeline, clock }
@@ -34,17 +52,18 @@ impl<S: Strategy, K: Clock> Spinner<S, K> {
         // and correct believed inventory from the authoritative poll.
         for feedback in feedback.by_ref() {
             match feedback {
-                EngineFeedback::Reject(cloid) => self.pipeline.on_reject(cloid),
-                EngineFeedback::Assign(asset, position) => self.pipeline.set_inventory(asset, position),
+                EngineFeedback::Reject(cloid) => self.pipeline_mut().on_reject(cloid),
+                EngineFeedback::Assign(asset, position) => self.pipeline_mut().set_inventory(asset, position),
             }
         }
-        let events: Vec<MarketEvent> = ingress.by_ref().collect();
-        let plans = self.pipeline.on_events(&events, self.clock.now());
+        let events = ingress.by_ref().collect::<Vec<MarketEvent>>();
+        let now = self.clock().now();
+        let plans = self.pipeline_mut().on_events(&events, now);
         plans.into_values().filter_map(|plan| egress.push(plan).ok()).count()
     }
 
     /// The believed inventory position for `asset` (zero if unseen) — for inspection.
     pub fn position(&self, asset: AssetId) -> SignedQty {
-        self.pipeline.position(asset)
+        self.pipeline().position(asset)
     }
 }

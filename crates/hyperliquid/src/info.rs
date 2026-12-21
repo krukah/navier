@@ -11,6 +11,7 @@ pub struct Info {
 
 impl Info {
     /// The `info` endpoint of `network`.
+    #[must_use]
     pub fn new(network: Network) -> Self {
         Self {
             url: format!("{}/info", network.rest_url()),
@@ -19,12 +20,17 @@ impl Info {
     }
 
     /// The endpoint URL, for logging.
+    #[must_use]
     pub fn url(&self) -> &str {
         &self.url
     }
 
     /// POST `body` and return the response text verbatim.
     pub(crate) async fn query(&self, body: &serde_json::Value) -> Result<String, reqwest::Error> {
-        self.http.post(&self.url).json(body).send().await?.text().await
+        self.http().post(self.url()).json(body).send().await?.text().await
+    }
+
+    const fn http(&self) -> &reqwest::Client {
+        &self.http
     }
 }

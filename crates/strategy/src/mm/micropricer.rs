@@ -22,17 +22,26 @@ pub struct MicroPricer {
 
 impl MicroPricer {
     /// A maker for `assets`, tagged `id`, with ladder `params`.
+    #[must_use]
     pub fn new(id: StrategyId, assets: Vec<AssetId>, params: MmParams) -> Self {
         Self { id, assets, params }
     }
 
     /// A price in units as a fixed-point mantissa, truncating sub-mantissa precision.
-    #[allow(
-        clippy::cast_possible_truncation,
-        reason = "any quotable price sits far inside i64 at the 1e-8 scale"
-    )]
     fn mantissa(price: f64) -> i64 {
         (price * 1e8) as i64
+    }
+
+    const fn assets(&self) -> &[AssetId] {
+        self.assets.as_slice()
+    }
+
+    const fn params(&self) -> MmParams {
+        self.params
+    }
+
+    fn params_mut(&mut self) -> &mut MmParams {
+        &mut self.params
     }
 }
 
@@ -44,28 +53,28 @@ impl Strategy for MicroPricer {
     }
 
     fn enabled(&self, asset: AssetId) -> bool {
-        self.assets.contains(&asset)
+        self.assets().contains(&asset)
     }
 
     fn on_features(&mut self, snap: &Snapshot<'_>, inv: &InventoryView<'_>, out: &mut IntentBuf) {
-        for &asset in &self.assets {
+        for &asset in self.assets() {
             let Some(micro) = snap.microprice(asset) else {
                 continue; // degraded book → no anchor → no quote (the strategy falls back to nothing)
             };
             // Lean the whole ladder against inventory: r = microprice − skew·q. q<0 (short) lifts r
             // so bids buy back harder; q>0 (long) drops r so asks sell harder.
             let q = inv.position(asset).as_f64();
-            let r = micro - self.params.skew().as_f64() * q;
+            let r = micro - self.params().skew().as_f64() * q;
             let anchor = Self::mantissa(r);
-            'rungs: for i in 0..i64::from(self.params.rungs()) {
-                let offset = self.params.half().mantissa() + i * self.params.step().mantissa();
+            'rungs: for i in 0..i64::from(self.params().rungs()) {
+                let offset = self.params().half().mantissa() + i * self.params().step().mantissa();
                 let bid = anchor - offset;
                 let ask = anchor + offset;
                 // degenerate price; risk would veto it anyway
                 if bid <= 0 {
                     continue 'rungs;
                 }
-                let size = self.params.size();
+                let size = self.params().size();
                 out.push(QuoteIntent::new(self.id(), asset, Side::Bid, Exec::new(Pxx::from_mantissa(bid), size)));
                 out.push(QuoteIntent::new(self.id(), asset, Side::Ask, Exec::new(Pxx::from_mantissa(ask), size)));
             }
@@ -77,6 +86,6 @@ impl Strategy for MicroPricer {
     }
 
     fn reload(&mut self, params: MmParams) {
-        self.params = params;
+        *self.params_mut() = params;
     }
 }

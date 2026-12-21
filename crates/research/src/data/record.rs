@@ -25,6 +25,7 @@ pub enum Record {
 
 impl Record {
     /// The instrument this record describes.
+    #[must_use]
     pub fn asset(&self) -> AssetId {
         match self {
             Self::Trade(r) => r.asset(),
@@ -36,6 +37,7 @@ impl Record {
 
     /// The wall-clock stamp in Unix milliseconds — the only cross-record absolute clock, used
     /// for the session span and (in transcode) the UTC date partition.
+    #[must_use]
     pub fn wall_ms(&self) -> u64 {
         match self {
             Self::Trade(r) => r.stamps().wall().millis(),

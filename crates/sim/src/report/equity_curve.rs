@@ -40,7 +40,7 @@ impl<'a> EquityCurve<'a> {
                 grid.push(e);
             }
         }
-        let returns: Vec<f64> = grid.windows(2).map(|w| w[1] - w[0]).collect();
+        let returns = grid.windows(2).map(|w| w[1] - w[0]).collect::<Vec<f64>>();
         let n = returns.len();
         if n < 2 {
             return (None, n);

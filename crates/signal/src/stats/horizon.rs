@@ -18,6 +18,7 @@ impl Horizon {
     pub const ALL: [Horizon; 3] = [Horizon::Quote, Horizon::Risk, Horizon::Carry];
 
     /// The dense buffer index for this horizon.
+    #[must_use]
     pub fn index(self) -> usize {
         match self {
             Horizon::Quote => 0,

@@ -11,52 +11,52 @@ impl OrderFormState {
     /// Validate and build. On success returns the order; on failure marks the offending fields invalid,
     /// fills `self.errors`, and returns `None`.
     pub(crate) fn validate(&mut self, universe: &Universe) -> Option<OrderRequest> {
-        self.errors.clear();
-        self.price.set_valid();
-        self.size.set_valid();
+        self.errors_mut().clear();
+        self.price_mut().set_valid();
+        self.size_mut().set_valid();
 
-        let coin = self.coin.value().to_string();
+        let coin = self.coin().value().to_string();
         let Some(instrument) = universe.instruments().iter().find(|i| i.coin() == coin).cloned() else {
-            self.errors.push(format!("{coin} not in universe"));
+            self.errors_mut().push(format!("{coin} not in universe"));
             return None;
         };
 
-        let is_buy = self.side.value() == "BUY";
-        let reduce_only = self.reduce_only.value() == "YES";
-        let tif = match self.tif.value() {
+        let is_buy = self.side().value() == "BUY";
+        let reduce_only = self.reduce_only().value() == "YES";
+        let tif = match self.tif().value() {
             "ALO" => OrderTif::Alo,
             "GTC" => OrderTif::Gtc,
             _ => OrderTif::Ioc,
         };
 
-        let px = match Self::parse_positive(self.price.value()) {
+        let px = match Self::parse_positive(self.price().value()) {
             Ok(raw) => match instrument.price(raw).nearest() {
                 Ok(px) => Some(px),
                 Err(e) => {
-                    self.price.set_invalid("invalid tick");
-                    self.errors.push(format!("price: {e}"));
+                    self.price_mut().set_invalid("invalid tick");
+                    self.errors_mut().push(format!("price: {e}"));
                     None
                 }
             },
             Err(msg) => {
-                self.price.set_invalid(msg);
-                self.errors.push(format!("price {msg}"));
+                self.price_mut().set_invalid(msg);
+                self.errors_mut().push(format!("price {msg}"));
                 None
             }
         };
 
-        let sz = match Self::parse_positive(self.size.value()) {
+        let sz = match Self::parse_positive(self.size().value()) {
             Ok(raw) => match instrument.qty(raw).nearest() {
                 Ok(sz) => Some(sz),
                 Err(e) => {
-                    self.size.set_invalid("invalid lot");
-                    self.errors.push(format!("size: {e}"));
+                    self.size_mut().set_invalid("invalid lot");
+                    self.errors_mut().push(format!("size: {e}"));
                     None
                 }
             },
             Err(msg) => {
-                self.size.set_invalid(msg);
-                self.errors.push(format!("size {msg}"));
+                self.size_mut().set_invalid(msg);
+                self.errors_mut().push(format!("size {msg}"));
                 None
             }
         };

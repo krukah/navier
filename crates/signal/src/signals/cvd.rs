@@ -23,6 +23,7 @@ impl Default for CVD {
 
 impl CVD {
     /// A fresh accumulator at `CVD = 0`.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             total: 0,
@@ -32,6 +33,7 @@ impl CVD {
 
     /// An accumulator pre-sized to hold roughly `capacity` in-window samples, so steady-state
     /// folding reuses the backing buffer.
+    #[must_use]
     pub fn with_capacity(capacity: usize) -> Self {
         Self {
             total: 0,
@@ -43,11 +45,13 @@ impl CVD {
     /// `−size` for a sell-initiated (`Ask`) one.
     pub fn update(&mut self, aggressor: Side, size: Qty, t: MonoInstant) {
         let signed = i128::from(size.mantissa());
-        self.total += if aggressor.is_buy() { signed } else { -signed };
-        self.history.push_back((t, self.total));
+        *self.total_mut() += if aggressor.is_buy() { signed } else { -signed };
+        let total = self.total();
+        self.history_mut().push_back((t, total));
     }
 
     /// Cumulative `CVD_t`.
+    #[must_use]
     pub fn cvd(&self) -> f64 {
         self.total.units()
     }
@@ -58,19 +62,35 @@ impl CVD {
         let cutoff = now.nanos().saturating_sub(window);
         // Drop any sample whose successor is still at/before the cutoff: only the newest
         // such sample is needed as the `CVD_{now−w}` baseline.
-        while self.history.len() >= 2 && self.history[1].0.nanos() <= cutoff {
-            self.history.pop_front();
+        while self.history().len() >= 2 && self.history()[1].0.nanos() <= cutoff {
+            self.history_mut().pop_front();
         }
-        let baseline = match self.history.front() {
+        let baseline = match self.history().front() {
             Some(&(t, total)) if t.nanos() <= cutoff => total,
             _ => 0,
         };
-        (self.total - baseline).units()
+        (self.total() - baseline).units()
     }
 
     /// Re-seed after a gap/resync: the cumulative value carries forward, but
     /// in-window history before the gap is dropped so `flow` does not span the blind window.
     pub fn reseed(&mut self) {
-        self.history.clear();
+        self.history_mut().clear();
+    }
+
+    const fn history(&self) -> &VecDeque<(MonoInstant, i128)> {
+        &self.history
+    }
+
+    fn history_mut(&mut self) -> &mut VecDeque<(MonoInstant, i128)> {
+        &mut self.history
+    }
+
+    const fn total(&self) -> i128 {
+        self.total
+    }
+
+    fn total_mut(&mut self) -> &mut i128 {
+        &mut self.total
     }
 }

@@ -27,7 +27,7 @@ impl Micro {
         let step = (width / 10).max(1);
         let var = |start: usize| {
             let seg = &imb[start..start + width];
-            let finite: Vec<f64> = seg.iter().copied().filter(|v| v.is_finite()).collect();
+            let finite = seg.iter().copied().filter(|v| v.is_finite()).collect::<Vec<f64>>();
             if finite.is_empty() {
                 return 0.0;
             }
@@ -52,7 +52,7 @@ impl Figure for Micro {
         let span = hi - lo;
         let cut = lo + (span.real() * reveal).index().clamp(2, span);
         let (px, pw) = (78.0, f64::from(W) - 120.0);
-        let g: Vec<f64> = (lo..hi).map(|i| d.micro()[i] - d.mid()[i]).collect();
+        let g = (lo..hi).map(|i| d.micro()[i] - d.mid()[i]).collect::<Vec<f64>>();
         let m = g.percentile(2.0).abs().max(g.percentile(98.0).abs()).max(1e-3);
         let pad = 2.0 * m * 0.18;
         let gbox = Panel::new((px, 90.0, pw, 296.0), (d.t()[lo], d.t()[hi - 1]), (-m - pad, m + pad));
@@ -67,7 +67,10 @@ impl Figure for Micro {
         c.text((px, 84.0), "microprice − mid", PURPLE, 12.0, Anchor::Start);
         c.text((px, 406.0), "imbalance  I = V_bid / (V_bid + V_ask)", GREEN, 11.0, Anchor::Start);
         let step = ((cut - lo) / 1200).max(1);
-        let sel: Vec<usize> = (lo..cut).step_by(step).chain(std::iter::once(cut - 1)).collect();
+        let sel = (lo..cut)
+            .step_by(step)
+            .chain(std::iter::once(cut - 1))
+            .collect::<Vec<usize>>();
         let zero = gbox.y_at(0.0);
         c.line((px, zero), (px + pw, zero), SUB, 1.0, 1.0, Some("3 3"));
         c.text((px - 6.0, zero + 4.0), "0", AXIS, 11.0, Anchor::End);

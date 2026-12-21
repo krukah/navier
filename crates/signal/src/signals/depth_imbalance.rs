@@ -34,9 +34,17 @@ where
 
     fn weigh(&self, side: &[Level]) -> f64 {
         side.iter()
-            .take(self.levels as usize)
+            .take(self.levels() as usize)
             .enumerate()
-            .map(|(rank, level)| self.weights.weight(rank) * level.qty().as_f64())
+            .map(|(rank, level)| self.weights().weight(rank) * level.qty().as_f64())
             .sum()
+    }
+
+    const fn levels(&self) -> u8 {
+        self.levels
+    }
+
+    const fn weights(&self) -> &W {
+        &self.weights
     }
 }

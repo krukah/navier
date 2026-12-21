@@ -12,13 +12,18 @@ pub struct ExpDecay {
 
 impl ExpDecay {
     /// Exponential decay with ratio `rho ∈ (0, 1]`.
+    #[must_use]
     pub fn new(rho: f64) -> Self {
         Self { rho }
+    }
+
+    const fn rho(self) -> f64 {
+        self.rho
     }
 }
 
 impl LevelWeights for ExpDecay {
     fn weight(&self, rank: usize) -> f64 {
-        self.rho.powi(i32::try_from(rank).unwrap_or(i32::MAX))
+        self.rho().powi(rank as i32)
     }
 }

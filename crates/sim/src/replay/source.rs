@@ -36,6 +36,10 @@ where
         self.clock.clone()
     }
 
+    const fn virtual_clock(&self) -> &VirtualClock {
+        &self.clock
+    }
+
     /// Decode one frame into a market-data event, or `None` for a frame kind this source does
     /// not replay (own-order/fill, control) or a payload that fails to decode.
     fn decode(frame: &Frame) -> Option<MarketEvent> {
@@ -79,6 +83,10 @@ where
             _ => None,
         }
     }
+
+    fn reader_mut(&mut self) -> &mut JournalReader<R> {
+        &mut self.reader
+    }
 }
 
 impl<R> MarketDataSource for JournalSource<R>
@@ -90,9 +98,9 @@ where
     /// non-market-data frames are skipped without ending the stream.
     fn poll(&mut self) -> Option<MarketEvent> {
         loop {
-            let frame = self.reader.next_frame().ok()??;
+            let frame = self.reader_mut().next_frame().ok()??;
             if let Some(event) = Self::decode(&frame) {
-                self.clock.set(event.t_mono());
+                self.virtual_clock().set(event.t_mono());
                 return Some(event);
             }
         }

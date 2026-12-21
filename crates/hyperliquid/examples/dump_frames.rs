@@ -18,7 +18,7 @@ use tokio_tungstenite::tungstenite::Message;
 
 #[tokio::main]
 async fn main() -> std::io::Result<()> {
-    let a: Vec<String> = args().collect();
+    let a = args().collect::<Vec<String>>();
     let net = a.get(1).map_or("testnet", String::as_str);
     let coin = a.get(2).cloned().unwrap_or_else(|| "BTC".into());
     let user = a.get(3).cloned().or_else(|| var("NAVIER_ACCOUNT_ADDRESS").ok());

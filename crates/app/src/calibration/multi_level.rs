@@ -10,6 +10,14 @@ pub(crate) struct MultiLevel {
 
 impl MultiLevel {
     pub(crate) fn apply(&self, config: SubstrateConfig) -> SubstrateConfig {
-        config.with_levels(self.levels).with_rho(self.rho)
+        config.with_levels(self.levels()).with_rho(self.rho())
+    }
+
+    const fn levels(&self) -> u8 {
+        self.levels
+    }
+
+    const fn rho(&self) -> f64 {
+        self.rho
     }
 }

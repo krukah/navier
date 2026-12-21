@@ -20,8 +20,7 @@ impl Mantissa {
     /// venue-valid, so this normalizes without re-rounding.
     pub(crate) fn parse(s: &str) -> Result<i64, CoreError> {
         let (int, frac) = s.split_once('.').unwrap_or((s, ""));
-        let digits = u32::try_from(frac.len())
-            .ok()
+        let digits = Some(frac.len() as u32)
             .filter(|d| *d <= SCALE_DECIMALS)
             .ok_or(CoreError::ExcessDecimals { digits: frac.len() })?;
         if !frac.is_empty() && !frac.bytes().all(|b| b.is_ascii_digit()) {
@@ -47,20 +46,12 @@ impl Mantissa {
     }
 
     /// Round a finite `f64` onto the mantissa grid; `None` when it does not fit an `i64`.
-    #[allow(
-        clippy::cast_possible_truncation,
-        reason = "`round()` leaves an integer and the range check precedes the cast"
-    )]
     pub(crate) fn round(v: f64) -> Option<i64> {
         let scaled = (v * Self::SCALE_F64).round();
         (scaled.is_finite() && scaled.abs() < 9.2e18).then_some(scaled as i64)
     }
 
     /// The value as `f64`, for display and signal math only.
-    #[allow(
-        clippy::cast_precision_loss,
-        reason = "the f64 view is lossy by intent; the order path keeps the mantissa"
-    )]
     pub(crate) fn as_f64(self) -> f64 {
         self.0 as f64 / Self::SCALE_F64
     }

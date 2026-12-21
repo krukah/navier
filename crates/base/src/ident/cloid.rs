@@ -7,11 +7,13 @@ pub struct Cloid(u128);
 
 impl Cloid {
     /// Wrap a raw 128-bit client order id.
+    #[must_use]
     pub const fn new(raw: u128) -> Self {
         Self(raw)
     }
 
     /// The raw 128-bit value.
+    #[must_use]
     pub const fn get(self) -> u128 {
         self.0
     }

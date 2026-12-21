@@ -30,11 +30,11 @@ pub(crate) struct OrderFormState {
 impl OrderFormState {
     /// Build a form whose coin selector is seeded from `universe`.
     pub(crate) fn new(universe: &Universe) -> Self {
-        let coins: Vec<SelectOption> = universe
+        let coins = universe
             .instruments()
             .iter()
             .map(|i| SelectOption::new(i.coin(), i.coin()))
-            .collect();
+            .collect::<Vec<SelectOption>>();
         Self {
             focused_field: FormField::default(),
             focused: false,
@@ -61,9 +61,17 @@ impl OrderFormState {
         self.focused_field
     }
 
+    fn focused_field_mut(&mut self) -> &mut FormField {
+        &mut self.focused_field
+    }
+
     /// Whether the form as a whole holds focus.
     pub(crate) fn focused(&self) -> bool {
         self.focused
+    }
+
+    fn focused_mut(&mut self) -> &mut bool {
+        &mut self.focused
     }
 
     /// The coin selector.
@@ -71,9 +79,17 @@ impl OrderFormState {
         &self.coin
     }
 
+    fn coin_mut(&mut self) -> &mut SelectState {
+        &mut self.coin
+    }
+
     /// The side selector.
     pub(crate) fn side(&self) -> &SelectState {
         &self.side
+    }
+
+    fn side_mut(&mut self) -> &mut SelectState {
+        &mut self.side
     }
 
     /// The price input.
@@ -81,9 +97,17 @@ impl OrderFormState {
         &self.price
     }
 
+    fn price_mut(&mut self) -> &mut InputState {
+        &mut self.price
+    }
+
     /// The size input.
     pub(crate) fn size(&self) -> &InputState {
         &self.size
+    }
+
+    fn size_mut(&mut self) -> &mut InputState {
+        &mut self.size
     }
 
     /// The time-in-force selector.
@@ -91,9 +115,17 @@ impl OrderFormState {
         &self.tif
     }
 
+    fn tif_mut(&mut self) -> &mut SelectState {
+        &mut self.tif
+    }
+
     /// The reduce-only selector.
     pub(crate) fn reduce_only(&self) -> &SelectState {
         &self.reduce_only
+    }
+
+    fn reduce_only_mut(&mut self) -> &mut SelectState {
+        &mut self.reduce_only
     }
 
     /// Accumulated validation errors from the last submit attempt.
@@ -101,13 +133,21 @@ impl OrderFormState {
         &self.errors
     }
 
+    fn errors_mut(&mut self) -> &mut Vec<String> {
+        &mut self.errors
+    }
+
     /// The last submit outcome, if any.
     pub(crate) fn response(&self) -> Option<&FormSubmitResult> {
         self.response.as_ref()
     }
 
+    fn response_mut(&mut self) -> &mut Option<FormSubmitResult> {
+        &mut self.response
+    }
+
     /// Whether the cursor is on the last field (Enter here submits).
     pub(crate) fn is_on_last_field(&self) -> bool {
-        self.focused_field == FormField::ReduceOnly
+        self.focused_field() == FormField::ReduceOnly
     }
 }

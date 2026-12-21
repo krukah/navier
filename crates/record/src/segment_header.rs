@@ -19,6 +19,7 @@ pub struct SegmentHeader {
 
 impl SegmentHeader {
     /// A header for a new segment anchored at `(mono_anchor, wall_anchor)`.
+    #[must_use]
     pub const fn new(mono_anchor: MonoInstant, wall_anchor: WallMs) -> Self {
         Self {
             version: FORMAT_VERSION,
@@ -28,16 +29,19 @@ impl SegmentHeader {
     }
 
     /// The declared on-disk format version.
+    #[must_use]
     pub const fn version(self) -> u16 {
         self.version
     }
 
     /// The monotonic anchor for this segment.
+    #[must_use]
     pub const fn mono_anchor(self) -> MonoInstant {
         self.mono_anchor
     }
 
     /// The wall-clock anchor for this segment.
+    #[must_use]
     pub const fn wall_anchor(self) -> WallMs {
         self.wall_anchor
     }

@@ -49,9 +49,17 @@ impl TradingState {
         self.panel
     }
 
+    fn panel_mut(&mut self) -> &mut Panel {
+        &mut self.panel
+    }
+
     /// The current mode.
     pub(crate) fn mode(&self) -> Mode {
         self.mode
+    }
+
+    fn mode_mut(&mut self) -> &mut Mode {
+        &mut self.mode
     }
 
     /// The selected positions-table row.
@@ -59,52 +67,65 @@ impl TradingState {
         self.positions_sel
     }
 
+    fn positions_sel_mut(&mut self) -> &mut usize {
+        &mut self.positions_sel
+    }
+
     /// The selected resting-table row.
     pub(crate) fn resting_sel(&self) -> usize {
         self.resting_sel
+    }
+
+    fn resting_sel_mut(&mut self) -> &mut usize {
+        &mut self.resting_sel
     }
 
     /// The staged action awaiting confirmation, if any.
     pub(crate) fn pending(&self) -> Option<&Pending> {
         self.pending.as_ref()
     }
+
+    fn pending_mut(&mut self) -> &mut Option<Pending> {
+        &mut self.pending
+    }
 }
 
 impl TradingState {
     /// Focus the next panel (blurring/focusing the order form as it gains/loses focus).
     pub(crate) fn next_panel(&mut self) {
-        self.panel = self.panel.next();
+        *self.panel_mut() = self.panel().next();
         self.sync_form_focus();
     }
 
     /// Focus the previous panel.
     pub(crate) fn previous_panel(&mut self) {
-        self.panel = self.panel.prev();
+        *self.panel_mut() = self.panel().prev();
         self.sync_form_focus();
     }
 
     fn sync_form_focus(&mut self) {
-        self.order_form.set_focused(self.panel == Panel::Order);
+        let focused = self.panel() == Panel::Order;
+        self.order_form_mut().set_focused(focused);
     }
 
     /// Move the positions selection down, bounded by `count`.
     pub(crate) fn positions_next(&mut self, count: usize) {
-        self.positions_sel = Self::step_down(self.positions_sel, count);
+        *self.positions_sel_mut() = Self::step_down(self.positions_sel(), count);
     }
 
     /// Move the positions selection up.
     pub(crate) fn positions_prev(&mut self) {
-        self.positions_sel = Self::step_up(self.positions_sel);
+        *self.positions_sel_mut() = Self::step_up(self.positions_sel());
     }
 
     /// Move the resting selection down, bounded by `count`.
     pub(crate) fn resting_next(&mut self, count: usize) {
-        self.resting_sel = Self::step_down(self.resting_sel, count);
+        *self.resting_sel_mut() = Self::step_down(self.resting_sel(), count);
     }
 
     /// Move the resting selection up.
     pub(crate) fn resting_prev(&mut self) {
-        self.resting_sel = Self::step_up(self.resting_sel);
+        *self.resting_sel_mut() = Self::step_up(self.resting_sel());
     }
 
     fn step_down(sel: usize, count: usize) -> usize {
@@ -118,10 +139,10 @@ impl TradingState {
     /// Validate the order form and, if valid, stage a submit and enter confirm mode. Returns true when
     /// staged; false leaves the form errors visible for the operator to fix.
     pub(crate) fn stage_submit(&mut self, universe: &Universe) -> bool {
-        match self.order_form.validate(universe) {
+        match self.order_form_mut().validate(universe) {
             Some(order) => {
-                self.pending = Some(Pending::Submit(order));
-                self.mode = Mode::Confirm;
+                *self.pending_mut() = Some(Pending::Submit(order));
+                *self.mode_mut() = Mode::Confirm;
                 true
             }
             None => false,
@@ -130,32 +151,32 @@ impl TradingState {
 
     /// Stage a cancel of the currently-selected resting order and enter confirm mode.
     pub(crate) fn stage_cancel(&mut self, resting: &[RestingOrder]) {
-        if let Some(order) = resting.get(self.resting_sel) {
-            self.pending = Some(Pending::Cancel {
+        if let Some(order) = resting.get(self.resting_sel()) {
+            *self.pending_mut() = Some(Pending::Cancel {
                 coin: order.coin().to_string(),
                 oid: order.oid(),
             });
-            self.mode = Mode::Confirm;
+            *self.mode_mut() = Mode::Confirm;
         }
     }
 
     /// Abandon the staged action and return to edit mode.
     pub(crate) fn cancel_confirm(&mut self) {
-        self.pending = None;
-        self.mode = Mode::Edit;
+        *self.pending_mut() = None;
+        *self.mode_mut() = Mode::Edit;
     }
 
     /// Take the staged action for execution, returning to edit mode.
     pub(crate) fn take_pending(&mut self) -> Option<Pending> {
-        self.mode = Mode::Edit;
-        self.pending.take()
+        *self.mode_mut() = Mode::Edit;
+        self.pending_mut().take()
     }
 
     /// Record a submit outcome on the form and, on success, clear the price/size for the next order.
     pub(crate) fn set_submit_result(&mut self, result: FormSubmitResult) {
         if matches!(result, FormSubmitResult::Ack(_)) {
-            self.order_form.clear();
+            self.order_form_mut().clear();
         }
-        self.order_form.set_response(result);
+        self.order_form_mut().set_response(result);
     }
 }

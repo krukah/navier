@@ -14,6 +14,7 @@ pub enum OrderTif {
 
 impl OrderTif {
     /// Short label for display (`ALO`/`IOC`/`GTC`).
+    #[must_use]
     pub fn label(self) -> &'static str {
         match self {
             Self::Alo => "ALO",

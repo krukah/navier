@@ -14,6 +14,7 @@ impl Funding {
     /// The cashflow to our account for holding `position` across one funding hour at hourly
     /// rate `funding` (signed mantissa scaled by `10^SCALE_DECIMALS`) on `oracle`. **Negative
     /// ⇒ we paid** (a long pays when `F > 0`); positive ⇒ we received.
+    #[must_use]
     pub fn accrue(position: SignedQty, oracle: Pxx, funding: i64) -> f64 {
         -(position.as_f64() * oracle.as_f64() * Float::rate(funding))
     }

@@ -18,6 +18,7 @@ impl AgentWallet {
     /// Sign one single-order `order` action and submit it, returning the venue response. The
     /// price is directionally re-rounded to 5 sig figs (idempotent on a valid price), as on the
     /// live path; `nonce` is a fresh wall-ms, since no live `Execution` cursor runs alongside.
+    #[allow(clippy::too_many_arguments, reason = "one argument per field of the venue's order wire")]
     pub async fn place_order(
         &self,
         asset: u32,

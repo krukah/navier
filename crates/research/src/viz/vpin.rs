@@ -25,7 +25,11 @@ impl Figure for Vpin {
         let cut = (n.real() * reveal).index().clamp(2, n);
         let (px, pw) = (70.0, f64::from(W) - 110.0);
         let (t0, t1) = (d.t()[0], d.t()[n - 1]);
-        let vals: Vec<f64> = d.vpin()[..cut].iter().copied().filter(|v| v.is_finite()).collect();
+        let vals = d.vpin()[..cut]
+            .iter()
+            .copied()
+            .filter(|v| v.is_finite())
+            .collect::<Vec<f64>>();
         let vhi = vals.iter().copied().reduce(f64::max).unwrap_or(0.4);
         let panel = Panel::new((px, 86.0, pw, f64::from(H) - 170.0), (t0, t1), (0.0, vhi * 1.12));
         let midp = Panel::new((px, 86.0, pw, f64::from(H) - 170.0), (t0, t1), d.mid().range());
@@ -38,13 +42,13 @@ impl Figure for Vpin {
         let thr = vals.percentile(80.0);
         c.line((px, panel.y_at(thr)), (px + pw, panel.y_at(thr)), RED, 1.2, 0.7, Some("4 3"));
         c.text((px + 4.0, panel.y_at(thr) - 5.0), "toxic threshold", RED, 11.0, Anchor::Start);
-        let idx: Vec<usize> = d.t()[..cut].downsample(1400).collect();
+        let idx = d.t()[..cut].downsample(1400).collect::<Vec<usize>>();
         c.polyline(idx.iter().map(|&i| midp.at(d.t()[i], d.mid()[i])), BLUE, 1.2, 0.45);
-        let pts: Vec<(f64, f64)> = idx
+        let pts = idx
             .iter()
             .filter(|&&i| d.vpin()[i].is_finite())
             .map(|&i| (d.t()[i], d.vpin()[i]))
-            .collect();
+            .collect::<Vec<(f64, f64)>>();
         if let Some(&(lt, lv)) = pts.last() {
             c.area(pts.iter().map(|&(t, v)| panel.at(t, v)), panel.y_at(0.0), PINK, 0.10);
             c.polyline(pts.iter().map(|&(t, v)| panel.at(t, v)), PINK, 1.9, 1.0);

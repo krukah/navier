@@ -41,44 +41,44 @@ where
     /// `L` rungs of each side. The first update after construction/[`reseed`](MultiOfi::reseed)
     /// only seeds the prior levels (contributes 0).
     pub fn update(&mut self, bids: &[Level], asks: &[Level], t: MonoInstant) {
-        let e_n = if self.seeded {
-            self.weigh(&self.bids, bids, true) + self.weigh(&self.asks, asks, false)
+        let e_n = if self.seeded() {
+            self.weigh(self.bids(), bids, true) + self.weigh(self.asks(), asks, false)
         } else {
-            self.seeded = true;
+            *self.seeded_mut() = true;
             0.0
         };
-        self.bids = self.top(bids);
-        self.asks = self.top(asks);
-        self.history.push_back((t, e_n));
+        *self.bids_mut() = self.top(bids);
+        *self.asks_mut() = self.top(asks);
+        self.history_mut().push_back((t, e_n));
     }
 
     /// `OFI^(L)` over the trailing window `k` (nanoseconds): the sum of contributions with
     /// event time in `(now − k, now]`, pruning aged-out contributions.
     pub fn ofi(&mut self, now: MonoInstant, window: u64) -> f64 {
         let cutoff = now.nanos().saturating_sub(window);
-        while matches!(self.history.front(), Some(&(t, _)) if t.nanos() <= cutoff) {
-            self.history.pop_front();
+        while matches!(self.history().front(), Some(&(t, _)) if t.nanos() <= cutoff) {
+            self.history_mut().pop_front();
         }
-        self.history.iter().map(|&(_, e)| e).sum()
+        self.history().iter().map(|&(_, e)| e).sum()
     }
 
     /// Re-seed after a gap/resync: adopt the next snapshot's top levels as the
     /// new prior and drop the pre-gap window.
     pub fn reseed(&mut self, bids: &[Level], asks: &[Level]) {
-        self.bids = self.top(bids);
-        self.asks = self.top(asks);
-        self.seeded = true;
-        self.history.clear();
+        *self.bids_mut() = self.top(bids);
+        *self.asks_mut() = self.top(asks);
+        *self.seeded_mut() = true;
+        self.history_mut().clear();
     }
 
     fn top(&self, side: &[Level]) -> Vec<Level> {
-        side.iter().take(self.levels).copied().collect()
+        side.iter().take(self.levels()).copied().collect()
     }
 
     /// The depth-weighted per-level contribution sum for one side, in units.
     fn weigh(&self, prior: &[Level], cur: &[Level], bid: bool) -> f64 {
-        (0..self.levels)
-            .map(|rank| self.weights.weight(rank) * Self::contribution(prior.get(rank), cur.get(rank), bid).units())
+        (0..self.levels())
+            .map(|rank| self.weights().weight(rank) * Self::contribution(prior.get(rank), cur.get(rank), bid).units())
             .sum()
     }
 
@@ -102,5 +102,45 @@ where
             (None, None) => 0,
         };
         if bid { mantissa } else { -mantissa }
+    }
+
+    const fn asks(&self) -> &[Level] {
+        self.asks.as_slice()
+    }
+
+    fn asks_mut(&mut self) -> &mut Vec<Level> {
+        &mut self.asks
+    }
+
+    const fn bids(&self) -> &[Level] {
+        self.bids.as_slice()
+    }
+
+    fn bids_mut(&mut self) -> &mut Vec<Level> {
+        &mut self.bids
+    }
+
+    const fn history(&self) -> &VecDeque<(MonoInstant, f64)> {
+        &self.history
+    }
+
+    fn history_mut(&mut self) -> &mut VecDeque<(MonoInstant, f64)> {
+        &mut self.history
+    }
+
+    const fn levels(&self) -> usize {
+        self.levels
+    }
+
+    const fn seeded(&self) -> bool {
+        self.seeded
+    }
+
+    fn seeded_mut(&mut self) -> &mut bool {
+        &mut self.seeded
+    }
+
+    const fn weights(&self) -> &W {
+        &self.weights
     }
 }

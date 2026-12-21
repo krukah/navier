@@ -14,3 +14,10 @@ pub struct WsAssetCtx {
     /// Perp context (funding, oracle, mark, ...).
     pub ctx: WsCtx,
 }
+
+impl WsAssetCtx {
+    #[must_use]
+    pub const fn ctx(&self) -> &WsCtx {
+        &self.ctx
+    }
+}

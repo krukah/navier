@@ -48,16 +48,17 @@ impl Backtest {
         while let Some(flag) = rest.next() {
             match flag.as_str() {
                 "--fills" => {
-                    backtest.fill = match rest.next().as_deref() {
+                    *backtest.fill_mut() = match rest.next().as_deref() {
                         Some("taker") => FillKind::Taker,
                         Some("maker") | None => FillKind::Maker,
                         Some(other) => return Err(AppError::UnknownFills(other.into())),
                     }
                 }
-                "--out" => backtest.out = rest.next().map(PathBuf::from),
+                "--out" => *backtest.out_mut() = rest.next().map(PathBuf::from),
                 "--collateral" => {
                     let value = rest.next().ok_or(AppError::Usage(Command::Backtest))?;
-                    backtest.collateral = value.parse().map_err(|_| AppError::NotANumber(value.as_str().into()))?;
+                    *backtest.collateral_mut() =
+                        value.parse().map_err(|_| AppError::NotANumber(value.as_str().into()))?;
                 }
                 other => {
                     return Err(AppError::UnknownFlag {
@@ -71,9 +72,13 @@ impl Backtest {
     }
 
     async fn execute(self) -> Result<(), AppError> {
-        let universe = self.session.universe().await?;
+        let universe = self.session().universe().await?;
         let config = Calibration::load("config/calibration.toml")?.to_substrate_config(&universe);
-        let assets: Vec<AssetId> = universe.instruments().iter().map(base::Instrument::asset).collect();
+        let assets = universe
+            .instruments()
+            .iter()
+            .map(base::Instrument::asset)
+            .collect::<Vec<AssetId>>();
 
         // Placeholder ladder + risk/budget/oms — proves the loop, not a calibrated strategy.
         let (px, qty, usd) = (Pxx::from_f64, Qty::from_f64, Notional::from_f64);
@@ -87,12 +92,12 @@ impl Backtest {
         // Placeholder fees (the maker rate's sign is unverified against HL) and 5ms each-way latency.
         let maker_rate = 0.0001;
         let fees = Fees::new(maker_rate, 0.000_35);
-        let mut venue = SimVenue::new(self.fill, Latency::new(5_000_000, 5_000_000));
-        let mut ledger = Ledger::with_collateral(self.collateral);
+        let mut venue = SimVenue::new(self.fill(), Latency::new(5_000_000, 5_000_000));
+        let mut ledger = Ledger::with_collateral(self.collateral());
         let margin = MarginModel::new(&universe);
 
-        let file = std::fs::File::open(&self.path).map_err(|source| AppError::Read {
-            path: self.path.clone(),
+        let file = std::fs::File::open(self.path()).map_err(|source| AppError::Read {
+            path: self.path().clone(),
             source,
         })?;
         let mut source = JournalSource::open(BufReader::new(file))?;
@@ -102,13 +107,13 @@ impl Backtest {
         writeln!(
             stdout,
             "backtest {} — {events} events, fills {:?}, universe {:?}",
-            self.path.display(),
-            self.fill,
+            self.path().display(),
+            self.fill(),
             universe.coins()
         )?;
         writeln!(stdout, "{}", ledger.report(venue.placed(), maker_rate))?;
-        if let Some(out) = self.out {
-            let file = std::fs::File::create(&out).map_err(|source| AppError::Create {
+        if let Some(out) = self.out() {
+            let file = std::fs::File::create(out).map_err(|source| AppError::Create {
                 path: out.clone(),
                 source,
             })?;
@@ -198,5 +203,37 @@ impl Backtest {
             events += 1;
         }
         events
+    }
+
+    const fn collateral(&self) -> f64 {
+        self.collateral
+    }
+
+    const fn fill(&self) -> FillKind {
+        self.fill
+    }
+
+    const fn out(&self) -> Option<&PathBuf> {
+        self.out.as_ref()
+    }
+
+    const fn path(&self) -> &PathBuf {
+        &self.path
+    }
+
+    const fn session(&self) -> Session {
+        self.session
+    }
+
+    fn fill_mut(&mut self) -> &mut FillKind {
+        &mut self.fill
+    }
+
+    fn out_mut(&mut self) -> &mut Option<PathBuf> {
+        &mut self.out
+    }
+
+    fn collateral_mut(&mut self) -> &mut f64 {
+        &mut self.collateral
     }
 }

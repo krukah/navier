@@ -15,3 +15,15 @@ pub struct WsLevel {
     /// Number of orders aggregated at this level.
     pub n: u32,
 }
+
+impl WsLevel {
+    #[must_use]
+    pub const fn px(&self) -> &str {
+        self.px.as_str()
+    }
+
+    #[must_use]
+    pub const fn sz(&self) -> &str {
+        self.sz.as_str()
+    }
+}

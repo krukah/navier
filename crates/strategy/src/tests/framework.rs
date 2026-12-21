@@ -62,6 +62,12 @@ mod strategy {
         size: Qty,
     }
 
+    impl AnchorQuoter {
+        const fn size(&self) -> Qty {
+            self.size
+        }
+    }
+
     impl Strategy for AnchorQuoter {
         type Params = ();
 
@@ -76,7 +82,7 @@ mod strategy {
         fn on_features(&mut self, snap: &Snapshot<'_>, _: &InventoryView<'_>, out: &mut IntentBuf) {
             if let Some(micro) = snap.microprice(ASSET) {
                 let price = Fixture::px(micro);
-                out.push(QuoteIntent::new(self.id(), ASSET, Side::Bid, Exec::new(price, self.size)));
+                out.push(QuoteIntent::new(self.id(), ASSET, Side::Bid, Exec::new(price, self.size())));
             }
         }
 

@@ -17,6 +17,7 @@ pub struct Sample {
 
 impl Sample {
     /// A sample from its four columns.
+    #[must_use]
     pub fn new(asset: String, t_mono: i64, mid: Option<f64>, ofi: Option<f64>) -> Self {
         Self {
             asset,
@@ -55,21 +56,25 @@ impl Sample {
     }
 
     /// The instrument key — the `AssetId` index as recorded in the CSV.
+    #[must_use]
     pub fn asset(&self) -> &str {
         &self.asset
     }
 
     /// The monotonic timestamp in nanoseconds.
+    #[must_use]
     pub fn t_mono(&self) -> i64 {
         self.t_mono
     }
 
     /// The mid price `M`, or `None` if absent.
+    #[must_use]
     pub fn mid(&self) -> Option<f64> {
         self.mid
     }
 
     /// The rolling OFI, or `None` if absent.
+    #[must_use]
     pub fn ofi(&self) -> Option<f64> {
         self.ofi
     }

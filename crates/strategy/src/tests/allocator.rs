@@ -7,9 +7,7 @@ mod portfolio {
     impl Portfolio {
         fn book(intents: &[QuoteIntent], budget: Budget) -> TargetBook {
             let mut buf = IntentBuf::new();
-            for i in intents {
-                buf.push(*i);
-            }
+            intents.iter().for_each(|i| buf.push(*i));
             Portfolio::default()
                 .compose(&buf, &budget)
                 .remove(&AssetId::new(0))

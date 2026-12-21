@@ -36,29 +36,62 @@ where
     /// Sample the mid at engine time `t`: fold the log-return since the last sample into every
     /// horizon. The first sample only anchors the price (no return yet).
     pub fn update(&mut self, mid: f64, t: MonoInstant) {
-        if let (Some(prev), Some(prev_t)) = (self.last_mid, self.last_t)
+        if let (Some(prev), Some(prev_t)) = (self.last_mid(), self.last_t())
             && mid > 0.0
             && prev > 0.0
         {
             let r = (mid / prev).ln();
             let dt = t.nanos().saturating_sub(prev_t.nanos());
-            self.estimators.iter_mut().for_each(|e| e.update(r, dt));
-            self.primed = true;
+            self.estimators_mut().iter_mut().for_each(|e| e.update(r, dt));
+            *self.primed_mut() = true;
         }
-        self.last_mid = Some(mid);
-        self.last_t = Some(t);
+        *self.last_mid_mut() = Some(mid);
+        *self.last_t_mut() = Some(t);
     }
 
     /// σ for `horizon` in price units, or `None` until a return has been observed.
     pub fn sigma(&self, horizon: Horizon) -> Option<f64> {
-        let mid = self.last_mid.filter(|_| self.primed)?;
-        Some(self.estimators[horizon.index()].variance().sqrt() * mid)
+        let mid = self.last_mid().filter(|_| self.primed())?;
+        Some(self.estimators()[horizon.index()].variance().sqrt() * mid)
+    }
+
+    const fn estimators(&self) -> &[E; 3] {
+        &self.estimators
+    }
+
+    fn estimators_mut(&mut self) -> &mut [E; 3] {
+        &mut self.estimators
+    }
+
+    const fn last_mid(&self) -> Option<f64> {
+        self.last_mid
+    }
+
+    fn last_mid_mut(&mut self) -> &mut Option<f64> {
+        &mut self.last_mid
+    }
+
+    const fn last_t(&self) -> Option<MonoInstant> {
+        self.last_t
+    }
+
+    fn last_t_mut(&mut self) -> &mut Option<MonoInstant> {
+        &mut self.last_t
+    }
+
+    const fn primed(&self) -> bool {
+        self.primed
+    }
+
+    fn primed_mut(&mut self) -> &mut bool {
+        &mut self.primed
     }
 }
 
 impl Sigma<EwmaVol> {
     /// The default EWMA σ with the per-horizon half-lives (nanoseconds): `Quote`, `Risk`,
     /// `Carry` (priors `10s` / `60s` / `1800s`).
+    #[must_use]
     pub fn ewma(quote: u64, risk: u64, carry: u64) -> Self {
         Self::new([EwmaVol::new(quote), EwmaVol::new(risk), EwmaVol::new(carry)])
     }

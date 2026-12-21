@@ -55,12 +55,14 @@ impl ExchangeRequest {
     }
 
     /// The signing nonce (also the wire `nonce`).
+    #[must_use]
     pub fn nonce(&self) -> u64 {
         self.nonce
     }
 
     /// The cloids of the orders this request places/modifies, in wire order — for mapping a per-order
     /// rejection in the post response back to the order it refused (the OMS reconcile path).
+    #[must_use]
     pub fn cloids(&self) -> &[Cloid] {
         &self.cloids
     }

@@ -34,6 +34,7 @@ impl Default for RiskGate {
 
 impl RiskGate {
     /// A gate running `checks` in order (per side); [`RiskGate::default`] is the standard pipeline.
+    #[must_use]
     pub fn new(checks: Vec<Box<dyn RiskCheck + Send>>) -> Self {
         Self { checks }
     }
@@ -45,11 +46,15 @@ impl RiskGate {
         let mut bids = target.bids().to_vec();
         let mut asks = target.asks().to_vec();
         let mut verdict = Verdict::Passed;
-        for check in &self.checks {
+        for check in self.checks() {
             verdict.bump(check.check(&mut bids, Side::Bid, &ctx));
             verdict.bump(check.check(&mut asks, Side::Ask, &ctx));
         }
         *target = TargetBook::new(bids, asks);
         verdict
+    }
+
+    fn checks(&self) -> &[Box<dyn RiskCheck + Send>] {
+        self.checks.as_slice()
     }
 }

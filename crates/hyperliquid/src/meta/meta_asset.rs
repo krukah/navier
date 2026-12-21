@@ -21,10 +21,22 @@ impl MetaAsset {
 
     /// The instrument at `asset`, carrying `tiers`.
     pub(crate) fn instrument(self, asset: AssetId, tiers: Vec<MarginTier>) -> Instrument {
-        Instrument::builder(asset, self.name)
-            .sz_decimals(self.sz_decimals)
-            .max_leverage(self.max_leverage)
+        Instrument::builder(asset, self.name())
+            .sz_decimals(self.sz_decimals())
+            .max_leverage(self.max_leverage())
             .margin_tiers(tiers)
             .build()
+    }
+
+    const fn max_leverage(&self) -> u8 {
+        self.max_leverage
+    }
+
+    const fn name(&self) -> &str {
+        self.name.as_str()
+    }
+
+    const fn sz_decimals(&self) -> u8 {
+        self.sz_decimals
     }
 }

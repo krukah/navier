@@ -48,9 +48,9 @@ impl Tape {
         let mut last: HashMap<AssetId, (i64, i64)> = HashMap::new();
         let deadline = secs.map(|s| Instant::now() + Duration::from_secs(s));
         loop {
-            let occupancy = u16::try_from(rx.occupancy()).unwrap_or(u16::MAX);
+            let occupancy = rx.occupancy() as u16;
             let t0 = clock.now();
-            let batch = u16::try_from(engine.drain(&mut rx)).unwrap_or(u16::MAX);
+            let batch = engine.drain(&mut rx) as u16;
             let t1 = clock.now();
             samples.push(vitals::IterSample::new(t0, t1, batch, occupancy, 0));
             for inst in universe.instruments() {

@@ -6,11 +6,13 @@ pub struct Oid(u64);
 
 impl Oid {
     /// Wrap a raw venue order id.
+    #[must_use]
     pub const fn new(raw: u64) -> Self {
         Self(raw)
     }
 
     /// The raw venue order id.
+    #[must_use]
     pub const fn get(self) -> u64 {
         self.0
     }

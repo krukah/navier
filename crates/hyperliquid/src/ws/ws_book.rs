@@ -15,3 +15,10 @@ pub struct WsBook {
     /// `[bids, asks]`.
     pub levels: [Vec<WsLevel>; 2],
 }
+
+impl WsBook {
+    #[must_use]
+    pub const fn levels(&self) -> &[Vec<WsLevel>; 2] {
+        &self.levels
+    }
+}

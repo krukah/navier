@@ -23,6 +23,7 @@ pub struct Canvas {
 
 impl Canvas {
     /// An empty canvas of `w × h` pixels on the themed background.
+    #[must_use]
     pub fn new(w: u32, h: u32) -> Self {
         let mut body = String::new();
         let _ = write!(body, r#"<rect width="{w}" height="{h}" fill="{BG}"/>"#);
@@ -32,7 +33,7 @@ impl Canvas {
     /// The figure title (bold) and subtitle, top-left.
     pub fn header(&mut self, title: &str, sub: &str) -> &mut Self {
         let _ = write!(
-            self.body,
+            self.body_mut(),
             r#"<text x="40" y="34" fill="{TITLE}" font-size="18" font-family="{FONT}" font-weight="bold">{}</text>"#,
             Self::esc(title)
         );
@@ -51,9 +52,12 @@ impl Canvas {
     ) -> &mut Self {
         let dash = dash.map_or_default(|d| format!(r#" stroke-dasharray="{d}""#));
         let _ = write!(
-            self.body,
+            self.body_mut(),
             r#"<line x1="{:.1}" y1="{:.1}" x2="{:.1}" y2="{:.1}" stroke="{color}" stroke-width="{width}" opacity="{opacity}"{dash}/>"#,
-            a.0, a.1, b.0, b.1
+            a.0,
+            a.1,
+            b.0,
+            b.1
         );
         self
     }
@@ -61,7 +65,7 @@ impl Canvas {
     /// An unfilled rectangle outline (a panel frame).
     pub fn frame_box(&mut self, x: f64, y: f64, w: f64, h: f64, color: &str) -> &mut Self {
         let _ = write!(
-            self.body,
+            self.body_mut(),
             r#"<rect x="{x:.1}" y="{y:.1}" width="{w:.1}" height="{h:.1}" fill="none" stroke="{color}"/>"#
         );
         self
@@ -76,7 +80,7 @@ impl Canvas {
         opacity: f64,
     ) -> &mut Self {
         let _ = write!(
-            self.body,
+            self.body_mut(),
             r#"<polyline fill="none" stroke="{color}" stroke-width="{width}" opacity="{opacity}" stroke-linejoin="round" points="{}"/>"#,
             Self::points(pts)
         );
@@ -91,23 +95,24 @@ impl Canvas {
         color: &str,
         opacity: f64,
     ) -> &mut Self {
-        let pts: Vec<(f64, f64)> = pts.into_iter().collect();
+        let pts = pts.into_iter().collect::<Vec<(f64, f64)>>();
         let (Some(first), Some(last)) = (pts.first(), pts.last()) else {
             return self;
         };
         let mut poly = format!("{:.1},{:.1} ", first.0, base);
         poly.push_str(&Self::points(pts.iter().copied()));
         let _ = write!(poly, " {:.1},{:.1}", last.0, base);
-        let _ = write!(self.body, r#"<polygon fill="{color}" opacity="{opacity}" points="{poly}"/>"#);
+        let _ = write!(self.body_mut(), r#"<polygon fill="{color}" opacity="{opacity}" points="{poly}"/>"#);
         self
     }
 
     /// A filled circle (a series-endpoint marker or scatter point).
     pub fn dot(&mut self, c: (f64, f64), r: f64, color: &str, opacity: f64) -> &mut Self {
         let _ = write!(
-            self.body,
+            self.body_mut(),
             r#"<circle cx="{:.1}" cy="{:.1}" r="{r:.1}" fill="{color}" opacity="{opacity}"/>"#,
-            c.0, c.1
+            c.0,
+            c.1
         );
         self
     }
@@ -115,7 +120,7 @@ impl Canvas {
     /// A text label at a pixel anchor.
     pub fn text(&mut self, at: (f64, f64), s: &str, color: &str, size: f64, anchor: Anchor) -> &mut Self {
         let _ = write!(
-            self.body,
+            self.body_mut(),
             r#"<text x="{:.1}" y="{:.1}" fill="{color}" font-size="{size}" font-family="{FONT}" text-anchor="{}">{}</text>"#,
             at.0,
             at.1,
@@ -130,7 +135,7 @@ impl Canvas {
         let mut cx = x;
         for (label, color) in items {
             let _ = write!(
-                self.body,
+                self.body_mut(),
                 r#"<rect x="{cx:.1}" y="{:.1}" width="14" height="3" rx="1.5" fill="{color}"/>"#,
                 y - 9.0
             );
@@ -141,10 +146,15 @@ impl Canvas {
     }
 
     /// Close the document and return the SVG string.
+    #[must_use]
     pub fn into_svg(self) -> String {
         format!(
             r#"<svg xmlns="http://www.w3.org/2000/svg" width="{}" height="{}" viewBox="0 0 {} {}">{}</svg>"#,
-            self.w, self.h, self.w, self.h, self.body
+            self.w(),
+            self.h(),
+            self.w(),
+            self.h(),
+            self.body()
         )
     }
 
@@ -159,5 +169,21 @@ impl Canvas {
     /// XML-escape text content.
     fn esc(s: &str) -> String {
         s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+    }
+
+    const fn body(&self) -> &str {
+        self.body.as_str()
+    }
+
+    const fn body_mut(&mut self) -> &mut String {
+        &mut self.body
+    }
+
+    const fn h(&self) -> u32 {
+        self.h
+    }
+
+    const fn w(&self) -> u32 {
+        self.w
     }
 }

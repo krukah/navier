@@ -32,6 +32,7 @@ pub struct Reservoir<'a> {
 
 impl<'a> Reservoir<'a> {
     /// A refit over `dates` (`YYYY-MM-DD`).
+    #[must_use]
     pub fn new(dates: &'a [&'a str]) -> Self {
         Self { dates }
     }
@@ -39,6 +40,7 @@ impl<'a> Reservoir<'a> {
     /// VPIN bucket `V` (notional USDC): one-sided daily volume / 50. `both_sides` is
     /// `sum(price·size)` over all fills, which records both counterparties, so it is halved for
     /// traded volume, then averaged over `days`.
+    #[must_use]
     pub fn bucket_usd(both_sides: f64, days: usize) -> f64 {
         let one_sided_daily = (both_sides / 2.0) / days.real();
         one_sided_daily / BUCKETS_PER_DAY
@@ -54,11 +56,11 @@ impl<'a> Reservoir<'a> {
              SET s3_requester_pays=true;",
         )
         .map_err(ResearchError::DuckdbConfigure)?;
-        let urls: Vec<String> = self
-            .dates
+        let urls = self
+            .dates()
             .iter()
             .map(|d| format!("{BASE}/date={d}/fills.parquet"))
-            .collect();
+            .collect::<Vec<String>>();
         let coins = COINS.map(|c| format!("'{c}'")).join(",");
         let sql = format!(
             "SELECT coin, count(*) AS fills, sum(price*size)::DOUBLE AS total \
@@ -71,8 +73,8 @@ impl<'a> Reservoir<'a> {
             .map_err(ResearchError::DuckdbQuery)?
             .collect::<Result<Vec<_>, _>>()
             .map_err(ResearchError::DuckdbQuery)?;
-        let days = self.dates.len();
-        let assets: serde_json::Map<String, Value> = rows
+        let days = self.dates().len();
+        let assets = rows
             .into_iter()
             .map(|(coin, fills, total)| {
                 let v = json!({
@@ -82,9 +84,9 @@ impl<'a> Reservoir<'a> {
                 });
                 (coin, v)
             })
-            .collect();
-        let first = self.dates.first().copied().unwrap_or("");
-        let last = self.dates.last().copied().unwrap_or("");
+            .collect::<serde_json::Map<String, Value>>();
+        let first = self.dates().first().copied().unwrap_or("");
+        let last = self.dates().last().copied().unwrap_or("");
         Ok(json!({
             "dex": DEX,
             "span": format!("{first}..{last}"),
@@ -92,6 +94,10 @@ impl<'a> Reservoir<'a> {
             "assets": assets,
             "note": "one-sided volume (fills double-count both counterparties → /2); V = daily/50 (ELO).",
         }))
+    }
+
+    const fn dates(&self) -> &'a [&'a str] {
+        self.dates
     }
 }
 

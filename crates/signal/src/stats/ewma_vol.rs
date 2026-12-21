@@ -16,6 +16,7 @@ pub struct EwmaVol {
 
 impl EwmaVol {
     /// An estimator with the given `halflife` (nanoseconds).
+    #[must_use]
     pub fn new(halflife: u64) -> Self {
         Self {
             halflife: Self::nanos(halflife),
@@ -24,22 +25,41 @@ impl EwmaVol {
         }
     }
 
-    #[allow(clippy::cast_precision_loss, reason = "nanosecond spans stay exact below 2^53 ns (~104 days)")]
     fn nanos(n: u64) -> f64 {
         n as f64
+    }
+
+    const fn halflife(self) -> f64 {
+        self.halflife
+    }
+
+    const fn primed(self) -> bool {
+        self.primed
+    }
+
+    fn primed_mut(&mut self) -> &mut bool {
+        &mut self.primed
+    }
+
+    const fn v(self) -> f64 {
+        self.v
+    }
+
+    fn v_mut(&mut self) -> &mut f64 {
+        &mut self.v
     }
 }
 
 impl VolEstimator for EwmaVol {
     fn update(&mut self, log_return: f64, dt: u64) {
         let r2 = log_return * log_return;
-        if !self.primed {
-            self.v = r2;
-            self.primed = true;
+        if !self.primed() {
+            *self.v_mut() = r2;
+            *self.primed_mut() = true;
             return;
         }
-        let lambda = 2f64.powf(-Self::nanos(dt) / self.halflife);
-        self.v = lambda * self.v + (1.0 - lambda) * r2;
+        let lambda = 2f64.powf(-Self::nanos(dt) / self.halflife());
+        *self.v_mut() = lambda * self.v() + (1.0 - lambda) * r2;
     }
 
     fn variance(&self) -> f64 {

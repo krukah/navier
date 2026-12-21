@@ -27,14 +27,14 @@ impl Tty {
 
     /// Draw one frame.
     pub(crate) fn draw(&mut self, render: impl FnOnce(&mut Frame)) -> std::io::Result<()> {
-        self.terminal.draw(render).map(|_| ())
+        self.terminal_mut().draw(render).map(|_| ())
     }
 
     /// Restore the terminal to its pre-launch state. Safe to call more than once.
     pub(crate) fn restore(&mut self) -> std::io::Result<()> {
         disable_raw_mode()?;
-        execute!(self.terminal.backend_mut(), LeaveAlternateScreen, DisableBracketedPaste)?;
-        self.terminal.show_cursor()
+        execute!(self.terminal_mut().backend_mut(), LeaveAlternateScreen, DisableBracketedPaste)?;
+        self.terminal_mut().show_cursor()
     }
 
     /// Install a panic hook that restores the terminal before the default hook prints the panic, so
@@ -47,5 +47,9 @@ impl Tty {
             let _ = stdout().execute(DisableBracketedPaste);
             hook(info);
         }));
+    }
+
+    fn terminal_mut(&mut self) -> &mut Terminal<CrosstermBackend<Stdout>> {
+        &mut self.terminal
     }
 }

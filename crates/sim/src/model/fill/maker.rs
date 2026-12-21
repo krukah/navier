@@ -16,6 +16,7 @@ pub struct MakerFill {
 
 impl MakerFill {
     /// A resting order on `side` at `price` for `size`, behind `queue_ahead` resting size.
+    #[must_use]
     pub fn new(side: Side, price: Pxx, queue_ahead: Qty, size: Qty) -> Self {
         Self {
             level: RestingLevel::new(side, price),
@@ -23,23 +24,43 @@ impl MakerFill {
             remaining: size.mantissa(),
         }
     }
+
+    const fn level(&self) -> RestingLevel {
+        self.level
+    }
+
+    const fn remaining_mantissa(&self) -> i64 {
+        self.remaining
+    }
+
+    const fn remaining_mantissa_mut(&mut self) -> &mut i64 {
+        &mut self.remaining
+    }
+
+    const fn queue_ahead(&self) -> i64 {
+        self.queue_ahead
+    }
+
+    fn queue_ahead_mut(&mut self) -> &mut i64 {
+        &mut self.queue_ahead
+    }
 }
 
 impl FillModel for MakerFill {
     /// Volume first clears the queue ahead of us (FIFO); only the remainder fills us.
     fn on_trade(&mut self, aggressor: Side, exec: Exec) -> Qty {
-        if self.remaining == 0 || !self.level.reaches(aggressor, exec.price()) {
+        if self.remaining_mantissa() == 0 || !self.level().reaches(aggressor, exec.price()) {
             return Qty::from_mantissa(0);
         }
         let executed = exec.qty().mantissa();
-        let consumed = executed.min(self.queue_ahead);
-        self.queue_ahead -= consumed;
-        let newly = (executed - consumed).min(self.remaining);
-        self.remaining -= newly;
+        let consumed = executed.min(self.queue_ahead());
+        *self.queue_ahead_mut() -= consumed;
+        let newly = (executed - consumed).min(self.remaining_mantissa());
+        *self.remaining_mantissa_mut() -= newly;
         Qty::from_mantissa(newly)
     }
 
     fn remaining(&self) -> Qty {
-        Qty::from_mantissa(self.remaining)
+        Qty::from_mantissa(self.remaining_mantissa())
     }
 }

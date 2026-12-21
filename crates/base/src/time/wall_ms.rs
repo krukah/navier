@@ -7,11 +7,13 @@ pub struct WallMs(u64);
 
 impl WallMs {
     /// A wall-clock instant `millis` Unix-epoch milliseconds from the epoch.
+    #[must_use]
     pub const fn new(millis: u64) -> Self {
         Self(millis)
     }
 
     /// The Unix-epoch millisecond count.
+    #[must_use]
     pub const fn millis(self) -> u64 {
         self.0
     }

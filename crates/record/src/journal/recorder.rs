@@ -10,11 +10,17 @@ use venue::MarketEvent;
 use crate::*;
 
 /// Writes a versioned journal from the live event stream.
-pub struct Recorder<W: Write> {
+pub struct Recorder<W>
+where
+    W: Write,
+{
     journal: JournalWriter<W>,
 }
 
-impl<W: Write> Recorder<W> {
+impl<W> Recorder<W>
+where
+    W: Write,
+{
     /// Open a recorder over `writer`, emitting the segment header.
     pub fn new(writer: W, header: SegmentHeader) -> Result<Self, RecordError> {
         Ok(Self {
@@ -36,7 +42,7 @@ impl<W: Write> Recorder<W> {
             } => {
                 let rec =
                     L2SnapshotRecord::new(Stamps::new(*t_mono, *t_wall, None), *asset, bids.clone(), asks.clone());
-                self.journal
+                self.journal_mut()
                     .append(kind::L2_SNAPSHOT, L2SnapshotRecord::SCHEMA_VERSION, &rec.encode())
             }
             MarketEvent::Bbo {
@@ -46,12 +52,13 @@ impl<W: Write> Recorder<W> {
                 t_mono,
             } => {
                 let rec = BboRecord::new(Stamps::new(*t_mono, now, None), *asset, *bid, *ask);
-                self.journal.append(kind::BBO, BboRecord::SCHEMA_VERSION, &rec.encode())
+                self.journal_mut()
+                    .append(kind::BBO, BboRecord::SCHEMA_VERSION, &rec.encode())
             }
             MarketEvent::Trade { trade, t_mono } => {
                 let rec =
                     TradeRecord::new(Stamps::new(*t_mono, now, None), trade.asset(), trade.aggressor(), trade.exec());
-                self.journal
+                self.journal_mut()
                     .append(kind::TRADE, TradeRecord::SCHEMA_VERSION, &rec.encode())
             }
             MarketEvent::FundingCtx {
@@ -62,7 +69,7 @@ impl<W: Write> Recorder<W> {
                 t_mono,
             } => {
                 let rec = AssetCtxRecord::new(Stamps::new(*t_mono, now, None), *asset, *oracle, *mark, *funding);
-                self.journal
+                self.journal_mut()
                     .append(kind::ASSET_CTX, AssetCtxRecord::SCHEMA_VERSION, &rec.encode())
             }
             _ => Ok(()),
@@ -77,5 +84,9 @@ impl<W: Write> Recorder<W> {
     /// Recover the underlying writer.
     pub fn into_inner(self) -> W {
         self.journal.into_inner()
+    }
+
+    fn journal_mut(&mut self) -> &mut JournalWriter<W> {
+        &mut self.journal
     }
 }

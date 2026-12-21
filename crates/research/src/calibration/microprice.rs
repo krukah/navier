@@ -33,6 +33,7 @@ impl Micro {
     /// `r = N−1−b`, the antisymmetric estimate `g[b] = ½(ΔM[b] − ΔM[r])` when **both** bins have
     /// samples, else `None`. Folding enforces `g(I) = −g(1−I)` and `g(½) = 0` exactly, halving the
     /// data requirement and guaranteeing an unbiased live anchor (SIGNALS §2.3).
+    #[must_use]
     pub fn fit(sweep: &Sweep) -> Self {
         let drift = |b: usize| sweep.dm_mean(0, b);
         let g = std::array::from_fn(|b| {
@@ -47,21 +48,24 @@ impl Micro {
     }
 
     /// The antisymmetrized adjustment per imbalance bin, low→high (`None` = no data).
+    #[must_use]
     pub fn g(&self) -> &[Option<f64>; N_BINS] {
         &self.g
     }
 
     /// Total samples binned across the table.
+    #[must_use]
     pub fn n(&self) -> u64 {
         self.n
     }
 
     /// Whether every bin resolved — a complete table the loader can consume as a flat array.
     pub fn is_complete(&self) -> bool {
-        self.g.iter().all(Option::is_some)
+        self.g().iter().all(Option::is_some)
     }
 
     /// Fit the `g(I)` table per asset over the loaded signal series, at [`MICRO_HORIZON_SECS`].
+    #[must_use]
     pub fn per_asset(cols: &BTreeMap<String, Series>) -> BTreeMap<String, Self> {
         let horizon_ns = (MICRO_HORIZON_SECS * NS_PER_SEC).whole();
         cols.iter()
@@ -71,21 +75,22 @@ impl Micro {
 
     /// [`Micro::per_asset`] as the JSON object the `calibrate` CLI emits under `microprice`: per
     /// asset the `g` bin table (rounded, `null` for empty bins), `n`, and the horizon.
+    #[must_use]
     pub fn report(cols: &BTreeMap<String, Series>) -> Value {
-        let assets: Map<String, Value> = Self::per_asset(cols)
+        let assets = Self::per_asset(cols)
             .into_iter()
             .map(|(a, m)| {
-                let g: Vec<Value> = m
+                let g = m
                     .g()
                     .iter()
                     .map(|v| match v {
                         Some(x) => json!(x.round_to(6)),
                         None => Value::Null,
                     })
-                    .collect();
+                    .collect::<Vec<Value>>();
                 (a, json!({ "g": g, "n": m.n() }))
             })
-            .collect();
+            .collect::<Map<String, Value>>();
         json!({
             "horizon_secs": MICRO_HORIZON_SECS,
             "bins": N_BINS,

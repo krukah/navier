@@ -20,6 +20,7 @@ pub struct DeadMansSwitch {
 
 impl DeadMansSwitch {
     /// A switch scheduling cancellation `lead_ms` ahead, clamped up to the 5s floor.
+    #[must_use]
     pub fn new(lead_ms: u64) -> Self {
         Self {
             lead: lead_ms.max(MIN_FUTURE_MS),
@@ -29,7 +30,7 @@ impl DeadMansSwitch {
 
     /// Re-arm the cancel `lead` ms past `now`, or `None` inside the spacing floor.
     pub fn refresh(&mut self, now: WallMs) -> Option<ScheduleCancelAction> {
-        self.operate(now, ScheduleCancelAction::new(Some(now.millis() + self.lead)))
+        self.operate(now, ScheduleCancelAction::new(Some(now.millis() + self.lead())))
     }
 
     /// Remove the schedule (clean shutdown), if the spacing floor allows it now.
@@ -38,13 +39,25 @@ impl DeadMansSwitch {
     }
 
     fn operate(&mut self, now: WallMs, action: ScheduleCancelAction) -> Option<ScheduleCancelAction> {
-        let ready = match self.last_op {
+        let ready = match self.last_op() {
             None => true,
             Some(last) => now.millis().saturating_sub(last.millis()) >= MIN_SPACING_MS,
         };
         ready.then(|| {
-            self.last_op = Some(now);
+            *self.last_op_mut() = Some(now);
             action
         })
+    }
+
+    const fn last_op(&self) -> Option<WallMs> {
+        self.last_op
+    }
+
+    fn last_op_mut(&mut self) -> &mut Option<WallMs> {
+        &mut self.last_op
+    }
+
+    const fn lead(&self) -> u64 {
+        self.lead
     }
 }

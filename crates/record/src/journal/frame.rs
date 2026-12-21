@@ -15,16 +15,19 @@ impl Frame {
     }
 
     /// The event-kind tag (see [`kind`](crate::kind)).
+    #[must_use]
     pub fn tag(&self) -> u8 {
         self.tag
     }
 
     /// The payload schema version for this kind.
+    #[must_use]
     pub fn version(&self) -> u8 {
         self.version
     }
 
     /// The raw payload bytes.
+    #[must_use]
     pub fn payload(&self) -> &[u8] {
         &self.payload
     }

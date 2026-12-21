@@ -8,11 +8,13 @@ pub struct AssetId(u32);
 
 impl AssetId {
     /// Wrap a venue asset index.
+    #[must_use]
     pub const fn new(index: u32) -> Self {
         Self(index)
     }
 
     /// The venue asset index / order-wire `a` field.
+    #[must_use]
     pub const fn index(self) -> u32 {
         self.0
     }

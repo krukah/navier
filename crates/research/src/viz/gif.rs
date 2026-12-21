@@ -18,10 +18,7 @@ impl Encoder for Gif {
 
     fn encode(&self, frames: &[Frame], fps: u16, out: &Path) -> Result<(), ResearchError> {
         let first = frames.first().ok_or(ResearchError::NoFrames)?;
-        let (fw, fh) = (first.width(), first.height());
-        let (Ok(w), Ok(h)) = (u16::try_from(fw), u16::try_from(fh)) else {
-            return Err(ResearchError::FrameTooLarge(fw, fh));
-        };
+        let (w, h) = (first.width() as u16, first.height() as u16);
         let delay = (100 / fps.max(1)).max(2);
         let mut file = File::create(out).map_err(|source| ResearchError::Write {
             path: out.to_path_buf(),

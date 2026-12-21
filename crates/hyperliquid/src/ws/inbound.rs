@@ -65,10 +65,12 @@ impl Inbound {
             }
             Self::Trades(trades) => {
                 if let Some(asset) = trades.first().and_then(|t| resolve(&t.coin)) {
-                    for event in WsTrade::normalize_batch(&trades, asset, t_mono)? {
-                        vitals::Metrics::feed_event("trades");
-                        sink(event);
-                    }
+                    WsTrade::normalize_batch(&trades, asset, t_mono)?
+                        .into_iter()
+                        .for_each(|event| {
+                            vitals::Metrics::feed_event("trades");
+                            sink(event);
+                        });
                 }
             }
             Self::AssetCtx(ctx) => {

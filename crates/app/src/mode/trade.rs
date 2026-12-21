@@ -55,7 +55,7 @@ impl Trade {
             universe,
         };
         trade.prepare().await;
-        tracing::warn!(network = ?session.network(), account = %trade.account, config = config_path, "trade: LIVE — connecting and placing orders");
+        tracing::warn!(network = ?session.network(), account = %trade.account(), config = config_path, "trade: LIVE — connecting and placing orders");
         trade.serve().await
     }
 
@@ -67,7 +67,7 @@ impl Trade {
             Ok(n) => tracing::warn!(n, "startup: cancelled pre-existing resting orders"),
             Err(error) => tracing::warn!(%error, "startup cancel failed (continuing)"),
         }
-        if let Some((cross, leverage)) = self.config.margin() {
+        if let Some((cross, leverage)) = self.config().margin() {
             match self.set_leverage(cross, leverage).await {
                 Ok(()) => tracing::warn!(cross, leverage, "startup: set per-asset leverage"),
                 Err(error) => tracing::warn!(%error, "startup set-leverage failed (continuing)"),
@@ -78,7 +78,7 @@ impl Trade {
     /// Signal params from the calibration artifact if present, else the default priors.
     fn substrate(&self) -> Result<SubstrateConfig, AppError> {
         if Path::new(Self::CALIBRATION).exists() {
-            Ok(Calibration::load(Self::CALIBRATION)?.to_substrate_config(&self.universe))
+            Ok(Calibration::load(Self::CALIBRATION)?.to_substrate_config(self.universe()))
         } else {
             tracing::warn!(path = Self::CALIBRATION, "no calibration file; using default signal priors");
             Ok(SubstrateConfig::default())
@@ -87,7 +87,7 @@ impl Trade {
 
     /// Wire the seams and spawn every task, then run the transport until it ends or Ctrl-C.
     async fn serve(self) -> Result<(), AppError> {
-        let network = self.session.network();
+        let network = self.session().network();
         // Ingress (reader → engine), egress (engine → control plane), and feedback (control plane →
         // engine: venue rejections and authoritative inventory).
         let (ingress_tx, ingress_rx) = IngressTx::ring(8192);
@@ -96,7 +96,7 @@ impl Trade {
         let feedback_tx: SharedFeedback = Arc::new(Mutex::new(feedback_tx));
         let (action_tx, action_rx) = tokio::sync::mpsc::channel(256);
 
-        let execution = Execution::new(AgentWallet::from_hex(&self.agent_key, network)?, SystemWall, action_tx);
+        let execution = Execution::new(AgentWallet::from_hex(self.agent_key(), network)?, SystemWall, action_tx);
         // A venue rejection loops the refused cloid back so the OMS re-places that rung.
         let reject_feedback = Arc::clone(&feedback_tx);
         let mut sender = ActionSender::new(action_rx, network, move |cloid| {
@@ -105,23 +105,28 @@ impl Trade {
             }
         });
 
-        let assets: Vec<AssetId> = self
-            .universe
+        let assets = self
+            .universe()
             .instruments()
             .iter()
             .map(base::Instrument::asset)
-            .collect();
-        let maker = MicroPricer::new(StrategyId::new(1), assets, self.config.mm_params());
+            .collect::<Vec<AssetId>>();
+        let maker = MicroPricer::new(StrategyId::new(1), assets, self.config().mm_params());
         // Seed cloids from the wall clock (×1e6 headroom) so they never collide with a prior session's.
-        let mut oms = self.config.oms();
+        let mut oms = self.config().oms();
         oms.seed_cloids(u128::from(SystemWall.now_unix_ms().millis()) * 1_000_000);
         let pipeline =
-            Pipeline::with_config(vec![maker], self.config.budget(), self.config.limits(), oms, self.substrate()?);
+            Pipeline::with_config(vec![maker], self.config().budget(), self.config().limits(), oms, self.substrate()?);
         let spinner = Spinner::new(pipeline, MonoClock::new());
 
         vitals::Prometheus::serve(Session::metrics_addr());
-        tokio::spawn(Self::poll_account(self.session, self.account.clone(), self.universe.clone(), feedback_tx));
-        tokio::spawn(Self::poll_fills(self.session, self.account.clone()));
+        tokio::spawn(Self::poll_account(
+            self.session(),
+            self.account().to_owned(),
+            self.universe().clone(),
+            feedback_tx,
+        ));
+        tokio::spawn(Self::poll_fills(self.session(), self.account().to_owned()));
         self.spawn_reader(ingress_tx);
         Self::spawn_engine(spinner, ingress_rx, feedback_rx, egress_tx);
         self.spawn_control_plane(execution, egress_rx);
@@ -229,9 +234,9 @@ impl Trade {
 
     /// Read path: market data plus our own order/fill loopback, onto the ingress ring.
     fn spawn_reader(&self, mut ingress_tx: IngressTx) {
-        let universe = self.universe.clone();
-        let account = self.account.clone();
-        let network = self.session.network();
+        let universe = self.universe().clone();
+        let account = self.account().to_owned();
+        let network = self.session().network();
         tokio::spawn(async move {
             let coins = universe.coins();
             let resolve = move |coin: &str| universe.resolve(coin);
@@ -264,9 +269,9 @@ impl Trade {
     /// The one task that owns `Execution`, the single signer and nonce cursor: it drains egress
     /// (orders) and re-arms the `scheduleCancel` dead-man's switch, so a dead process's orders lapse.
     fn spawn_control_plane(&self, mut execution: Execution<SystemWall>, mut egress_rx: EgressRx) {
-        let mut dead_man = DeadMansSwitch::new(self.config.dead_man_lead_ms());
-        let refresh_period = self.config.dead_man_refresh();
-        let dead_man_enabled = self.config.dead_man_enabled();
+        let mut dead_man = DeadMansSwitch::new(self.config().dead_man_lead_ms());
+        let refresh_period = self.config().dead_man_refresh();
+        let dead_man_enabled = self.config().dead_man_enabled();
         tokio::spawn(async move {
             let mut refresh = tokio::time::interval(refresh_period);
             let mut poll = tokio::time::interval(Duration::from_millis(1));
@@ -297,16 +302,16 @@ impl Trade {
     /// Cancel every order the account has resting and return the count, so the bot never stacks a
     /// ladder on orphans (at startup) or leaves any behind (at shutdown).
     async fn cancel_all_resting(&self) -> Result<usize, AppError> {
-        let network = self.session.network();
-        let orders = self.session.info().open_orders(&self.account).await?;
+        let network = self.session().network();
+        let orders = self.session().info().open_orders(self.account()).await?;
         if orders.is_empty() {
             return Ok(0);
         }
-        let cancels: Vec<(u32, u64)> = orders
+        let cancels = orders
             .iter()
-            .filter_map(|o| self.universe.resolve(o.coin()).map(|a| (a.index(), o.oid())))
-            .collect();
-        let wallet = AgentWallet::from_hex(&self.agent_key, network)?;
+            .filter_map(|o| self.universe().resolve(o.coin()).map(|a| (a.index(), o.oid())))
+            .collect::<Vec<(u32, u64)>>();
+        let wallet = AgentWallet::from_hex(self.agent_key(), network)?;
         let nonce = SystemWall.now_unix_ms().millis();
         wallet.cancel_orders(&cancels, nonce).await?;
         Ok(cancels.len())
@@ -315,10 +320,10 @@ impl Trade {
     /// One `updateLeverage` per coin, clamped to the coin's venue `maxLeverage` (floored at 1). Sent
     /// before `Execution` runs, so nonces are `base_ms + i` to stay strictly increasing.
     async fn set_leverage(&self, cross: bool, leverage: u32) -> Result<(), AppError> {
-        let network = self.session.network();
-        let wallet = AgentWallet::from_hex(&self.agent_key, network)?;
+        let network = self.session().network();
+        let wallet = AgentWallet::from_hex(self.agent_key(), network)?;
         let base = SystemWall.now_unix_ms().millis();
-        for (nonce, instrument) in (base..).zip(self.universe.instruments()) {
+        for (nonce, instrument) in (base..).zip(self.universe().instruments()) {
             let lev = leverage.clamp(1, u32::from(instrument.max_leverage()));
             let asset = instrument.asset().index();
             let response = wallet.update_leverage(asset, cross, lev, nonce).await?;
@@ -357,5 +362,25 @@ impl Trade {
                 tracing::trace!(asset = asset.index(), "funding ctx");
             }
         }
+    }
+
+    const fn account(&self) -> &str {
+        self.account.as_str()
+    }
+
+    const fn agent_key(&self) -> &str {
+        self.agent_key.as_str()
+    }
+
+    const fn config(&self) -> &TradeConfig {
+        &self.config
+    }
+
+    const fn session(&self) -> Session {
+        self.session
+    }
+
+    const fn universe(&self) -> &Universe {
+        &self.universe
     }
 }

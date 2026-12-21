@@ -34,7 +34,7 @@ where
             return Ok(None);
         };
         let mut payload = vec![0u8; len as usize];
-        if self.inner.read_exact_opt(&mut payload)? {
+        if self.inner_mut().read_exact_opt(&mut payload)? {
             Ok(Some(Frame::new(head[0], head[1], payload)))
         } else {
             Ok(None)
@@ -43,6 +43,10 @@ where
 
     fn read_opt<const N: usize>(&mut self) -> Result<Option<[u8; N]>, RecordError> {
         let mut buf = [0u8; N];
-        Ok(self.inner.read_exact_opt(&mut buf)?.then_some(buf))
+        Ok(self.inner_mut().read_exact_opt(&mut buf)?.then_some(buf))
+    }
+
+    fn inner_mut(&mut self) -> &mut R {
+        &mut self.inner
     }
 }

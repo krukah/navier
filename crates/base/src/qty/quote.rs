@@ -23,6 +23,16 @@ pub struct QtyQuote<'ins> {
     raw: f64,
 }
 
+impl<'ins> QtyQuote<'ins> {
+    const fn ins(&self) -> &'ins Instrument {
+        self.ins
+    }
+
+    const fn raw(&self) -> f64 {
+        self.raw
+    }
+}
+
 impl QtyQuote<'_> {
     /// Round to the nearest valid size.
     pub fn nearest(self) -> Result<Qty, CoreError> {
@@ -41,6 +51,6 @@ impl QtyQuote<'_> {
 
     /// Round under an explicit [`Rounding`] mode.
     pub fn rounding(self, mode: Rounding) -> Result<Qty, CoreError> {
-        Qty::round(self.raw, self.ins, mode)
+        Qty::round(self.raw(), self.ins(), mode)
     }
 }

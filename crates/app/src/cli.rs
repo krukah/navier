@@ -22,8 +22,9 @@ impl Cli {
 
     /// Run the subcommand, or print the usage when none was recognized.
     pub(crate) async fn run(self) -> Result<(), AppError> {
-        match self.command {
-            Some(command) => command.run(self.args).await,
+        let Self { command, args } = self;
+        match command {
+            Some(command) => command.run(args).await,
             None => Self::usage(),
         }
     }

@@ -27,6 +27,16 @@ pub struct Reader<R, C, W, S> {
     user: Option<String>,
 }
 
+impl<R, C, W, S> Reader<R, C, W, S> {
+    const fn user(&self) -> Option<&String> {
+        self.user.as_ref()
+    }
+
+    fn user_mut(&mut self) -> &mut Option<String> {
+        &mut self.user
+    }
+}
+
 impl<R, C, W, S> Reader<R, C, W, S>
 where
     R: Fn(&str) -> Option<AssetId>,
@@ -50,7 +60,7 @@ where
     /// market-data only.
     #[must_use]
     pub fn with_user(mut self, user: impl Into<String>) -> Self {
-        self.user = Some(user.into());
+        *self.user_mut() = Some(user.into());
         self
     }
 
@@ -83,11 +93,23 @@ where
     {
         while let Some(message) = stream.next().await {
             if let Message::Text(text) = message? {
-                let _ =
-                    Inbound::handle(&text, &self.resolve, self.clock.now(), self.wall.now_unix_ms(), &mut self.sink);
+                self.handle(&text);
             }
         }
         Ok(())
+    }
+
+    /// Handle one text frame; a malformed frame is dropped. Destructures `self` so the sink
+    /// borrows mutably beside the resolution and clocks.
+    fn handle(&mut self, text: &str) {
+        let Self {
+            resolve,
+            clock,
+            wall,
+            sink,
+            ..
+        } = self;
+        let _ = Inbound::handle(text, resolve, clock.now(), wall.now_unix_ms(), sink);
     }
 
     /// One connection: subscribe, then read frames while pinging on a timer until the
@@ -110,7 +132,7 @@ where
         }
         // Our own order/fill loopback (HYPERLIQUID §3), keyed by the account address — only when
         // configured (market-data-only otherwise).
-        if let Some(user) = &self.user {
+        if let Some(user) = self.user() {
             for sub in [
                 UserSubscription::order_updates(user),
                 UserSubscription::user_fills(user),
@@ -123,13 +145,7 @@ where
             tokio::select! {
                 message = ws.next() => match message {
                     Some(Ok(Message::Text(text))) => {
-                        let _ = Inbound::handle(
-                            &text,
-                            &self.resolve,
-                            self.clock.now(),
-                            self.wall.now_unix_ms(),
-                            &mut self.sink,
-                        );
+                        self.handle(&text);
                     }
                     Some(Ok(_)) => {}
                     Some(Err(e)) => return Err(e.into()),

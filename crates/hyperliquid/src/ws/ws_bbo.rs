@@ -15,3 +15,10 @@ pub struct WsBbo {
     /// `[bid, ask]`, either side possibly absent.
     pub bbo: [Option<WsLevel>; 2],
 }
+
+impl WsBbo {
+    #[must_use]
+    pub const fn bbo(&self) -> &[Option<WsLevel>; 2] {
+        &self.bbo
+    }
+}

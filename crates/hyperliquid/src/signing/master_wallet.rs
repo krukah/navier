@@ -26,6 +26,7 @@ impl MasterWallet {
     }
 
     /// The master address (info queries use this; the agent cannot be queried — §4.3).
+    #[must_use]
     pub fn address(&self) -> Address {
         self.signer.address()
     }
@@ -37,9 +38,9 @@ impl MasterWallet {
         name: &str,
         nonce: u64,
     ) -> Result<(ApproveAgent, Signature), SignError> {
-        let action = ApproveAgent::new(self.network, agent, name, nonce);
+        let action = ApproveAgent::new(self.network(), agent, name, nonce);
         let digest = Self::user_signed_digest(action.hash_struct());
-        let signed = self.signer.sign_hash_sync(&digest)?;
+        let signed = self.signer().sign_hash_sync(&digest)?;
         let signature = Signature::new(signed.r(), signed.s(), 27 + u8::from(signed.v()));
         Ok((action, signature))
     }
@@ -65,5 +66,13 @@ impl MasterWallet {
     ) -> Result<ApproveAgentRequest, SignError> {
         let agent = agent.parse()?;
         self.approve_agent_request(agent, name, nonce)
+    }
+
+    const fn network(&self) -> Network {
+        self.network
+    }
+
+    const fn signer(&self) -> &PrivateKeySigner {
+        &self.signer
     }
 }

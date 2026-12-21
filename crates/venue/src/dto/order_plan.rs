@@ -11,21 +11,25 @@ pub struct OrderPlan {
 
 impl OrderPlan {
     /// A plan applying `actions` in order.
+    #[must_use]
     pub fn new(actions: Vec<OrderAction>) -> Self {
         Self { actions }
     }
 
     /// An empty plan (nothing to do this cycle).
+    #[must_use]
     pub fn empty() -> Self {
         Self::default()
     }
 
     /// The ordered actions to apply this cycle.
+    #[must_use]
     pub fn actions(&self) -> &[OrderAction] {
         &self.actions
     }
 
     /// Whether the plan has no actions.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.actions.is_empty()
     }

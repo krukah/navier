@@ -115,7 +115,10 @@ impl Signals {
     }
 
     /// The signal-output CSV header, shared by both producers.
-    fn header<W: Write>(w: &mut W) -> std::io::Result<()> {
+    fn header<W>(w: &mut W) -> std::io::Result<()>
+    where
+        W: Write,
+    {
         writeln!(
             w,
             "t_mono,asset,best_bid,best_ask,mid,spread,imbalance,microprice,depth_imbalance,cvd,ofi,vpin,sigma_quote,sigma_risk,sigma_carry,oracle,mark"
@@ -123,7 +126,10 @@ impl Signals {
     }
 
     /// One [`FeatureRow`] as a CSV line (absent optional features render empty).
-    fn row<W: Write>(w: &mut W, r: &FeatureRow) -> std::io::Result<()> {
+    fn row<W>(w: &mut W, r: &FeatureRow) -> std::io::Result<()>
+    where
+        W: Write,
+    {
         writeln!(
             w,
             "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",

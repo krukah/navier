@@ -37,11 +37,13 @@ impl Notional {
     }
 
     /// Whether this notional meets the venue minimum.
+    #[must_use]
     pub fn qualifies(self) -> bool {
         self >= MIN_NOTIONAL_USD
     }
 
     /// Construct directly from a mantissa scaled by `10^SCALE_DECIMALS`.
+    #[must_use]
     pub const fn from_mantissa(mantissa: i128) -> Self {
         Notional(mantissa)
     }
@@ -52,11 +54,13 @@ impl Notional {
     }
 
     /// The raw mantissa (scaled by `10^SCALE_DECIMALS`).
+    #[must_use]
     pub const fn mantissa(self) -> i128 {
         self.0
     }
 
     /// Lossy conversion to `f64`, for display/reporting only.
+    #[must_use]
     pub fn as_f64(self) -> f64 {
         Mantissa::new(self.mantissa()).as_f64()
     }

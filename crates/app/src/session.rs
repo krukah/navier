@@ -30,7 +30,7 @@ impl Session {
 
     /// The REST `info` endpoint.
     pub(crate) fn info(self) -> Info {
-        Info::new(self.network)
+        Info::new(self.network())
     }
 
     /// The Prometheus scrape address the live subcommands serve `/metrics` on:
@@ -77,7 +77,7 @@ impl Session {
             let coins = universe.coins();
             let resolve = move |coin: &str| universe.resolve(coin);
             hyperliquid::Reader::new(resolve, MonoClock::new(), SystemWall, sink)
-                .run(self.network.ws_url(), &coins)
+                .run(self.network().ws_url(), &coins)
                 .await;
         });
     }

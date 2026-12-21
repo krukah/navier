@@ -6,21 +6,18 @@ pub(crate) trait Real {
     fn real(self) -> f64;
 }
 
-#[allow(clippy::cast_precision_loss)] // counts and ns/ms stamps stay well under 2^53
 impl Real for usize {
     fn real(self) -> f64 {
         self as f64
     }
 }
 
-#[allow(clippy::cast_precision_loss)] // counts and ns/ms stamps stay well under 2^53
 impl Real for u64 {
     fn real(self) -> f64 {
         self as f64
     }
 }
 
-#[allow(clippy::cast_precision_loss)] // fixed-point mantissas stay well under 2^53
 impl Real for i64 {
     fn real(self) -> f64 {
         self as f64

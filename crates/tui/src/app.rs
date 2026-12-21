@@ -66,7 +66,7 @@ impl App {
     }
 
     async fn main_loop(&mut self, tty: &mut Tty) -> Result<(), TuiError> {
-        while self.running {
+        while self.running() {
             tty.draw(|frame| self.render(frame))?;
             if poll(Duration::from_millis(100))? {
                 let mut step = Step::None;
@@ -92,29 +92,29 @@ impl App {
 
     fn handle_key(&mut self, key: KeyEvent) -> Step {
         if key.code == KeyCode::Char('c') && key.modifiers.contains(KeyModifiers::CONTROL) {
-            self.running = false;
+            *self.running_mut() = false;
             return Step::None;
         }
-        if self.trading.mode() == Mode::Confirm {
+        if self.trading().mode() == Mode::Confirm {
             match key.code {
                 KeyCode::Enter => return Step::Execute,
-                KeyCode::Esc => self.trading.cancel_confirm(),
+                KeyCode::Esc => self.trading_mut().cancel_confirm(),
                 _ => {}
             }
             return Step::None;
         }
         match key.code {
             KeyCode::Char('q') | KeyCode::Esc => {
-                self.running = false;
+                *self.running_mut() = false;
                 Step::None
             }
             KeyCode::Char('r') => Step::Refresh,
             KeyCode::Tab => {
-                self.trading.next_panel();
+                self.trading_mut().next_panel();
                 Step::None
             }
             KeyCode::BackTab => {
-                self.trading.previous_panel();
+                self.trading_mut().previous_panel();
                 Step::None
             }
             _ => self.handle_panel_key(key),
@@ -122,24 +122,25 @@ impl App {
     }
 
     fn handle_panel_key(&mut self, key: KeyEvent) -> Step {
-        match self.trading.panel() {
+        match self.trading().panel() {
             Panel::Order => self.handle_order_key(key),
             Panel::Positions => {
-                let n = self.snapshot.positions().len();
+                let n = self.snapshot().positions().len();
                 match key.code {
-                    KeyCode::Up => self.trading.positions_prev(),
-                    KeyCode::Down => self.trading.positions_next(n),
+                    KeyCode::Up => self.trading_mut().positions_prev(),
+                    KeyCode::Down => self.trading_mut().positions_next(n),
                     _ => {}
                 }
                 Step::None
             }
             Panel::Resting => {
-                let n = self.resting.len();
+                let n = self.resting().len();
                 match key.code {
-                    KeyCode::Up => self.trading.resting_prev(),
-                    KeyCode::Down => self.trading.resting_next(n),
+                    KeyCode::Up => self.trading_mut().resting_prev(),
+                    KeyCode::Down => self.trading_mut().resting_next(n),
                     KeyCode::Char('c') | KeyCode::Enter => {
-                        self.trading.stage_cancel(&self.resting);
+                        let Self { trading, resting, .. } = self;
+                        trading.stage_cancel(resting);
                     }
                     _ => {}
                 }
@@ -149,12 +150,13 @@ impl App {
     }
 
     fn handle_order_key(&mut self, key: KeyEvent) -> Step {
-        let form = self.trading.order_form();
+        let form = self.trading().order_form();
         match key.code {
             KeyCode::Up => self.form_mut().previous_field(),
             KeyCode::Enter if form.is_on_last_field() => {
                 // Validate + stage; the confirm dialog is the actual fire trigger.
-                self.trading.stage_submit(&self.universe);
+                let Self { trading, universe, .. } = self;
+                trading.stage_submit(universe);
             }
             KeyCode::Down | KeyCode::Enter => self.form_mut().next_field(),
             KeyCode::Backspace if Self::has_modifier(&key) => self.form_mut().clear_field(),
@@ -176,16 +178,16 @@ impl App {
 
     /// Execute the staged submit/cancel, record the outcome, and re-pull reads.
     async fn execute(&mut self) {
-        match self.trading.take_pending() {
+        match self.trading_mut().take_pending() {
             Some(Pending::Submit(order)) => {
-                let result = match self.venue.submit(&order).await {
+                let result = match self.venue().submit(&order).await {
                     Ok(ack) => FormSubmitResult::Ack(ack),
                     Err(e) => FormSubmitResult::Error(e.to_string()),
                 };
-                self.trading.set_submit_result(result);
+                self.trading_mut().set_submit_result(result);
             }
             Some(Pending::Cancel { coin, oid }) => {
-                self.status = Some(match self.venue.cancel(&coin, oid).await {
+                *self.status_mut() = Some(match self.venue().cancel(&coin, oid).await {
                     Ok(ack) => ack,
                     Err(e) => e.to_string(),
                 });
@@ -197,17 +199,17 @@ impl App {
 
     /// Re-pull mids, account snapshot, and resting orders, recording any failure in the status line.
     async fn refresh(&mut self) {
-        match self.venue.mids().await {
-            Ok(m) => self.mids = m,
-            Err(e) => self.status = Some(format!("mids: {e}")),
+        match self.venue().mids().await {
+            Ok(m) => *self.mids_mut() = m,
+            Err(e) => *self.status_mut() = Some(format!("mids: {e}")),
         }
-        match self.venue.snapshot().await {
-            Ok(s) => self.snapshot = s,
-            Err(e) => self.status = Some(format!("snapshot: {e}")),
+        match self.venue().snapshot().await {
+            Ok(s) => *self.snapshot_mut() = s,
+            Err(e) => *self.status_mut() = Some(format!("snapshot: {e}")),
         }
-        match self.venue.resting().await {
-            Ok(r) => self.resting = r,
-            Err(e) => self.status = Some(format!("resting: {e}")),
+        match self.venue().resting().await {
+            Ok(r) => *self.resting_mut() = r,
+            Err(e) => *self.status_mut() = Some(format!("resting: {e}")),
         }
     }
 
@@ -217,13 +219,13 @@ impl App {
             .constraints([Constraint::Length(3), Constraint::Min(0), Constraint::Length(1)])
             .split(frame.area());
         self.render_header(frame, chunks[0]);
-        self.trading
-            .render(frame, chunks[1], &self.snapshot, &self.mids, &self.resting);
+        self.trading()
+            .render(frame, chunks[1], self.snapshot(), self.mids(), self.resting());
         self.render_footer(frame, chunks[2]);
     }
 
     fn render_header(&self, frame: &mut Frame, area: Rect) {
-        let ratio = self.snapshot.margin_ratio();
+        let ratio = self.snapshot().margin_ratio();
         let ratio_color = if ratio >= 0.8 {
             Color::Red
         } else if ratio >= 0.5 {
@@ -232,7 +234,7 @@ impl App {
             Color::Green
         };
         let line = Line::from(vec![
-            Span::raw(format!("value ${:>12.2}", self.snapshot.account_value())),
+            Span::raw(format!("value ${:>12.2}", self.snapshot().account_value())),
             Span::raw("   margin ratio "),
             Span::styled(
                 format!("{:.1}%", ratio * 100.0),
@@ -244,11 +246,11 @@ impl App {
     }
 
     fn render_footer(&self, frame: &mut Frame, area: Rect) {
-        let hint = match self.trading.mode() {
+        let hint = match self.trading().mode() {
             Mode::Confirm => "Enter confirm   Esc cancel",
             Mode::Edit => "Tab panel   ↑↓ move   Enter submit/next   c cancel order   r refresh   q quit",
         };
-        let text = match &self.status {
+        let text = match self.status() {
             Some(s) => format!("{s}    {hint}"),
             None => hint.to_string(),
         };
@@ -258,5 +260,57 @@ impl App {
     fn has_modifier(key: &KeyEvent) -> bool {
         key.modifiers
             .intersects(KeyModifiers::CONTROL | KeyModifiers::SUPER | KeyModifiers::ALT)
+    }
+
+    const fn mids(&self) -> &HashMap<String, f64> {
+        &self.mids
+    }
+
+    fn mids_mut(&mut self) -> &mut HashMap<String, f64> {
+        &mut self.mids
+    }
+
+    const fn resting(&self) -> &[RestingOrder] {
+        self.resting.as_slice()
+    }
+
+    fn resting_mut(&mut self) -> &mut Vec<RestingOrder> {
+        &mut self.resting
+    }
+
+    const fn running(&self) -> bool {
+        self.running
+    }
+
+    fn running_mut(&mut self) -> &mut bool {
+        &mut self.running
+    }
+
+    const fn snapshot(&self) -> &AccountSnapshot {
+        &self.snapshot
+    }
+
+    fn snapshot_mut(&mut self) -> &mut AccountSnapshot {
+        &mut self.snapshot
+    }
+
+    const fn status(&self) -> Option<&String> {
+        self.status.as_ref()
+    }
+
+    fn status_mut(&mut self) -> &mut Option<String> {
+        &mut self.status
+    }
+
+    const fn trading(&self) -> &TradingState {
+        &self.trading
+    }
+
+    fn trading_mut(&mut self) -> &mut TradingState {
+        &mut self.trading
+    }
+
+    fn venue(&self) -> &Arc<dyn Venue> {
+        &self.venue
     }
 }

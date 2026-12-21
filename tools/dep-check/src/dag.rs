@@ -26,6 +26,7 @@ impl Dag {
     /// The internal crates `crate_name` may depend on; `None` for a crate missing from the table.
     /// `vitals` is foundational like `base`; `research` reads the journal via `record` and is a leaf
     /// `app` never pulls in; `tui` defines the `Venue` seam whose hyperliquid impl lives in `app`.
+    #[must_use]
     pub fn allowed(crate_name: &str) -> Option<&'static [&'static str]> {
         Some(match crate_name {
             "base" => &[],
@@ -69,7 +70,7 @@ impl Dag {
     /// Scan every crate under `crates/` and return all DAG violations: a crate missing from the
     /// allow-table, or an internal dependency outside its allowed set.
     pub fn check(&self) -> Result<(), Vec<String>> {
-        let dir = &self.crates;
+        let dir = self.crates();
         let mut actual: HashMap<String, BTreeSet<String>> = HashMap::new();
         let mut violations = Vec::new();
 
@@ -106,7 +107,7 @@ impl Dag {
             actual.insert(name, Self::dependencies(&parsed));
         }
 
-        let workspace: BTreeSet<String> = actual.keys().cloned().collect();
+        let workspace = actual.keys().cloned().collect::<BTreeSet<String>>();
         for (name, deps) in &actual {
             let Some(allowed) = Self::allowed(name) else {
                 violations.push(format!(
@@ -114,7 +115,7 @@ impl Dag {
                 ));
                 continue;
             };
-            let allowed: BTreeSet<&str> = allowed.iter().copied().collect();
+            let allowed = allowed.iter().copied().collect::<BTreeSet<&str>>();
             for dep in deps.intersection(&workspace) {
                 if !allowed.contains(dep.as_str()) {
                     violations
@@ -124,5 +125,9 @@ impl Dag {
         }
 
         if violations.is_empty() { Ok(()) } else { Err(violations) }
+    }
+
+    const fn crates(&self) -> &PathBuf {
+        &self.crates
     }
 }

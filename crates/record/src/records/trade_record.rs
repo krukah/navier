@@ -20,6 +20,7 @@ impl TradeRecord {
     pub const SCHEMA_VERSION: u8 = 1;
 
     /// A trade record.
+    #[must_use]
     pub fn new(stamps: Stamps, asset: AssetId, side: Side, exec: Exec) -> Self {
         Self {
             stamps,
@@ -30,26 +31,31 @@ impl TradeRecord {
     }
 
     /// The three clocks.
+    #[must_use]
     pub fn stamps(&self) -> Stamps {
         self.stamps
     }
 
     /// The instrument.
+    #[must_use]
     pub fn asset(&self) -> AssetId {
         self.asset
     }
 
     /// The aggressor side.
+    #[must_use]
     pub fn side(&self) -> Side {
         self.side
     }
 
     /// The executed price and size.
+    #[must_use]
     pub fn exec(&self) -> Exec {
         self.exec
     }
 
     /// Encode to the payload body.
+    #[must_use]
     pub fn encode(&self) -> Vec<u8> {
         let mut buf = Vec::new();
         Writer::new(&mut buf)
@@ -61,6 +67,7 @@ impl TradeRecord {
     }
 
     /// Decode from a payload body.
+    #[must_use]
     pub fn decode(bytes: &[u8]) -> Option<Self> {
         let mut r = Reader::new(bytes);
         Some(Self {

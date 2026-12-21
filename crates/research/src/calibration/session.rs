@@ -24,6 +24,7 @@ pub struct Session<'a> {
 
 impl<'a> Session<'a> {
     /// The session over every record, in event order.
+    #[must_use]
     pub fn new(recs: &'a [Record]) -> Self {
         Self {
             recs: recs.iter().collect(),
@@ -31,29 +32,30 @@ impl<'a> Session<'a> {
     }
 
     /// Per-asset calibration over the whole session (calibrate.py `calibrate`).
+    #[must_use]
     pub fn report(&self) -> Value {
         let span = self.span_seconds();
         let mut by_asset: BTreeMap<u32, Session<'a>> = BTreeMap::new();
-        for r in self.recs.iter().copied() {
+        for r in self.recs().iter().copied() {
             by_asset
                 .entry(r.asset().index())
                 .or_insert_with(|| Session { recs: Vec::new() })
-                .recs
+                .recs_mut()
                 .push(r);
         }
-        let assets: Map<String, Value> = by_asset
+        let assets = by_asset
             .iter()
             .map(|(a, s)| (a.to_string(), s.asset_report(span)))
-            .collect();
+            .collect::<Map<String, Value>>();
         json!({ "span_seconds": span.round_to(3), "assets": assets, "note": NOTE })
     }
 
     /// Wall-clock span of the session in seconds (the only cross-record absolute clock).
     fn span_seconds(&self) -> f64 {
-        if self.recs.len() < 2 {
+        if self.recs().len() < 2 {
             return 0.0;
         }
-        let walls = self.recs.iter().map(|r| r.wall_ms());
+        let walls = self.recs().iter().map(|r| r.wall_ms());
         let lo = walls.clone().min().unwrap_or(0);
         let hi = walls.max().unwrap_or(0);
         hi.saturating_sub(lo).real() / 1000.0
@@ -62,7 +64,7 @@ impl<'a> Session<'a> {
     /// Time-ordered mid prices from BBO + snapshot records (records are already in event order).
     fn mids(&self) -> Vec<f64> {
         let mut mids = Vec::new();
-        for r in self.recs.iter().copied() {
+        for r in self.recs().iter().copied() {
             match r {
                 Record::Bbo(b) => {
                     if let (Some(bid), Some(ask)) = (b.bid(), b.ask()) {
@@ -82,11 +84,11 @@ impl<'a> Session<'a> {
 
     /// Population stdev of consecutive mid log-returns (σ in return space, per sample).
     fn realized_vol(mids: &[f64]) -> Option<f64> {
-        let rets: Vec<f64> = mids
+        let rets = mids
             .windows(2)
             .filter(|w| w[0] > 0.0 && w[1] > 0.0)
             .map(|w| (w[1] / w[0]).ln())
-            .collect();
+            .collect::<Vec<f64>>();
         if rets.len() < 2 {
             return None;
         }
@@ -97,21 +99,21 @@ impl<'a> Session<'a> {
 
     /// Per-instrument calibration estimates + summary stats (calibrate.py `calibrate_asset`).
     fn asset_report(&self, span: f64) -> Value {
-        let trades = self.recs.iter().copied().filter(|r| matches!(r, Record::Trade(_)));
-        let notional: f64 = trades
+        let trades = self.recs().iter().copied().filter(|r| matches!(r, Record::Trade(_)));
+        let notional = trades
             .clone()
             .filter_map(|r| match r {
                 Record::Trade(t) => Some(t.exec().price().as_f64() * t.exec().qty().as_f64()),
                 _ => None,
             })
-            .sum();
+            .sum::<f64>();
         // Falsy daily (span ≤ 0 or zero notional) ⇒ no extrapolation, matching the Python.
         let daily = (span > 0.0)
             .then(|| notional * SECONDS_PER_DAY / span)
             .filter(|d| *d != 0.0);
         let mids = self.mids();
-        let spreads: Vec<f64> = self
-            .recs
+        let spreads = self
+            .recs()
             .iter()
             .copied()
             .filter_map(|r| match r {
@@ -121,7 +123,7 @@ impl<'a> Session<'a> {
                 },
                 _ => None,
             })
-            .collect();
+            .collect::<Vec<f64>>();
         let mean_spread =
             (!spreads.is_empty()).then(|| (spreads.iter().sum::<f64>() / spreads.len().real()).round_to(6));
         json!({
@@ -133,6 +135,14 @@ impl<'a> Session<'a> {
             "realized_vol_per_sample": Self::realized_vol(&mids),
             "mean_spread": mean_spread,
         })
+    }
+
+    const fn recs(&self) -> &[&'a Record] {
+        self.recs.as_slice()
+    }
+
+    fn recs_mut(&mut self) -> &mut Vec<&'a Record> {
+        &mut self.recs
     }
 }
 

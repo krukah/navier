@@ -21,6 +21,7 @@ pub struct Snapshot<'tick> {
 impl<'tick> Snapshot<'tick> {
     /// The view over `fair` (indexed by `AssetId`) at tick-entry time `t`, the only clock a
     /// signal or strategy may read.
+    #[must_use]
     pub fn new(fair: &'tick [Fair], t: MonoInstant) -> Self {
         Self { fair, feat: &[], t }
     }
@@ -30,16 +31,21 @@ impl<'tick> Snapshot<'tick> {
         Self { feat: features, ..self }
     }
 
+    #[must_use]
     pub fn t_engine(&self) -> MonoInstant {
         self.t
     }
 
     fn fair(&self, a: AssetId) -> Option<&Fair> {
-        self.fair.get(a.index() as usize)
+        self.fairs().get(a.index() as usize)
+    }
+
+    const fn fairs(&self) -> &'tick [Fair] {
+        self.fair
     }
 
     fn features(&self, a: AssetId) -> Option<&Features> {
-        self.feat.get(a.index() as usize)
+        self.feat().get(a.index() as usize)
     }
 
     /// Mid `M` for `a`.
@@ -93,6 +99,7 @@ impl<'tick> Snapshot<'tick> {
     }
 
     /// σ for `a` at `horizon`, in price units; `None` until a return is seen.
+    #[must_use]
     pub fn sigma(&self, a: AssetId, horizon: Horizon) -> Option<f64> {
         self.features(a).and_then(|f| f.sigma(horizon))
     }
@@ -100,5 +107,9 @@ impl<'tick> Snapshot<'tick> {
     /// The funding context for `a`; `None` until an asset-ctx arrives.
     pub fn funding(&self, a: AssetId) -> Option<Funding> {
         self.features(a).and_then(Features::funding)
+    }
+
+    const fn feat(&self) -> &'tick [Features] {
+        self.feat
     }
 }

@@ -18,3 +18,15 @@ pub struct WsUserFills {
     /// The fills in this batch.
     pub fills: Vec<WsFill>,
 }
+
+impl WsUserFills {
+    #[must_use]
+    pub const fn fills(&self) -> &[WsFill] {
+        self.fills.as_slice()
+    }
+
+    #[must_use]
+    pub const fn is_snapshot(&self) -> bool {
+        self.is_snapshot
+    }
+}

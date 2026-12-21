@@ -12,6 +12,7 @@ pub struct Config {
 
 impl Config {
     /// A logs-only configuration with the format auto-detected from the environment.
+    #[must_use]
     pub fn logs_only() -> Self {
         Self {
             format: Format::from_env(),
@@ -20,6 +21,7 @@ impl Config {
     }
 
     /// As [`Config::logs_only`], but also serve the Prometheus endpoint at `addr`.
+    #[must_use]
     pub fn with_metrics(addr: SocketAddr) -> Self {
         Self {
             format: Format::from_env(),
@@ -28,11 +30,13 @@ impl Config {
     }
 
     /// Log output format: pretty for a dev TTY, JSON for ingestion.
+    #[must_use]
     pub fn format(&self) -> Format {
         self.format
     }
 
     /// Address of the Prometheus `/metrics` endpoint, or `None` for logs-only.
+    #[must_use]
     pub fn metrics_addr(&self) -> Option<SocketAddr> {
         self.metrics_addr
     }

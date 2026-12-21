@@ -19,21 +19,33 @@ impl SelectState {
 
     /// The current option's stable key.
     pub(crate) fn value(&self) -> &str {
-        self.options[self.index].key()
+        self.options()[self.index()].key()
     }
 
     /// The current option's display label.
     pub(crate) fn label(&self) -> &str {
-        self.options[self.index].label()
+        self.options()[self.index()].label()
     }
 
     /// Advance to the next option, wrapping.
     pub(crate) fn next(&mut self) {
-        self.index = (self.index + 1) % self.options.len();
+        *self.index_mut() = (self.index() + 1) % self.options().len();
     }
 
     /// Step to the previous option, wrapping.
     pub(crate) fn previous(&mut self) {
-        self.index = (self.index + self.options.len() - 1) % self.options.len();
+        *self.index_mut() = (self.index() + self.options().len() - 1) % self.options().len();
+    }
+
+    const fn index(&self) -> usize {
+        self.index
+    }
+
+    fn index_mut(&mut self) -> &mut usize {
+        &mut self.index
+    }
+
+    const fn options(&self) -> &[SelectOption] {
+        self.options.as_slice()
     }
 }

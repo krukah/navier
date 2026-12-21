@@ -34,7 +34,6 @@ impl Default for RiskGate {
 
 impl RiskGate {
     /// A gate running `checks` in order (per side); [`RiskGate::default`] is the standard pipeline.
-    #[must_use]
     pub fn new(checks: Vec<Box<dyn RiskCheck + Send>>) -> Self {
         Self { checks }
     }

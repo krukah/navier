@@ -14,7 +14,6 @@ pub struct ScheduleCancelAction {
 
 impl ScheduleCancelAction {
     /// Arm the switch to fire at `time` (UTC ms, ≥5s out), or remove it when `None`.
-    #[must_use]
     pub fn new(time: Option<u64>) -> Self {
         Self {
             kind: "scheduleCancel",

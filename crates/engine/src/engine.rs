@@ -19,19 +19,16 @@ pub struct Engine {
 
 impl Engine {
     /// An engine with no instruments seen yet.
-    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// The reconstructed book for `asset`, once a snapshot has arrived for it.
-    #[must_use]
     pub fn book(&self, asset: AssetId) -> Option<&Book> {
         self.books().get(&asset)
     }
 
     /// Total events applied since construction.
-    #[must_use]
     pub fn applied(&self) -> u64 {
         self.applied
     }

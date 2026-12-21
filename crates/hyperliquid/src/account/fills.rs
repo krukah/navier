@@ -18,25 +18,21 @@ pub struct FillTotals {
 
 impl FillTotals {
     /// Realized (closed) `PnL` summed across fills, USDC.
-    #[must_use]
     pub fn realized_pnl(&self) -> f64 {
         self.realized_pnl
     }
 
     /// Fees paid summed across fills, USDC (signed; a maker rebate is negative).
-    #[must_use]
     pub fn fees(&self) -> f64 {
         self.fees
     }
 
     /// Traded notional (Σ `px·sz`), USDC.
-    #[must_use]
     pub fn notional(&self) -> f64 {
         self.notional
     }
 
     /// Number of fills summed.
-    #[must_use]
     pub fn count(&self) -> u64 {
         self.count
     }

@@ -26,7 +26,6 @@ pub enum Format {
 impl Format {
     /// Resolve the format from the environment: `NAVIER_LOG_FORMAT=json|pretty` wins; absent
     /// that, JSON when stderr is **not** a TTY (piped/prod), pretty when it is (dev).
-    #[must_use]
     pub fn from_env() -> Self {
         match std::env::var("NAVIER_LOG_FORMAT").as_deref() {
             Ok("json") => Self::Json,

@@ -25,7 +25,6 @@ impl Default for Ofi {
 
 impl Ofi {
     /// A fresh accumulator with no prior touch.
-    #[must_use]
     pub fn new() -> Self {
         Self {
             bid: None,
@@ -36,7 +35,6 @@ impl Ofi {
     }
 
     /// Pre-sized to roughly `capacity` in-window contributions for steady-state buffer reuse.
-    #[must_use]
     pub fn with_capacity(capacity: usize) -> Self {
         Self {
             history: VecDeque::with_capacity(capacity),

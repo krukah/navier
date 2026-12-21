@@ -21,7 +21,6 @@ pub struct QuoteIntent {
 
 impl QuoteIntent {
     /// A maker-only, non-reduce-only quote at [`Urgency::Normal`] from `source`.
-    #[must_use]
     pub fn new(source: StrategyId, asset: AssetId, side: Side, exec: Exec) -> Self {
         Self {
             source,
@@ -59,55 +58,46 @@ impl QuoteIntent {
     }
 
     /// The strategy that originated this intent (netting/attribution key).
-    #[must_use]
     pub fn source(&self) -> StrategyId {
         self.source
     }
 
     /// The instrument.
-    #[must_use]
     pub fn asset(&self) -> AssetId {
         self.asset
     }
 
     /// The side.
-    #[must_use]
     pub fn side(&self) -> Side {
         self.side
     }
 
     /// The price and size.
-    #[must_use]
     pub fn exec(&self) -> Exec {
         self.exec
     }
 
     /// The quote price.
-    #[must_use]
     pub fn price(&self) -> Pxx {
         self.exec().price()
     }
 
     /// The quote size.
-    #[must_use]
     pub fn qty(&self) -> Qty {
         self.exec().qty()
     }
 
     /// Whether the quote is maker-only (`Alo`).
-    #[must_use]
     pub fn is_maker_only(&self) -> bool {
         self.maker_only
     }
 
     /// Whether the quote may only reduce the position.
-    #[must_use]
     pub fn is_reduce_only(&self) -> bool {
         self.reduce_only
     }
 
     /// The chase-urgency hint.
-    #[must_use]
     pub fn urgency(&self) -> Urgency {
         self.urgency
     }

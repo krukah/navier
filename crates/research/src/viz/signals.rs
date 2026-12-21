@@ -55,55 +55,46 @@ impl Signals {
     }
 
     /// The row count.
-    #[must_use]
     pub fn len(&self) -> usize {
         self.t.len()
     }
 
     /// Whether the asset has no rows.
-    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.t.is_empty()
     }
 
     /// Monotonic time, seconds since the asset's first row.
-    #[must_use]
     pub fn t(&self) -> &[f64] {
         &self.t
     }
 
     /// Mid price `M`.
-    #[must_use]
     pub fn mid(&self) -> &[f64] {
         &self.mid
     }
 
     /// Cumulative volume delta `CVD`.
-    #[must_use]
     pub fn cvd(&self) -> &[f64] {
         &self.cvd
     }
 
     /// Rolling order-flow imbalance `OFI`.
-    #[must_use]
     pub fn ofi(&self) -> &[f64] {
         &self.ofi
     }
 
     /// VPIN toxicity (`NaN` until the volume buckets fill).
-    #[must_use]
     pub fn vpin(&self) -> &[f64] {
         &self.vpin
     }
 
     /// Best-level imbalance `I ∈ [0, 1]`.
-    #[must_use]
     pub fn imb(&self) -> &[f64] {
         &self.imb
     }
 
     /// Microprice `= M + g(I, S)`.
-    #[must_use]
     pub fn micro(&self) -> &[f64] {
         &self.micro
     }

@@ -23,7 +23,6 @@ impl Stream {
     pub const ALL: [Self; 4] = [Self::L2, Self::Bbo, Self::Trades, Self::AssetCtx];
 
     /// The partition name, as it appears in `stream=<name>`.
-    #[must_use]
     pub fn name(self) -> &'static str {
         match self {
             Self::L2 => "l2",

@@ -2,7 +2,9 @@
 
 use base::{AssetId, Level, MonoInstant};
 use book::Book;
-use signal::{CDF, EwmaVol, ExpDecay, Fair, Horizon, LevelWeights, Normal, Substrate, SubstrateConfig, VolEstimator};
+use signal::{
+    CDF, EwmaVol, ExpDecay, Fair, Funding, Horizon, LevelWeights, Normal, Substrate, SubstrateConfig, VolEstimator,
+};
 use venue::{MarketDataSource, MarketEvent};
 
 use crate::replay::{FeatureRow, SnapshotFold, Stamped};
@@ -42,14 +44,12 @@ impl Default for Replay<ExpDecay, Normal, EwmaVol> {
 
 impl Replay<ExpDecay, Normal, EwmaVol> {
     /// A harness with the default signal config and policy families.
-    #[must_use]
     pub fn new() -> Self {
         Self::with_config(SubstrateConfig::default())
     }
 
     /// A harness with an explicit signal config (windows, weights, half-lives),
     /// over the default policy families.
-    #[must_use]
     pub fn with_config(config: SubstrateConfig) -> Self {
         Self {
             substrate: Substrate::new(config),
@@ -124,8 +124,8 @@ where
             d.ofi(),
             d.vpin(),
             [d.sigma(Horizon::Quote), d.sigma(Horizon::Risk), d.sigma(Horizon::Carry)],
-            d.funding().map(|x| x.oracle()),
-            d.funding().map(|x| x.mark()),
+            d.funding().as_ref().map(Funding::oracle),
+            d.funding().as_ref().map(Funding::mark),
         )
     }
 

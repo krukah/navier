@@ -15,25 +15,21 @@ pub struct Inventory {
 
 impl Inventory {
     /// An inventory entry for `position` with optional `basis` (`None` when flat).
-    #[must_use]
     pub fn new(position: SignedQty, basis: Option<Pxx>) -> Self {
         Self { position, basis }
     }
 
     /// A flat entry — zero position, no entry price.
-    #[must_use]
     pub fn flat() -> Self {
         Self::default()
     }
 
     /// The actual signed position (long positive, short negative).
-    #[must_use]
     pub fn position(&self) -> SignedQty {
         self.position
     }
 
     /// The average entry price, or `None` when flat.
-    #[must_use]
     pub fn basis(&self) -> Option<Pxx> {
         self.basis
     }

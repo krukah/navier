@@ -15,7 +15,6 @@ pub struct Fees {
 
 impl Fees {
     /// Fees from signed maker/taker rates (fractions of notional; negative ⇒ rebate).
-    #[must_use]
     pub fn new(maker: f64, taker: f64) -> Self {
         Self { maker, taker }
     }

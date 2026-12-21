@@ -14,7 +14,6 @@ pub struct Resvg {
 
 impl Resvg {
     /// A rasterizer with the system font database loaded.
-    #[must_use]
     pub fn new() -> Self {
         let mut opt = usvg::Options::default();
         opt.fontdb_mut().load_system_fonts();

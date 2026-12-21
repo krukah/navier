@@ -32,7 +32,6 @@ pub struct Reservoir<'a> {
 
 impl<'a> Reservoir<'a> {
     /// A refit over `dates` (`YYYY-MM-DD`).
-    #[must_use]
     pub fn new(dates: &'a [&'a str]) -> Self {
         Self { dates }
     }
@@ -40,7 +39,6 @@ impl<'a> Reservoir<'a> {
     /// VPIN bucket `V` (notional USDC): one-sided daily volume / 50. `both_sides` is
     /// `sum(price·size)` over all fills, which records both counterparties, so it is halved for
     /// traded volume, then averaged over `days`.
-    #[must_use]
     pub fn bucket_usd(both_sides: f64, days: usize) -> f64 {
         let one_sided_daily = (both_sides / 2.0) / days.real();
         one_sided_daily / BUCKETS_PER_DAY

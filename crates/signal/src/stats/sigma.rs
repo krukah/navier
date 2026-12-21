@@ -91,7 +91,6 @@ where
 impl Sigma<EwmaVol> {
     /// The default EWMA σ with the per-horizon half-lives (nanoseconds): `Quote`, `Risk`,
     /// `Carry` (priors `10s` / `60s` / `1800s`).
-    #[must_use]
     pub fn ewma(quote: u64, risk: u64, carry: u64) -> Self {
         Self::new([EwmaVol::new(quote), EwmaVol::new(risk), EwmaVol::new(carry)])
     }

@@ -15,13 +15,11 @@ pub struct Latency {
 
 impl Latency {
     /// Latency from fixed `action` and `feed` offsets (nanoseconds).
-    #[must_use]
     pub fn new(action: u64, feed: u64) -> Self {
         Self { action, feed }
     }
 
     /// Zero latency — an idealized lower bound, useful as a baseline in tests.
-    #[must_use]
     pub fn zero() -> Self {
         Self::new(0, 0)
     }

@@ -16,7 +16,6 @@ pub struct InventoryView<'a> {
 
 impl<'a> InventoryView<'a> {
     /// Assemble the view over the engine's `inventories` buffer (indexed by `AssetId`).
-    #[must_use]
     pub fn new(inventories: &'a [Inventory]) -> Self {
         Self { inventories }
     }

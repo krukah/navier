@@ -2,7 +2,8 @@
 //! `Substrate` and write the Rust signal output as CSV — the parity contract and the calibration
 //! input. Both producers share one schema, so `research calibrate` reads one format.
 
-use std::fs::File;
+use std::ffi::OsStr;
+use std::fs::{DirEntry, File};
 use std::io::{BufRead, BufReader, BufWriter, Write};
 use std::path::{Path, PathBuf};
 
@@ -89,7 +90,7 @@ impl Signals {
             let mut hours = Self::subdirs(date)?;
             hours.sort_by_key(|h| {
                 h.file_name()
-                    .and_then(|s| s.to_str())
+                    .and_then(OsStr::to_str)
                     .and_then(|s| s.parse::<u32>().ok())
                     .unwrap_or(u32::MAX)
             });
@@ -109,8 +110,8 @@ impl Signals {
             source,
         })?;
         Ok(entries
-            .filter_map(|e| e.ok().map(|e| e.path()))
-            .filter(|p| p.is_dir())
+            .filter_map(|e| e.ok().as_ref().map(DirEntry::path))
+            .filter(|p| p.as_path().is_dir())
             .collect())
     }
 
@@ -155,7 +156,7 @@ impl Signals {
 
     /// CSV cell for an optional `f64` feature: empty when absent.
     fn cell(x: Option<f64>) -> String {
-        x.map_or_default(|v| v.to_string())
+        x.as_ref().map_or_default(ToString::to_string)
     }
 
     /// CSV cell for an optional fixed-point price: its `f64` value, empty when absent.

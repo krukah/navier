@@ -8,13 +8,11 @@ pub struct StrategyId(u16);
 
 impl StrategyId {
     /// Wrap a raw strategy id.
-    #[must_use]
     pub const fn new(raw: u16) -> Self {
         Self(raw)
     }
 
     /// The raw strategy id.
-    #[must_use]
     pub const fn get(self) -> u16 {
         self.0
     }

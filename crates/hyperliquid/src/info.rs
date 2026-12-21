@@ -11,7 +11,6 @@ pub struct Info {
 
 impl Info {
     /// The `info` endpoint of `network`.
-    #[must_use]
     pub fn new(network: Network) -> Self {
         Self {
             url: format!("{}/info", network.rest_url()),
@@ -20,7 +19,6 @@ impl Info {
     }
 
     /// The endpoint URL, for logging.
-    #[must_use]
     pub fn url(&self) -> &str {
         &self.url
     }

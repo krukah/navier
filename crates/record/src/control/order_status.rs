@@ -15,7 +15,6 @@ pub enum OrderStatus {
 
 impl OrderStatus {
     /// The on-disk code.
-    #[must_use]
     pub fn code(self) -> u8 {
         match self {
             OrderStatus::Resting => 0,
@@ -26,7 +25,6 @@ impl OrderStatus {
     }
 
     /// Decode from the on-disk code.
-    #[must_use]
     pub fn from_code(code: u8) -> Option<Self> {
         match code {
             0 => Some(OrderStatus::Resting),

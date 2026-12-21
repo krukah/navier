@@ -137,7 +137,7 @@ where
             self.depth_mut().insert((asset, level.price().mantissa()), level.qty());
         }
         self.touch_mut()
-            .insert(asset, (bids.first().map(|l| l.price()), asks.first().map(|l| l.price())));
+            .insert(asset, (bids.first().copied().map(Level::price), asks.first().copied().map(Level::price)));
     }
 
     /// Refresh `asset`'s touch and the depth at the two touch prices from a BBO update.

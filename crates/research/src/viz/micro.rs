@@ -27,7 +27,7 @@ impl Micro {
         let step = (width / 10).max(1);
         let var = |start: usize| {
             let seg = &imb[start..start + width];
-            let finite = seg.iter().copied().filter(|v| v.is_finite()).collect::<Vec<f64>>();
+            let finite = seg.iter().copied().filter(|&v| v.is_finite()).collect::<Vec<f64>>();
             if finite.is_empty() {
                 return 0.0;
             }

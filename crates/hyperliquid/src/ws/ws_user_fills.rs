@@ -20,12 +20,10 @@ pub struct WsUserFills {
 }
 
 impl WsUserFills {
-    #[must_use]
     pub const fn fills(&self) -> &[WsFill] {
         self.fills.as_slice()
     }
 
-    #[must_use]
     pub const fn is_snapshot(&self) -> bool {
         self.is_snapshot
     }

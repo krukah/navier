@@ -12,7 +12,6 @@ pub struct Nonce {
 
 impl Nonce {
     /// A fresh cursor — no nonce issued yet.
-    #[must_use]
     pub fn new() -> Self {
         Self { last: 0 }
     }
@@ -26,7 +25,6 @@ impl Nonce {
     }
 
     /// The most recently issued nonce (`0` before the first).
-    #[must_use]
     pub fn last(&self) -> u64 {
         self.last
     }

@@ -23,7 +23,6 @@ impl Default for CVD {
 
 impl CVD {
     /// A fresh accumulator at `CVD = 0`.
-    #[must_use]
     pub fn new() -> Self {
         Self {
             total: 0,
@@ -33,7 +32,6 @@ impl CVD {
 
     /// An accumulator pre-sized to hold roughly `capacity` in-window samples, so steady-state
     /// folding reuses the backing buffer.
-    #[must_use]
     pub fn with_capacity(capacity: usize) -> Self {
         Self {
             total: 0,
@@ -51,7 +49,6 @@ impl CVD {
     }
 
     /// Cumulative `CVD_t`.
-    #[must_use]
     pub fn cvd(&self) -> f64 {
         self.total.units()
     }

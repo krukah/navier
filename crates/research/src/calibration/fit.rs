@@ -26,7 +26,6 @@ pub struct Fit {
 
 impl Fit {
     /// Fit `ys = β·xs + α` by OLS. Degenerate when `n < 3` or x/y has no variance.
-    #[must_use]
     pub fn ols(xs: &[f64], ys: &[f64]) -> Self {
         let n = xs.len();
         if n < 3 {
@@ -50,7 +49,6 @@ impl Fit {
     }
 
     /// A fit with no estimate (too few points, or no variance) — only the count survives.
-    #[must_use]
     pub fn degenerate(n: usize) -> Self {
         Self {
             beta: None,
@@ -63,7 +61,6 @@ impl Fit {
     /// The Cont-Kukanov-Stoikov price-impact slope `β` (§4.4) per asset. Samples `(mid, OFI)` on a
     /// non-overlapping grid one window apart (independent samples), then regresses
     /// `Δmid = β·OFI + α`. Only grid samples are kept, so an archive CSV fits in memory.
-    #[must_use]
     pub fn ofi_impact(samples: &[Sample], window_secs: f64) -> BTreeMap<String, Self> {
         let window_ns = (window_secs * NS_PER_SEC).whole();
         let mut grid: BTreeMap<String, Vec<(f64, f64)>> = BTreeMap::new();
@@ -87,7 +84,6 @@ impl Fit {
     }
 
     /// [`Fit::ofi_impact`] as the JSON object `calibrate.py` emits under `ofi_impact` (R² rounded to 4).
-    #[must_use]
     pub fn ofi_impact_value(samples: &[Sample], window_secs: f64) -> Value {
         let fits = Self::ofi_impact(samples, window_secs)
             .into_iter()
@@ -105,25 +101,21 @@ impl Fit {
     }
 
     /// The slope `β` (price move per unit net flow), or `None` when degenerate.
-    #[must_use]
     pub fn beta(&self) -> Option<f64> {
         self.beta
     }
 
     /// The intercept `α`, or `None` when degenerate.
-    #[must_use]
     pub fn intercept(&self) -> Option<f64> {
         self.intercept
     }
 
     /// The coefficient of determination `R²`, raw and unrounded, or `None` when degenerate.
-    #[must_use]
     pub fn r2(&self) -> Option<f64> {
         self.r2
     }
 
     /// The sample count `n` — present even for a degenerate fit.
-    #[must_use]
     pub fn n(&self) -> usize {
         self.n
     }

@@ -93,7 +93,6 @@ impl SubstrateConfig {
     }
 
     /// Depth `L` for the multi-level features.
-    #[must_use]
     pub fn levels(&self) -> u8 {
         self.levels
     }
@@ -103,7 +102,6 @@ impl SubstrateConfig {
     }
 
     /// Exponential depth-weight decay `ρ`.
-    #[must_use]
     pub fn rho(&self) -> f64 {
         self.rho
     }
@@ -113,7 +111,6 @@ impl SubstrateConfig {
     }
 
     /// The VPIN bucket (notional) for `asset` — the calibrated override, else the default.
-    #[must_use]
     pub fn vpin_bucket(&self, asset: AssetId) -> Notional {
         self.vpin_buckets()
             .get(&asset)
@@ -136,7 +133,6 @@ impl SubstrateConfig {
     }
 
     /// VPIN rolling window in buckets (`n`).
-    #[must_use]
     pub fn vpin_window(&self) -> u8 {
         self.vpin_window
     }
@@ -146,7 +142,6 @@ impl SubstrateConfig {
     }
 
     /// σ EWMA half-lives (nanoseconds) for `Quote` / `Risk` / `Carry`.
-    #[must_use]
     pub fn halflives(&self) -> [u64; 3] {
         self.halflives
     }
@@ -156,7 +151,6 @@ impl SubstrateConfig {
     }
 
     /// Trailing window (nanoseconds) for the multi-level OFI read.
-    #[must_use]
     pub fn ofi_window(&self) -> u64 {
         self.ofi_window
     }

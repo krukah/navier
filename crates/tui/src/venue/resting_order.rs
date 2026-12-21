@@ -14,13 +14,11 @@ impl RestingOrder {
     }
 
     /// The instrument symbol.
-    #[must_use]
     pub fn coin(&self) -> &str {
         &self.coin
     }
 
     /// The venue order id — the cancel handle.
-    #[must_use]
     pub fn oid(&self) -> u64 {
         self.oid
     }

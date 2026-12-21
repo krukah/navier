@@ -16,7 +16,6 @@ pub struct OrderAction {
 
 impl OrderAction {
     /// Place `orders` in one signed action.
-    #[must_use]
     pub fn new(orders: Vec<OrderWire>) -> Self {
         Self {
             kind: "order",

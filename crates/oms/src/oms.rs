@@ -22,7 +22,6 @@ pub struct Oms {
 impl Oms {
     /// An OMS with no believed orders and the no-churn tolerance band `(pxx_tol, sz_tol)`: a matched
     /// level within both is left untouched. Non-zero by design, else the book churns every tick.
-    #[must_use]
     pub fn new(pxx_tol: Pxx, sz_tol: Qty) -> Self {
         Self {
             believed: BTreeMap::new(),
@@ -33,7 +32,6 @@ impl Oms {
     }
 
     /// How many orders the OMS believes are resting (across all instruments).
-    #[must_use]
     pub fn resting_count(&self) -> usize {
         self.believed.len()
     }
@@ -44,7 +42,6 @@ impl Oms {
     }
 
     /// The believed resting order named `cloid`, if any.
-    #[must_use]
     pub fn resting_order(&self, cloid: Cloid) -> Option<RestingOrder> {
         self.believed().get(&cloid).copied()
     }

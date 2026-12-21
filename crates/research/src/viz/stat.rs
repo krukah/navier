@@ -23,12 +23,12 @@ impl Stat for [f64] {
     fn range(&self) -> (f64, f64) {
         self.iter()
             .copied()
-            .filter(|v| v.is_finite())
+            .filter(|&v| v.is_finite())
             .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), v| (lo.min(v), hi.max(v)))
     }
 
     fn percentile(&self, p: f64) -> f64 {
-        let mut v = self.iter().copied().filter(|x| x.is_finite()).collect::<Vec<f64>>();
+        let mut v = self.iter().copied().filter(|&x| x.is_finite()).collect::<Vec<f64>>();
         if v.is_empty() {
             return 0.0;
         }

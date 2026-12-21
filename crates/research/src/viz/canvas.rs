@@ -23,7 +23,6 @@ pub struct Canvas {
 
 impl Canvas {
     /// An empty canvas of `w × h` pixels on the themed background.
-    #[must_use]
     pub fn new(w: u32, h: u32) -> Self {
         let mut body = String::new();
         let _ = write!(body, r#"<rect width="{w}" height="{h}" fill="{BG}"/>"#);
@@ -146,7 +145,6 @@ impl Canvas {
     }
 
     /// Close the document and return the SVG string.
-    #[must_use]
     pub fn into_svg(self) -> String {
         format!(
             r#"<svg xmlns="http://www.w3.org/2000/svg" width="{}" height="{}" viewBox="0 0 {} {}">{}</svg>"#,

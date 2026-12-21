@@ -28,7 +28,7 @@ impl Figure for Vpin {
         let vals = d.vpin()[..cut]
             .iter()
             .copied()
-            .filter(|v| v.is_finite())
+            .filter(|&v| v.is_finite())
             .collect::<Vec<f64>>();
         let vhi = vals.iter().copied().reduce(f64::max).unwrap_or(0.4);
         let panel = Panel::new((px, 86.0, pw, f64::from(H) - 170.0), (t0, t1), (0.0, vhi * 1.12));

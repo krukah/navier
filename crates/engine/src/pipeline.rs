@@ -6,7 +6,7 @@ use base::*;
 use oms::Oms;
 use risk::{Limits, RiskGate};
 use signal::{
-    CDF, EwmaVol, ExpDecay, Features, LevelWeights, Normal, Snapshot, Substrate, SubstrateConfig, VolEstimator,
+    CDF, EwmaVol, ExpDecay, Features, Funding, LevelWeights, Normal, Snapshot, Substrate, SubstrateConfig, VolEstimator,
 };
 use strategy::{Allocator, Budget, IntentBuf, Inventory, InventoryView, Portfolio, Strategy};
 use venue::{MarketEvent, OrderPlan};
@@ -81,14 +81,12 @@ where
     /// Wire the pipeline from its strategies, the per-instrument composition [`Budget`], the
     /// risk [`Limits`], and the [`Oms`], with the default [`Portfolio`] allocator and the
     /// default signal config + policy families (the dev priors).
-    #[must_use]
     pub fn new(strategies: Vec<S>, budget: Budget, limits: Limits, oms: Oms) -> Self {
         Self::with_config(strategies, budget, limits, oms, SubstrateConfig::default())
     }
 
     /// As [`Pipeline::new`], but with an explicit signal [`SubstrateConfig`] — e.g. one loaded
     /// from the calibration artifact (`config/calibration.toml`) instead of the dev priors.
-    #[must_use]
     pub fn with_config(strategies: Vec<S>, budget: Budget, limits: Limits, oms: Oms, config: SubstrateConfig) -> Self {
         Self::with_components(strategies, budget, limits, oms, Portfolio::default(), Substrate::new(config))
     }
@@ -260,7 +258,8 @@ where
             match features
                 .get(asset.index() as usize)
                 .and_then(Features::funding)
-                .map(|f| f.mark())
+                .as_ref()
+                .map(Funding::mark)
             {
                 Some(mark) => {
                     self.risk()

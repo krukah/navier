@@ -33,7 +33,6 @@ impl Micro {
     /// `r = N−1−b`, the antisymmetric estimate `g[b] = ½(ΔM[b] − ΔM[r])` when **both** bins have
     /// samples, else `None`. Folding enforces `g(I) = −g(1−I)` and `g(½) = 0` exactly, halving the
     /// data requirement and guaranteeing an unbiased live anchor (SIGNALS §2.3).
-    #[must_use]
     pub fn fit(sweep: &Sweep) -> Self {
         let drift = |b: usize| sweep.dm_mean(0, b);
         let g = std::array::from_fn(|b| {
@@ -48,13 +47,11 @@ impl Micro {
     }
 
     /// The antisymmetrized adjustment per imbalance bin, low→high (`None` = no data).
-    #[must_use]
     pub fn g(&self) -> &[Option<f64>; N_BINS] {
         &self.g
     }
 
     /// Total samples binned across the table.
-    #[must_use]
     pub fn n(&self) -> u64 {
         self.n
     }
@@ -65,7 +62,6 @@ impl Micro {
     }
 
     /// Fit the `g(I)` table per asset over the loaded signal series, at [`MICRO_HORIZON_SECS`].
-    #[must_use]
     pub fn per_asset(cols: &BTreeMap<String, Series>) -> BTreeMap<String, Self> {
         let horizon_ns = (MICRO_HORIZON_SECS * NS_PER_SEC).whole();
         cols.iter()
@@ -75,7 +71,6 @@ impl Micro {
 
     /// [`Micro::per_asset`] as the JSON object the `calibrate` CLI emits under `microprice`: per
     /// asset the `g` bin table (rounded, `null` for empty bins), `n`, and the horizon.
-    #[must_use]
     pub fn report(cols: &BTreeMap<String, Series>) -> Value {
         let assets = Self::per_asset(cols)
             .into_iter()

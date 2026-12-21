@@ -15,7 +15,6 @@ pub struct MarginModel {
 
 impl MarginModel {
     /// Build from the validated universe — one entry per tradable instrument.
-    #[must_use]
     pub fn new(universe: &Universe) -> Self {
         Self {
             instruments: universe.instruments().iter().map(|i| (i.asset(), i.clone())).collect(),
@@ -24,7 +23,6 @@ impl MarginModel {
 
     /// Maintenance margin (USD) required for an open position of `notional` USD on `asset`, applying
     /// the per-notional leverage tier. Unknown asset → `0` (no margin charged).
-    #[must_use]
     pub fn maintenance_margin(&self, asset: AssetId, notional: f64) -> f64 {
         self.instruments().get(&asset).map_or(0.0, |i| {
             let bucket = Float::notional(notional.abs());

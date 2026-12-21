@@ -20,19 +20,16 @@ impl Signature {
     }
 
     /// `r` as minimal-length 0x-hex (matches the SDK's `to_hex(int)` — no leading zeros).
-    #[must_use]
     pub fn r_hex(&self) -> String {
         Self::minimal_hex(self.r())
     }
 
     /// `s` as minimal-length 0x-hex.
-    #[must_use]
     pub fn s_hex(&self) -> String {
         Self::minimal_hex(self.s())
     }
 
     /// The recovery id (`27`/`28`).
-    #[must_use]
     pub fn v(&self) -> u8 {
         self.v
     }

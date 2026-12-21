@@ -21,7 +21,6 @@ impl BboRecord {
     pub const SCHEMA_VERSION: u8 = 1;
 
     /// A BBO record.
-    #[must_use]
     pub fn new(stamps: Stamps, asset: AssetId, bid: Option<Level>, ask: Option<Level>) -> Self {
         Self {
             stamps,
@@ -32,31 +31,26 @@ impl BboRecord {
     }
 
     /// The three clocks.
-    #[must_use]
     pub fn stamps(&self) -> Stamps {
         self.stamps
     }
 
     /// The instrument.
-    #[must_use]
     pub fn asset(&self) -> AssetId {
         self.asset
     }
 
     /// The best bid, if any.
-    #[must_use]
     pub fn bid(&self) -> Option<Level> {
         self.bid
     }
 
     /// The best ask, if any.
-    #[must_use]
     pub fn ask(&self) -> Option<Level> {
         self.ask
     }
 
     /// Encode to the payload body.
-    #[must_use]
     pub fn encode(&self) -> Vec<u8> {
         let mut buf = Vec::new();
         Writer::new(&mut buf)
@@ -68,7 +62,6 @@ impl BboRecord {
     }
 
     /// Decode from a payload body.
-    #[must_use]
     pub fn decode(bytes: &[u8]) -> Option<Self> {
         let mut r = Reader::new(bytes);
         let (stamps, asset) = (r.stamps()?, r.asset()?);

@@ -17,7 +17,6 @@ pub struct WsBbo {
 }
 
 impl WsBbo {
-    #[must_use]
     pub const fn bbo(&self) -> &[Option<WsLevel>; 2] {
         &self.bbo
     }

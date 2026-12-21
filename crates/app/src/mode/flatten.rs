@@ -5,7 +5,7 @@
 
 use anyhow::{Context, Result};
 use base::{Cloid, WallClock};
-use hyperliquid::{AgentWallet, Tif, account_state, all_mids, place_order};
+use hyperliquid::{AgentWallet, Info, Tif};
 
 use crate::clock::SystemWall;
 use crate::session::{network_universe, take_network};
@@ -30,8 +30,8 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
     let account = std::env::var("NAVIER_ACCOUNT_ADDRESS")
         .context("set NAVIER_ACCOUNT_ADDRESS to the funded master account address")?;
 
-    let info_url = format!("{}/info", network.rest_url());
-    let state = account_state(&info_url, &account).await?;
+    let info = Info::new(network);
+    let state = info.account_state(&account).await?;
     let szi = state
         .positions()
         .iter()
@@ -51,7 +51,7 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
         .iter()
         .find(|i| i.coin() == coin)
         .context("coin not in universe")?;
-    let mids = all_mids(&info_url).await?;
+    let mids = info.all_mids().await?;
     let mid = *mids.get(&coin).context("coin mid missing from allMids")?;
     let raw_px = if is_buy { mid * (1.0 + slippage) } else { mid * (1.0 - slippage) };
     // Round away from the mid (buy up, sell down) so the limit still crosses after rounding.
@@ -81,8 +81,9 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
     let nonce = SystemWall.now_unix_ms().millis();
     let cloid = Cloid::new(u128::from(nonce));
     println!("\nsubmitting to {}/exchange …", network.rest_url());
-    let response =
-        place_order(&wallet, network, instrument.asset().index(), is_buy, px, sz, true, Tif::Ioc, cloid, nonce).await?;
+    let response = wallet
+        .place_order(instrument.asset().index(), is_buy, px, sz, true, Tif::Ioc, cloid, nonce)
+        .await?;
     println!("response: {response}");
     Ok(())
 }

@@ -1,4 +1,4 @@
-//! The focusable panels of the trading screen and the coarse interaction mode.
+//! The focusable panels of the trading screen.
 
 use crate::traits::Cyclic;
 
@@ -30,14 +30,4 @@ impl Cyclic for Panel {
             Self::Resting => Self::Positions,
         }
     }
-}
-
-/// Coarse screen mode: editing normally, or confirming a live action.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) enum Mode {
-    /// Normal editing/navigation.
-    #[default]
-    Edit,
-    /// A submit or cancel is staged, awaiting Enter/Esc.
-    Confirm,
 }

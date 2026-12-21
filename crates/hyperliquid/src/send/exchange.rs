@@ -3,16 +3,18 @@
 use alloy_primitives::Address;
 use base::Cloid;
 use serde::Serialize;
+use venue::VenueError;
 
 use crate::AgentWallet;
 use crate::L1Action;
+use crate::Network;
 use crate::SignError;
 use crate::Signature;
 
 /// A signed exchange action ready for the wire (HYPERLIQUID §5): the action, its nonce, the
 /// `{r,s,v}` signature, and the optional `vaultAddress`/`expiresAfter`. Serializes to the JSON the
 /// `/exchange` endpoint takes — and the WS `post` payload wraps (`post_request`). Built once on the
-/// control plane; the engine never constructs wire JSON (CONVENTIONS §9).
+/// control plane; the engine never constructs wire JSON.
 #[derive(Clone, Debug, Serialize)]
 pub struct ExchangeRequest {
     action: L1Action,
@@ -61,5 +63,16 @@ impl ExchangeRequest {
     /// rejection in the post response back to the order it refused (the OMS reconcile path).
     pub fn cloids(&self) -> &[Cloid] {
         &self.cloids
+    }
+
+    /// POST to `network`'s REST `/exchange` and return the venue's response body.
+    pub async fn submit(&self, network: Network) -> Result<String, VenueError> {
+        let response = reqwest::Client::new()
+            .post(format!("{}/exchange", network.rest_url()))
+            .json(self)
+            .send()
+            .await
+            .map_err(|e| VenueError::Transport(e.into()))?;
+        response.text().await.map_err(|e| VenueError::Transport(e.into()))
     }
 }

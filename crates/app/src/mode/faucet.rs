@@ -4,7 +4,7 @@
 //! `$NAVIER_ACCOUNT_ADDRESS`. No key is read; nothing is signed.
 
 use anyhow::{Context, Result, bail};
-use hyperliquid::{Network, claim_drip};
+use hyperliquid::{Info, Network};
 
 /// `navier faucet [testnet|mainnet] [--address 0x..]`. Defaults to testnet (mainnet has no faucet).
 pub(crate) async fn run(args: Vec<String>) -> Result<()> {
@@ -13,11 +13,12 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
         Some("testnet") | None => Network::Testnet,
         Some(other) => bail!("unknown network {other:?} — expected testnet|mainnet"),
     };
-    let address = flag_value(&args, "--address").map_or_else(|| std::env::var("NAVIER_ACCOUNT_ADDRESS"), Ok)
+    let address = flag_value(&args, "--address")
+        .map_or_else(|| std::env::var("NAVIER_ACCOUNT_ADDRESS"), Ok)
         .context("pass --address 0x.. or set NAVIER_ACCOUNT_ADDRESS to the account to fund")?;
 
     println!("claiming testnet drip for {address} via {}/info …", network.rest_url());
-    println!("response: {}", claim_drip(network, &address).await?);
+    println!("response: {}", Info::new(network).claim_drip(&address).await?);
     Ok(())
 }
 

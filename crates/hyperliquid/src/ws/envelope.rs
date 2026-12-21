@@ -14,16 +14,18 @@ struct Envelope {
     data: serde_json::Value,
 }
 
-/// Parse one WS text frame, dispatching on its `channel` to the typed payload.
-pub fn parse_message(text: &str) -> Result<Inbound, ParseError> {
-    let envelope: Envelope = serde_json::from_str(text)?;
-    Ok(match envelope.channel.as_str() {
-        "l2Book" => Inbound::Book(serde_json::from_value(envelope.data)?),
-        "bbo" => Inbound::Bbo(serde_json::from_value(envelope.data)?),
-        "trades" => Inbound::Trades(serde_json::from_value(envelope.data)?),
-        "activeAssetCtx" => Inbound::AssetCtx(serde_json::from_value(envelope.data)?),
-        "orderUpdates" => Inbound::OrderUpdates(serde_json::from_value(envelope.data)?),
-        "userFills" => Inbound::UserFills(serde_json::from_value(envelope.data)?),
-        _ => Inbound::Other,
-    })
+impl Inbound {
+    /// Parse one WS text frame, dispatching on its `channel` to the typed payload.
+    pub fn parse(text: &str) -> Result<Self, ParseError> {
+        let envelope: Envelope = serde_json::from_str(text)?;
+        Ok(match envelope.channel.as_str() {
+            "l2Book" => Self::Book(serde_json::from_value(envelope.data)?),
+            "bbo" => Self::Bbo(serde_json::from_value(envelope.data)?),
+            "trades" => Self::Trades(serde_json::from_value(envelope.data)?),
+            "activeAssetCtx" => Self::AssetCtx(serde_json::from_value(envelope.data)?),
+            "orderUpdates" => Self::OrderUpdates(serde_json::from_value(envelope.data)?),
+            "userFills" => Self::UserFills(serde_json::from_value(envelope.data)?),
+            _ => Self::Other,
+        })
+    }
 }

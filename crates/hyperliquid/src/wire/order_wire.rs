@@ -2,6 +2,7 @@
 
 use serde::Serialize;
 
+use crate::OrderType;
 use crate::Tif;
 
 /// One order serialized to the venue's exact field set and order (HYPERLIQUID §6): asset index
@@ -42,21 +43,4 @@ impl OrderWire {
             c: cloid,
         }
     }
-}
-
-/// The `t` field — only the `{limit:{tif}}` shape navier uses (trigger orders are not quoted).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-struct OrderType {
-    limit: Limit,
-}
-
-impl OrderType {
-    fn limit(tif: Tif) -> Self {
-        Self { limit: Limit { tif } }
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-struct Limit {
-    tif: Tif,
 }

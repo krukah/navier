@@ -1,6 +1,6 @@
 //! Mainnet vs testnet — the one config toggle that changes wire-critical signing bytes.
 
-/// The HL network. Selects the EIP-712 phantom-agent `source` byte (`"a"`/`"b"`, HYPERLIQUID
+/// The HL network. Selects the EIP712 phantom-agent `source` byte (`"a"`/`"b"`, HYPERLIQUID
 /// §4.1) and, for user-signed actions, the `hyperliquidChain` field (§4.2). Mixing the two
 /// yields a valid-looking signature the venue rejects (§0), so it is threaded from one config
 /// root into every signature.

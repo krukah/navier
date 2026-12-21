@@ -53,10 +53,7 @@ impl InputState {
     /// Delete the character before the cursor.
     pub(crate) fn backspace(&mut self) {
         if self.cursor > 0 {
-            let prev = self.value[..self.cursor]
-                .chars()
-                .next_back()
-                .map_or(0, char::len_utf8);
+            let prev = self.value[..self.cursor].chars().next_back().map_or(0, char::len_utf8);
             self.cursor -= prev;
             self.value.remove(self.cursor);
         }
@@ -79,10 +76,7 @@ impl InputState {
     /// Move the cursor one character left.
     pub(crate) fn move_left(&mut self) {
         if self.cursor > 0 {
-            let prev = self.value[..self.cursor]
-                .chars()
-                .next_back()
-                .map_or(0, char::len_utf8);
+            let prev = self.value[..self.cursor].chars().next_back().map_or(0, char::len_utf8);
             self.cursor -= prev;
         }
     }
@@ -90,10 +84,7 @@ impl InputState {
     /// Move the cursor one character right.
     pub(crate) fn move_right(&mut self) {
         if self.cursor < self.value.len() {
-            let next = self.value[self.cursor..]
-                .chars()
-                .next()
-                .map_or(0, char::len_utf8);
+            let next = self.value[self.cursor..].chars().next().map_or(0, char::len_utf8);
             self.cursor += next;
         }
     }

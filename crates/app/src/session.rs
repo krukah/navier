@@ -51,8 +51,7 @@ pub(crate) async fn network_universe(network: Network, coins: &[String]) -> Resu
 }
 
 async fn universe_from(network: Network, coins: &[&str]) -> Result<Universe> {
-    let info = format!("{}/info", network.rest_url());
-    let meta = hyperliquid::fetch_universe(&info).await?;
+    let meta = hyperliquid::Info::new(network).universe().await?;
     let selected = coins
         .iter()
         .map(|coin| {

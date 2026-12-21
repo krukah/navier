@@ -14,7 +14,7 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
         (Some(channel), Some(coin)) => (channel, coin),
         _ => bail!("usage: navier probe [testnet|mainnet] <channel> <coin>"),
     };
-    for frame in hyperliquid::probe_frames(network.ws_url(), &channel, &coin, 3).await? {
+    for frame in network.probe_frames(&channel, &coin, 3).await? {
         println!("{frame}");
     }
     Ok(())

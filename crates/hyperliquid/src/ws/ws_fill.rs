@@ -2,7 +2,7 @@
 
 use serde::Deserialize;
 
-/// One own fill from the `userFills` channel. navier always quotes with a `cloid` (CONVENTIONS §9),
+/// One own fill from the `userFills` channel. navier always quotes with a `cloid`,
 /// so our fills carry it back; `side` is the resting side (`"B"`/`"A"`). Field set verified against
 /// a live testnet `userFills` frame; `rename_all = "camelCase"` maps `closedPnl`/`feeToken`/… and
 /// `deny_unknown_fields` makes a new venue field a loud parse error rather than a silent drop.
@@ -18,7 +18,7 @@ pub struct WsFill {
     /// Resting side, `"B"` or `"A"`.
     pub side: String,
     /// Fee charged for this fill (USDC, decimal string; signed — a maker rebate is negative).
-    /// Sign convention is **TODO-VERIFY** against HL §7 (observed positive for taker fills).
+    /// Sign convention unverified against HL §7 (observed positive for taker fills).
     pub fee: String,
     /// Token the fee is denominated in (e.g. `"USDC"`).
     pub fee_token: String,
@@ -39,8 +39,8 @@ pub struct WsFill {
     /// Our client order id (`0x`-hex), present for navier-placed orders.
     #[serde(default)]
     pub cloid: Option<String>,
-    /// TWAP id when the fill belongs to a TWAP order, else null. Type unconfirmed (null in the
-    /// captured frame); **TODO-VERIFY** against a TWAP fill.
+    /// TWAP id when the fill belongs to a TWAP order, else null. Type unconfirmed: null in the
+    /// captured frame, not yet checked against a TWAP fill.
     #[serde(default)]
     pub twap_id: Option<u64>,
     /// Venue-supplied time (ms).

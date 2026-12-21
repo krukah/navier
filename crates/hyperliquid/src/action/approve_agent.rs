@@ -4,7 +4,7 @@ use alloy_primitives::{Address, B256, keccak256};
 use serde::{Serialize, Serializer};
 
 use crate::Network;
-use crate::{SIGNATURE_CHAIN_ID_HEX, word_address, word_u64};
+use crate::{AbiWord, SIGNATURE_CHAIN_ID_HEX};
 
 /// A user-signed `approveAgent` action (HYPERLIQUID §4.2): the master authorizes an agent wallet
 /// that can sign orders but never withdraw (§4.3). Serializes to the `/exchange` action JSON; the
@@ -18,7 +18,7 @@ pub struct ApproveAgent {
     chain: &'static str,
     #[serde(rename = "signatureChainId")]
     signature_chain_id: &'static str,
-    #[serde(rename = "agentAddress", serialize_with = "lowercase_hex")]
+    #[serde(rename = "agentAddress", serialize_with = "ApproveAgent::lowercase_hex")]
     agent: Address,
     #[serde(rename = "agentName")]
     agent_name: String,
@@ -38,7 +38,7 @@ impl ApproveAgent {
         }
     }
 
-    /// The EIP-712 `hashStruct` for the `HyperliquidTransaction:ApproveAgent` type (HYPERLIQUID
+    /// The EIP712 `hashStruct` for the `HyperliquidTransaction:ApproveAgent` type (HYPERLIQUID
     /// §4.2): `keccak(typeHash ++ keccak(chain) ++ pad(agent) ++ keccak(name) ++ pad(nonce))`.
     pub(crate) fn hash_struct(&self) -> B256 {
         let mut buf = Vec::with_capacity(160);
@@ -49,14 +49,14 @@ impl ApproveAgent {
             .as_slice(),
         );
         buf.extend_from_slice(keccak256(self.chain.as_bytes()).as_slice());
-        buf.extend_from_slice(&word_address(self.agent));
+        buf.extend_from_slice(AbiWord::address(self.agent).as_bytes());
         buf.extend_from_slice(keccak256(self.agent_name.as_bytes()).as_slice());
-        buf.extend_from_slice(&word_u64(self.nonce));
+        buf.extend_from_slice(AbiWord::uint(self.nonce).as_bytes());
         keccak256(buf)
     }
-}
 
-/// Serialize an address as lowercase 0x-hex (HL wire convention, HYPERLIQUID §4.1).
-fn lowercase_hex<S: Serializer>(address: &Address, serializer: S) -> Result<S::Ok, S::Error> {
-    serializer.serialize_str(&format!("{address:#x}"))
+    /// Serialize an address as lowercase 0x-hex (HL wire convention, HYPERLIQUID §4.1).
+    fn lowercase_hex<S: Serializer>(address: &Address, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(&format!("{address:#x}"))
+    }
 }

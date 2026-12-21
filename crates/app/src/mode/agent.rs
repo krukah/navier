@@ -10,7 +10,7 @@
 
 use anyhow::{Context, Result, bail};
 use base::WallClock;
-use hyperliquid::{MasterWallet, Network, generate_agent_key};
+use hyperliquid::{AgentWallet, MasterWallet, Network};
 
 use crate::clock::SystemWall;
 
@@ -40,7 +40,7 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
         println!("agent address:  {agent} (external — key stays in your keystore)");
         master.approve_agent_request_hex(&agent, &name, nonce)?
     } else {
-        let (agent_key, agent) = generate_agent_key();
+        let (agent_key, agent) = AgentWallet::generate_key();
         println!("agent address:  {agent:#x}");
         println!("AGENT PRIVATE KEY — store it securely (e.g. $NAVIER_AGENT_KEY) and never reuse:");
         println!("  {agent_key}");

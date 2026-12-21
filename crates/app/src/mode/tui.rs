@@ -12,7 +12,7 @@ use std::sync::Arc;
 use anyhow::{Context, Result, anyhow};
 use async_trait::async_trait;
 use base::{Cloid, Universe, WallClock};
-use hyperliquid::{AgentWallet, Network, Tif, account_state, all_mids, cancel_orders, open_orders, place_order};
+use hyperliquid::{AgentWallet, Info, Network, Tif};
 use tui::{AccountSnapshot, MockVenue, OrderRequest, OrderTif, Position, RestingOrder, Venue};
 use venue::VenueError;
 
@@ -24,19 +24,22 @@ use crate::session::{configured_universe, take_network};
 pub(crate) async fn run(args: Vec<String>) -> Result<()> {
     let (network, args) = take_network(args);
     if args.iter().any(|a| a == "--mock") {
-        return tui::run(Arc::new(MockVenue::new()))
+        return tui::App::new(Arc::new(MockVenue::new()))
+            .run()
             .await
             .map_err(|e| anyhow!(e.to_string()));
     }
     let venue = HlVenue::connect(network).await?;
-    tui::run(Arc::new(venue)).await.map_err(|e| anyhow!(e.to_string()))
+    tui::App::new(Arc::new(venue))
+        .run()
+        .await
+        .map_err(|e| anyhow!(e.to_string()))
 }
 
 /// The hyperliquid-backed [`Venue`]: on-demand REST reads plus signed one-shot writes. The only
 /// type in the cockpit path that names the exchange (CONVENTIONS §2).
 struct HlVenue {
-    network: Network,
-    info_url: String,
+    info: Info,
     account: String,
     universe: Universe,
     /// Present when `$NAVIER_AGENT_KEY` is set — its absence makes the cockpit read-only.
@@ -47,7 +50,6 @@ impl HlVenue {
     /// Build the venue for `network`: validate the universe, read the account address, and load the
     /// agent key if present.
     async fn connect(network: Network) -> Result<Self> {
-        let info_url = format!("{}/info", network.rest_url());
         let universe = configured_universe(network).await?;
         let account = std::env::var("NAVIER_ACCOUNT_ADDRESS")
             .context("set NAVIER_ACCOUNT_ADDRESS to the funded master account address")?;
@@ -56,8 +58,7 @@ impl HlVenue {
             Err(_) => None,
         };
         Ok(Self {
-            network,
-            info_url,
+            info: Info::new(network),
             account,
             universe,
             wallet,
@@ -79,13 +80,16 @@ impl Venue for HlVenue {
     }
 
     async fn mids(&self) -> Result<HashMap<String, f64>, VenueError> {
-        all_mids(&self.info_url)
+        self.info
+            .all_mids()
             .await
             .map_err(|e| VenueError::Transport(e.into()))
     }
 
     async fn snapshot(&self) -> Result<AccountSnapshot, VenueError> {
-        let state = account_state(&self.info_url, &self.account)
+        let state = self
+            .info
+            .account_state(&self.account)
             .await
             .map_err(|e| VenueError::Transport(e.into()))?;
         let positions = state
@@ -97,7 +101,9 @@ impl Venue for HlVenue {
     }
 
     async fn resting(&self) -> Result<Vec<RestingOrder>, VenueError> {
-        let orders = open_orders(&self.info_url, &self.account)
+        let orders = self
+            .info
+            .open_orders(&self.account)
             .await
             .map_err(|e| VenueError::Transport(e.into()))?;
         Ok(orders.iter().map(|o| RestingOrder::new(o.coin(), o.oid())).collect())
@@ -112,19 +118,18 @@ impl Venue for HlVenue {
             OrderTif::Ioc => Tif::Ioc,
             OrderTif::Gtc => Tif::Gtc,
         };
-        place_order(
-            wallet,
-            self.network,
-            order.instrument().asset().index(),
-            order.is_buy(),
-            order.px(),
-            order.sz(),
-            order.reduce_only(),
-            tif,
-            cloid,
-            nonce,
-        )
-        .await
+        wallet
+            .place_order(
+                order.instrument().asset().index(),
+                order.is_buy(),
+                order.px(),
+                order.sz(),
+                order.reduce_only(),
+                tif,
+                cloid,
+                nonce,
+            )
+            .await
     }
 
     async fn cancel(&self, coin: &str, oid: u64) -> Result<String, VenueError> {
@@ -135,6 +140,6 @@ impl Venue for HlVenue {
             .ok_or_else(|| VenueError::Rejected(format!("{coin} not in universe").into()))?
             .index();
         let nonce = SystemWall.now_unix_ms().millis();
-        cancel_orders(wallet, self.network, &[(asset, oid)], nonce).await
+        wallet.cancel_orders(&[(asset, oid)], nonce).await
     }
 }

@@ -1,22 +1,7 @@
 //! A cycling single-choice select: an ordered set of `(key, label)` options with a focused cursor.
 //! `key` is the stable value the form reads; `label` is what the operator sees.
 
-/// One choice in a [`SelectState`].
-#[derive(Clone, Debug)]
-pub(crate) struct SelectOption {
-    key: String,
-    label: String,
-}
-
-impl SelectOption {
-    /// Build an option from its stable key and display label.
-    pub(crate) fn new(key: impl Into<String>, label: impl Into<String>) -> Self {
-        Self {
-            key: key.into(),
-            label: label.into(),
-        }
-    }
-}
+use crate::widgets::select_option::SelectOption;
 
 /// Cycling select state: never empty by construction, so there is always a current option.
 #[derive(Clone, Debug)]
@@ -34,12 +19,12 @@ impl SelectState {
 
     /// The current option's stable key.
     pub(crate) fn value(&self) -> &str {
-        &self.options[self.index].key
+        self.options[self.index].key()
     }
 
     /// The current option's display label.
     pub(crate) fn label(&self) -> &str {
-        &self.options[self.index].label
+        self.options[self.index].label()
     }
 
     /// Advance to the next option, wrapping.

@@ -5,27 +5,19 @@ use std::collections::HashMap;
 use alloy_primitives::Address;
 use base::{AssetId, Cloid, WallClock};
 use tokio::sync::mpsc::Sender;
-use venue::{ExecutionSink, OrderAction, OrderPlan, VenueError};
+use venue::{ExecutionSink, OrderAction, OrderPlan, PlaceOrder, VenueError};
 
 use crate::AgentWallet;
 use crate::ExchangeRequest;
 use crate::L1Action;
 use crate::Nonce;
 use crate::ScheduleCancelAction;
-use crate::translate;
 
-/// The Hyperliquid [`ExecutionSink`]. `submit` runs on the control plane: it translates the plan
-/// (HYPERLIQUID §5), reads the wall clock for a strictly-increasing [`Nonce`], **signs** each
-/// action (CPU-only — msgpack + keccak + secp256k1), and **enqueues** the ready [`ExchangeRequest`]
-/// onto a bounded channel. The async transport task drains the channel and sends over WS `post` /
-/// REST (WP-8, needs a live endpoint). Keeping `submit` synchronous puts the only async↔sync seam
-/// at the channel: the caller never blocks on I/O and the network send stays fully off the decision
-/// path (CONVENTIONS §3). A full channel is backpressure — surfaced as [`VenueError::Transport`], which
-/// [RISK](../../docs/RISK.md) reads as connectivity-degraded.
-///
-/// `venue::OrderPlan` carries no `AssetId`, so the asset is resolved from the plan's order-bearing
-/// actions, falling back to a `cloid → AssetId` index the sink builds from every order it places —
-/// enough to resolve cancel-only plans, without changing the venue boundary.
+/// The Hyperliquid [`ExecutionSink`]. `submit` translates the plan, takes a strictly-increasing
+/// [`Nonce`], **signs** each action (CPU-only), and **enqueues** it on a bounded channel the async
+/// transport drains — so the decision path never blocks on I/O. A full channel is backpressure,
+/// surfaced as [`VenueError::Transport`]. Cancel-only plans carry no `AssetId`, so the sink resolves
+/// it from a `cloid → AssetId` index of every order it placed.
 pub struct Execution<C: WallClock> {
     wallet: AgentWallet,
     nonce: Nonce,
@@ -52,6 +44,7 @@ impl<C: WallClock> Execution<C> {
     }
 
     /// Act on a sub-account/vault — every action signs with this `vaultAddress` (HYPERLIQUID §5).
+    #[must_use]
     pub fn with_vault(mut self, vault: Address) -> Self {
         self.vault = Some(vault);
         self
@@ -61,7 +54,7 @@ impl<C: WallClock> Execution<C> {
     /// `cloid → AssetId` index for a cancel-only plan.
     fn resolve_asset(&self, plan: &OrderPlan) -> Option<AssetId> {
         plan.actions().iter().find_map(|action| match action {
-            OrderAction::Place(orders) | OrderAction::BatchModify(orders) => orders.first().map(|o| o.asset()),
+            OrderAction::Place(orders) | OrderAction::BatchModify(orders) => orders.first().map(PlaceOrder::asset),
             OrderAction::CancelByCloid(cloids) => cloids.iter().find_map(|c| self.cloid_asset.get(c).copied()),
             OrderAction::Cancel(_) => None,
         })
@@ -105,15 +98,17 @@ impl<C: WallClock> Execution<C> {
     pub fn arm(&mut self, action: ScheduleCancelAction) -> Result<(), VenueError> {
         self.enqueue(L1Action::ScheduleCancel(action), Vec::new())
     }
-}
 
-/// The cloids an action places/modifies, in wire order — for correlating a per-order rejection in
-/// the post response back to the order the venue refused (the OMS reconcile path). Cancels carry none.
-fn action_cloids(action: &OrderAction) -> Vec<Cloid> {
-    match action {
-        OrderAction::Place(orders) | OrderAction::BatchModify(orders) => orders.iter().map(|o| o.cloid()).collect(),
-        OrderAction::CancelByCloid(cloids) => cloids.clone(),
-        OrderAction::Cancel(_) => Vec::new(),
+    /// The cloids an action places/modifies, in wire order — for mapping a per-order rejection in
+    /// the post response back to the order the venue refused. Cancels by oid carry none.
+    fn action_cloids(action: &OrderAction) -> Vec<Cloid> {
+        match action {
+            OrderAction::Place(orders) | OrderAction::BatchModify(orders) => {
+                orders.iter().map(PlaceOrder::cloid).collect()
+            }
+            OrderAction::CancelByCloid(cloids) => cloids.clone(),
+            OrderAction::Cancel(_) => Vec::new(),
+        }
     }
 }
 
@@ -128,9 +123,9 @@ impl<C: WallClock> ExecutionSink for Execution<C> {
         self.index(plan);
         // `translate` maps each venue action 1:1 in order, so zip the L1 actions with their source
         // actions' cloids to carry them onto the signed request (HYPERLIQUID §5).
-        translate(asset, plan)
+        L1Action::translate(asset, plan)
             .into_iter()
-            .zip(plan.actions().iter().map(action_cloids))
+            .zip(plan.actions().iter().map(Self::action_cloids))
             .try_for_each(|(action, cloids)| self.enqueue(action, cloids))
     }
 }

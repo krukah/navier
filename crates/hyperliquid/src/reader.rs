@@ -1,18 +1,11 @@
-//! The live market-data WS reader (control plane).
-//!
-//! [`Reader`] bundles the things every read threads — coin→`AssetId` resolution, the edge
-//! clocks, and the event sink — so `run`/`pump` read as prose instead of re-threading four
-//! generics. It connects, subscribes the universe at full L2 resolution, keeps the link
-//! alive with a ~50s ping (server idles out at 60s, HYPERLIQUID §10), and reconnects with
-//! backoff; because `l2Book` resends a full snapshot each message, the book reseeds itself
-//! on reconnect (user-channel resync lands with the write path, Phase 3).
-//!
-//! [`handle_message`] is the pure per-frame core (parse → resolve → normalize → push); it
-//! stays a free function so it unit-tests without a socket and stamps explicitly.
+//! The live market-data WS reader (control plane). It connects, subscribes the universe at full
+//! L2 resolution, pings every ~50s (the server idles out at 60s), and reconnects with backoff;
+//! since `l2Book` resends a full snapshot each message, the book reseeds itself
+//! on reconnect. [`Inbound::handle`] is the pure per-frame core, testable without a socket.
 
 use std::time::Duration;
 
-use base::{AssetId, Clock, MonoInstant, WallClock, WallMs};
+use base::{AssetId, Clock, WallClock};
 use futures_util::{SinkExt, Stream, StreamExt};
 use tokio::time::interval;
 use tokio_tungstenite::tungstenite::Message;
@@ -23,70 +16,6 @@ use crate::*;
 const PING: &str = r#"{"method":"ping"}"#;
 const PING_PERIOD: Duration = Duration::from_secs(50);
 const RECONNECT_BACKOFF: Duration = Duration::from_secs(2);
-
-/// Parse one WS text frame and push its normalized `MarketEvent`s to `sink`. `resolve`
-/// maps the frame's coin to an `AssetId` (frames for unknown coins are dropped). Pure and
-/// synchronous — the parity-relevant core, stamped by the caller.
-pub fn handle_message<R, S>(
-    text: &str,
-    resolve: &R,
-    t_mono: MonoInstant,
-    t_wall: WallMs,
-    sink: &mut S,
-) -> Result<(), WsError>
-where
-    R: Fn(&str) -> Option<AssetId>,
-    S: FnMut(MarketEvent),
-{
-    // Feed throughput by channel (CONVENTIONS §5). A no-op until the recorder is installed,
-    // so the pure per-frame core stays drivable in tests without a telemetry backend.
-    match parse_message(text)? {
-        Inbound::Book(book) => {
-            if let Some(asset) = resolve(&book.coin) {
-                vitals::Metrics::feed_event("book");
-                sink(normalize_book(&book, asset, t_mono, t_wall)?);
-            }
-        }
-        Inbound::Bbo(bbo) => {
-            if let Some(asset) = resolve(&bbo.coin) {
-                vitals::Metrics::feed_event("bbo");
-                let bid = bbo.bbo[0].as_ref().and_then(|l| l.px.parse().ok());
-                let ask = bbo.bbo[1].as_ref().and_then(|l| l.px.parse().ok());
-                vitals::Metrics::bbo(&bbo.coin, bid, ask);
-                sink(normalize_bbo(&bbo, asset, t_mono)?);
-            }
-        }
-        Inbound::Trades(trades) => {
-            if let Some(asset) = trades.first().and_then(|t| resolve(&t.coin)) {
-                let events = normalize_trades(&trades, asset, t_mono)?;
-                events.into_iter().for_each(|e| {
-                    vitals::Metrics::feed_event("trades");
-                    sink(e);
-                });
-            }
-        }
-        Inbound::AssetCtx(ctx) => {
-            if let Some(asset) = resolve(&ctx.coin) {
-                vitals::Metrics::feed_event("asset_ctx");
-                sink(normalize_asset_ctx(&ctx, asset, t_mono)?);
-            }
-        }
-        Inbound::OrderUpdates(orders) => {
-            for event in normalize_order_updates(&orders, resolve, t_mono)? {
-                vitals::Metrics::feed_event("order_updates");
-                sink(event);
-            }
-        }
-        Inbound::UserFills(fills) => {
-            for event in normalize_user_fills(&fills, resolve, t_mono)? {
-                vitals::Metrics::feed_event("user_fills");
-                sink(event);
-            }
-        }
-        Inbound::Other => {}
-    }
-    Ok(())
-}
 
 /// The market-data reader: the resolution, clocks, and sink that every read threads,
 /// gathered once so the read loop carries no wiring.
@@ -119,6 +48,7 @@ where
     /// Also subscribe the user channels (`orderUpdates`/`userFills`) for the account `user`
     /// address — our own order/fill loopback (HYPERLIQUID §3). Without it the reader is
     /// market-data only.
+    #[must_use]
     pub fn with_user(mut self, user: impl Into<String>) -> Self {
         self.user = Some(user.into());
         self
@@ -132,7 +62,7 @@ where
         loop {
             if attempt > 0 {
                 vitals::Metrics::ws_reconnect();
-                tracing::info!(attempt, backoff = ?RECONNECT_BACKOFF, "ws reconnecting");
+                tracing::debug!(attempt, backoff = ?RECONNECT_BACKOFF, "ws reconnecting");
             }
             attempt += 1;
             match self.session(endpoint, coins).await {
@@ -145,15 +75,16 @@ where
     }
 
     /// Drain a stream of WS messages, handling each text frame. A single malformed frame
-    /// is skipped, not fatal (CONVENTIONS §2). Decoupled from the socket so a fake stream
+    /// is skipped, not fatal. Decoupled from the socket so a fake stream
     /// drives it in tests.
     pub async fn pump<St>(&mut self, mut stream: St) -> Result<(), WsError>
     where
         St: Stream<Item = Result<Message, tokio_tungstenite::tungstenite::Error>> + Unpin,
     {
         while let Some(message) = stream.next().await {
-            if let Message::Text(text) = message.map_err(|e| WsError::Transport(e.to_string()))? {
-                let _ = handle_message(&text, &self.resolve, self.clock.now(), self.wall.now_unix_ms(), &mut self.sink);
+            if let Message::Text(text) = message? {
+                let _ =
+                    Inbound::handle(&text, &self.resolve, self.clock.now(), self.wall.now_unix_ms(), &mut self.sink);
             }
         }
         Ok(())
@@ -164,30 +95,27 @@ where
     /// it for reads also flushes the protocol pongs tokio-tungstenite queues, which a split
     /// read half cannot do (the cause of a silent post-first-frame stall).
     async fn session(&mut self, endpoint: &str, coins: &[String]) -> Result<(), WsError> {
-        let (mut ws, _) = tokio_tungstenite::connect_async(endpoint)
-            .await
-            .map_err(|e| WsError::Transport(e.to_string()))?;
+        let (mut ws, _) = tokio_tungstenite::connect_async(endpoint).await?;
         vitals::Metrics::ws_connect();
-        tracing::info!(endpoint, coins = coins.len(), "ws connected; subscribing");
+        tracing::debug!(endpoint, coins = coins.len(), "ws connected; subscribing");
         for coin in coins {
             for sub in [
-                subscribe_l2book(coin),
-                subscribe_bbo(coin),
-                subscribe_trades(coin),
-                subscribe_asset_ctx(coin),
+                Subscription::l2book(coin),
+                Subscription::bbo(coin),
+                Subscription::trades(coin),
+                Subscription::asset_ctx(coin),
             ] {
-                ws.send(Message::Text(sub))
-                    .await
-                    .map_err(|e| WsError::Transport(e.to_string()))?;
+                ws.send(Message::Text(sub)).await?;
             }
         }
         // Our own order/fill loopback (HYPERLIQUID §3), keyed by the account address — only when
         // configured (market-data-only otherwise).
         if let Some(user) = &self.user {
-            for sub in [subscribe_order_updates(user), subscribe_user_fills(user)] {
-                ws.send(Message::Text(sub))
-                    .await
-                    .map_err(|e| WsError::Transport(e.to_string()))?;
+            for sub in [
+                UserSubscription::order_updates(user),
+                UserSubscription::user_fills(user),
+            ] {
+                ws.send(Message::Text(sub)).await?;
             }
         }
         let mut ping = interval(PING_PERIOD);
@@ -195,7 +123,7 @@ where
             tokio::select! {
                 message = ws.next() => match message {
                     Some(Ok(Message::Text(text))) => {
-                        let _ = handle_message(
+                        let _ = Inbound::handle(
                             &text,
                             &self.resolve,
                             self.clock.now(),
@@ -204,11 +132,11 @@ where
                         );
                     }
                     Some(Ok(_)) => {}
-                    Some(Err(e)) => return Err(WsError::Transport(e.to_string())),
+                    Some(Err(e)) => return Err(e.into()),
                     None => return Ok(()),
                 },
                 _ = ping.tick() => {
-                    ws.send(Message::Text(PING.to_string())).await.map_err(|e| WsError::Transport(e.to_string()))?;
+                    ws.send(Message::Text(PING.to_string())).await?;
                 }
             }
         }

@@ -2,15 +2,10 @@
 
 use base::WallMs;
 
-/// A per-signer nonce cursor enforcing HL's strictly-increasing-ms rule (HYPERLIQUID §4.4). The
-/// venue requires each agent's nonce to be strictly greater than the smallest of its 100
-/// most-recent nonces and within `(T − 2 days, T + 1 day)`; a fast MM can exhaust that 100-wide
-/// window on one agent, which is what motivates the multi-agent fan-out (§4.3).
-///
-/// The wall-clock ms is read at the control-plane edge and passed in — this type only guarantees
-/// strict monotonicity, bumping by one when issued more than once inside the same millisecond, and
-/// never regressing if the wall clock skews backwards. One cursor lives per agent on the action
-/// sender; it is single-owner mutable state, never shared across threads.
+/// A per-agent nonce cursor for HL's rule (HYPERLIQUID §4.4): each nonce must beat the smallest of
+/// the agent's last 100 and sit within `(T − 2d, T + 1d)`. Wall ms is passed in; this only
+/// guarantees strict monotonicity, bumping by one within a millisecond or under backward skew.
+/// Single-owner state, one per agent.
 pub struct Nonce {
     last: u64,
 }

@@ -1,9 +1,8 @@
-//! Error from the WS reader. Per-frame parse/normalize failures are handled defensively
-//! in the read loop (skipped, never fatal — CONVENTIONS §2); these surface only for the
-//! connection lifecycle.
+//! Error from the WS reader. Per-frame parse/normalize failures are skipped in the read loop,
+//! never fatal; these surface only for the connection lifecycle.
 
+use crate::errors::NormalizeError;
 use crate::errors::ParseError;
-use crate::normalize::NormalizeError;
 
 /// What can go wrong while reading the market-data feed.
 #[derive(thiserror::Error, Debug)]
@@ -18,5 +17,5 @@ pub enum WsError {
 
     /// The WebSocket transport failed; the caller reconnects.
     #[error("websocket transport: {0}")]
-    Transport(String),
+    Transport(#[from] tokio_tungstenite::tungstenite::Error),
 }

@@ -11,50 +11,52 @@ use crate::ModifyTarget;
 use crate::OrderAction;
 use crate::OrderWire;
 use crate::Tif;
-use crate::round_px;
-use crate::wire_decimal;
 
-/// Map one instrument's [`OrderPlan`] into the HL [`L1Action`]s that realize it. The plan is
-/// already per-asset and grouped (cancels, then requotes, then places — OMS §4), so each venue
-/// action becomes exactly one signed L1 action; coalescing across instruments into the fewest
-/// signed sends is the action sender's job (WP-5). Quotes go out `Alo` (post-only, CONVENTIONS §9);
-/// requotes target the resting order **by cloid**, since the OMS works in cloid-space until
-/// reconciliation maps cloids to oids.
-pub fn translate(asset: AssetId, plan: &OrderPlan) -> Vec<L1Action> {
-    plan.actions().iter().map(|action| one(asset, action)).collect()
-}
+impl L1Action {
+    /// Map one instrument's [`OrderPlan`] into the L1 actions that realize it, one per venue action
+    /// in plan order; coalescing across instruments is the action sender's job. Quotes go out `Alo`,
+    /// and requotes target the resting order **by cloid** (the OMS works in cloid-space).
+    pub fn translate(asset: AssetId, plan: &OrderPlan) -> Vec<Self> {
+        plan.actions()
+            .iter()
+            .map(|action| Self::from_venue(asset, action))
+            .collect()
+    }
 
-fn one(asset: AssetId, action: &VenueAction) -> L1Action {
-    match action {
-        VenueAction::Place(orders) => {
-            L1Action::Order(OrderAction::new(orders.iter().map(|o| wire(asset, o)).collect()))
+    fn from_venue(asset: AssetId, action: &VenueAction) -> Self {
+        match action {
+            VenueAction::Place(orders) => {
+                Self::Order(OrderAction::new(orders.iter().map(|o| OrderWire::alo(asset, o)).collect()))
+            }
+            VenueAction::Cancel(oids) => Self::Cancel(CancelAction::new(oids.iter().map(|o| (asset.index(), o.get())))),
+            VenueAction::CancelByCloid(cloids) => Self::CancelByCloid(CancelByCloidAction::new(
+                cloids.iter().map(|c| (asset.index(), OrderWire::cloid_hex(*c))),
+            )),
+            VenueAction::BatchModify(orders) => Self::BatchModify(BatchModifyAction::new(
+                orders
+                    .iter()
+                    .map(|o| (ModifyTarget::Cloid(OrderWire::cloid_hex(o.cloid())), OrderWire::alo(asset, o))),
+            )),
         }
-        VenueAction::Cancel(oids) => L1Action::Cancel(CancelAction::new(oids.iter().map(|o| (asset.index(), o.get())))),
-        VenueAction::CancelByCloid(cloids) => {
-            L1Action::CancelByCloid(CancelByCloidAction::new(cloids.iter().map(|c| (asset.index(), cloid_hex(*c)))))
-        }
-        VenueAction::BatchModify(orders) => L1Action::BatchModify(BatchModifyAction::new(
-            orders
-                .iter()
-                .map(|o| (ModifyTarget::Cloid(cloid_hex(o.cloid())), wire(asset, o))),
-        )),
     }
 }
 
-/// One `PlaceOrder` → an `Alo` order wire for `asset`, carrying its cloid.
-fn wire(asset: AssetId, order: &PlaceOrder) -> OrderWire {
-    OrderWire::new(
-        asset.index(),
-        order.side().is_buy(),
-        wire_decimal(round_px(order.exec().price().mantissa(), order.side().is_buy())),
-        wire_decimal(order.exec().qty().mantissa()),
-        order.reduce_only(),
-        Tif::Alo,
-        Some(cloid_hex(order.cloid())),
-    )
-}
+impl OrderWire {
+    /// One `PlaceOrder` → an `Alo` order wire for `asset`, carrying its cloid.
+    fn alo(asset: AssetId, order: &PlaceOrder) -> Self {
+        Self::new(
+            asset.index(),
+            order.side().is_buy(),
+            Self::decimal(Self::round_px(order.exec().price().mantissa(), order.side().is_buy())),
+            Self::decimal(order.exec().qty().mantissa()),
+            order.reduce_only(),
+            Tif::Alo,
+            Some(Self::cloid_hex(order.cloid())),
+        )
+    }
 
-/// A cloid as the venue's `0x`-prefixed, zero-padded 128-bit hex (`Cloid::to_raw` shape).
-fn cloid_hex(cloid: Cloid) -> String {
-    format!("0x{:032x}", cloid.get())
+    /// A cloid as the venue's `0x`-prefixed, zero-padded 128-bit hex (`Cloid::to_raw` shape).
+    pub(crate) fn cloid_hex(cloid: Cloid) -> String {
+        format!("0x{:032x}", cloid.get())
+    }
 }

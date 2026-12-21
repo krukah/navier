@@ -2,6 +2,8 @@
 
 use serde::Serialize;
 
+use crate::Cancel;
+
 /// A `cancel` action (HYPERLIQUID §5): `{type:"cancel", cancels:[{a,o}]}`. Many cancels ride one
 /// action (1 IP request, N address requests).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -16,13 +18,7 @@ impl CancelAction {
     pub fn new(cancels: impl IntoIterator<Item = (u32, u64)>) -> Self {
         Self {
             kind: "cancel",
-            cancels: cancels.into_iter().map(|(a, o)| Cancel { a, o }).collect(),
+            cancels: cancels.into_iter().map(|(a, o)| Cancel::new(a, o)).collect(),
         }
     }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-struct Cancel {
-    a: u32,
-    o: u64,
 }

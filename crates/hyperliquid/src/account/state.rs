@@ -1,6 +1,5 @@
-use serde::Deserialize;
-
-use crate::account::AccountPosition;
+use crate::Info;
+use crate::account::{AccountPosition, RawState};
 use crate::errors::MetaError;
 
 /// Account margin summary plus open positions.
@@ -62,99 +61,43 @@ impl AccountState {
     }
 }
 
-#[derive(Deserialize)]
-struct Raw {
-    #[serde(rename = "marginSummary")]
-    margin_summary: Margin,
-    withdrawable: String,
-    #[serde(rename = "crossMaintenanceMarginUsed", default)]
-    cross_maintenance_margin_used: String,
-    #[serde(rename = "assetPositions")]
-    asset_positions: Vec<AssetPosition>,
+impl AccountState {
+    /// Parse a `clearinghouseState` response body (strings → `f64`).
+    pub fn parse(body: &str) -> Result<Self, MetaError> {
+        Ok(Self::from(serde_json::from_str::<RawState>(body)?))
+    }
 }
 
-#[derive(Deserialize)]
-struct Margin {
-    #[serde(rename = "accountValue")]
-    account_value: String,
-    #[serde(rename = "totalMarginUsed", default)]
-    total_margin_used: String,
-    #[serde(rename = "totalNtlPos", default)]
-    total_ntl_pos: String,
+impl From<RawState> for AccountState {
+    fn from(raw: RawState) -> Self {
+        Self {
+            account_value: raw.margin_summary.account_value.parse().unwrap_or(0.0),
+            withdrawable: raw.withdrawable.parse().unwrap_or(0.0),
+            maintenance_margin: raw.cross_maintenance_margin_used.parse().unwrap_or(0.0),
+            total_margin_used: raw.margin_summary.total_margin_used.parse().unwrap_or(0.0),
+            total_ntl_pos: raw.margin_summary.total_ntl_pos.parse().unwrap_or(0.0),
+            positions: raw
+                .asset_positions
+                .into_iter()
+                .map(|a| AccountPosition::from(a.position))
+                .collect(),
+        }
+    }
 }
 
-#[derive(Deserialize)]
-struct AssetPosition {
-    position: RawPosition,
-}
-
-#[derive(Deserialize)]
-struct RawPosition {
-    coin: String,
-    szi: String,
-    #[serde(rename = "unrealizedPnl")]
-    unrealized_pnl: String,
-    #[serde(rename = "entryPx", default)]
-    entry_px: String,
-    #[serde(rename = "positionValue", default)]
-    position_value: String,
-    #[serde(rename = "liquidationPx", default)]
-    liquidation_px: Option<String>,
-    #[serde(default)]
-    leverage: Leverage,
-    #[serde(rename = "maxLeverage", default)]
-    max_leverage: f64,
-}
-
-/// Per-position leverage object (`{type: "cross"|"isolated", value: n}`).
-#[derive(Deserialize, Default)]
-struct Leverage {
-    #[serde(default)]
-    value: f64,
-}
-
-/// Parse a `clearinghouseState` response body into an [`AccountState`] (strings → `f64`).
-pub fn parse_account_state(body: &str) -> Result<AccountState, MetaError> {
-    let raw: Raw = serde_json::from_str(body)?;
-    Ok(AccountState {
-        account_value: raw.margin_summary.account_value.parse().unwrap_or(0.0),
-        withdrawable: raw.withdrawable.parse().unwrap_or(0.0),
-        maintenance_margin: raw.cross_maintenance_margin_used.parse().unwrap_or(0.0),
-        total_margin_used: raw.margin_summary.total_margin_used.parse().unwrap_or(0.0),
-        total_ntl_pos: raw.margin_summary.total_ntl_pos.parse().unwrap_or(0.0),
-        positions: raw
-            .asset_positions
-            .into_iter()
-            .map(|a| {
-                let p = a.position;
-                AccountPosition::builder(p.coin, p.szi.parse().unwrap_or(0.0))
-                    .unrealized_pnl(p.unrealized_pnl.parse().unwrap_or(0.0))
-                    .entry_px(p.entry_px.parse().unwrap_or(0.0))
-                    .position_value(p.position_value.parse().unwrap_or(0.0))
-                    .liquidation_px(p.liquidation_px.and_then(|s| s.parse().ok()))
-                    .leverage(p.leverage.value)
-                    .max_leverage(p.max_leverage)
-                    .build()
-            })
-            .collect(),
-    })
-}
-
-/// Fetch and parse `clearinghouseState` for `user` from the `info` endpoint.
-pub async fn account_state(info_url: &str, user: &str) -> Result<AccountState, MetaError> {
-    let body = reqwest::Client::new()
-        .post(info_url)
-        .json(&serde_json::json!({ "type": "clearinghouseState", "user": user }))
-        .send()
-        .await?
-        .text()
-        .await?;
-    parse_account_state(&body)
+impl Info {
+    /// Fetch and parse `clearinghouseState` for `user`.
+    pub async fn account_state(&self, user: &str) -> Result<AccountState, MetaError> {
+        let body = self
+            .query(&serde_json::json!({ "type": "clearinghouseState", "user": user }))
+            .await?;
+        AccountState::parse(&body)
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::parse_account_state;
+    use super::AccountState;
 
     #[test]
     fn parses_margin_and_positions() {
@@ -170,7 +113,7 @@ mod tests {
                 }}
             ]
         }"#;
-        let s = parse_account_state(body).unwrap();
+        let s = AccountState::parse(body).unwrap();
         assert_eq!(s.account_value(), 999.09);
         assert_eq!(s.withdrawable(), 991.65);
         assert_eq!(s.maintenance_margin(), 10.0);
@@ -198,7 +141,7 @@ mod tests {
                 {"position": {"coin": "ETH", "szi": "-0.0434", "unrealizedPnl": "0.104"}}
             ]
         }"#;
-        let s = parse_account_state(body).unwrap();
+        let s = AccountState::parse(body).unwrap();
         assert_eq!(s.maintenance_margin(), 0.0);
         assert_eq!(s.margin_ratio(), 0.0_f64.max(0.0));
         let p = &s.positions()[0];
@@ -209,7 +152,7 @@ mod tests {
     #[test]
     fn flat_account_has_no_positions() {
         let body = r#"{"marginSummary":{"accountValue":"1000"},"withdrawable":"1000","assetPositions":[]}"#;
-        let s = parse_account_state(body).unwrap();
+        let s = AccountState::parse(body).unwrap();
         assert!(s.positions().is_empty());
         assert_eq!(s.account_value(), 1000.0);
         assert_eq!(s.effective_leverage(), 0.0);

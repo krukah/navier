@@ -12,8 +12,8 @@ use crate::UpdateLeverageAction;
 
 /// One L1 action, signed via the phantom-agent scheme (HYPERLIQUID §4.1, §5). Serializes
 /// **untagged** — exactly as the inner action's wire map — so the msgpack hashing preimage is the
-/// action itself (each variant already carries its `type` field). The translate layer (WP-4)
-/// produces these from `venue::OrderPlan`; the action sender (WP-5) signs and emits them.
+/// action itself (each variant already carries its `type` field). The translate layer produces
+/// these from `venue::OrderPlan`; the action sender signs and emits them.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(untagged)]
 pub enum L1Action {

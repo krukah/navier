@@ -5,7 +5,7 @@
 
 use anyhow::{Context, Result, bail};
 use base::{Cloid, WallClock};
-use hyperliquid::{AgentWallet, Tif, all_mids, place_order};
+use hyperliquid::{AgentWallet, Info, Tif};
 
 use crate::clock::SystemWall;
 use crate::session::{network_universe, take_network};
@@ -39,7 +39,6 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
     let agent_key = std::env::var("NAVIER_AGENT_KEY")
         .context("set NAVIER_AGENT_KEY to the approved agent private key (`navier agent --submit`)")?;
 
-    let info_url = format!("{}/info", network.rest_url());
     let universe = network_universe(network, std::slice::from_ref(&coin)).await?;
     let instrument = universe
         .instruments()
@@ -48,8 +47,11 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
         .context("coin not in universe")?;
 
     // Use the explicit limit when given; otherwise cross the mid by `slippage` for a marketable IOC.
-    let raw_px = if let Some(px) = flag_value(&args, "--px") { px.parse().context("--px must be a number")? } else {
-        let mid = *all_mids(&info_url)
+    let raw_px = if let Some(px) = flag_value(&args, "--px") {
+        px.parse().context("--px must be a number")?
+    } else {
+        let mid = *Info::new(network)
+            .all_mids()
             .await?
             .get(&coin)
             .context("coin mid missing from allMids")?;
@@ -85,9 +87,9 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
     let nonce = SystemWall.now_unix_ms().millis();
     let cloid = Cloid::new(u128::from(nonce));
     println!("\nsubmitting to {}/exchange …", network.rest_url());
-    let response =
-        place_order(&wallet, network, instrument.asset().index(), is_buy, px, sz, reduce_only, tif, cloid, nonce)
-            .await?;
+    let response = wallet
+        .place_order(instrument.asset().index(), is_buy, px, sz, reduce_only, tif, cloid, nonce)
+        .await?;
     println!("response: {response}");
     Ok(())
 }

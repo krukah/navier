@@ -1,5 +1,5 @@
 //! The Hyperliquid WebSocket protocol layer: the per-channel frame DTOs (book/bbo/trades/
-//! ctx/asset-ctx and the shared [`WsLevel`]), the message [`parse_message`] envelope, and
+//! ctx/asset-ctx and the shared [`WsLevel`]), the [`Inbound::parse`] envelope, and
 //! the subscription builders + [`Inbound`] dispatch.
 
 mod envelope;
@@ -18,9 +18,8 @@ mod ws_order;
 mod ws_trade;
 mod ws_user_fills;
 
-pub use envelope::*;
 pub use inbound::*;
-pub use subscribe::*;
+pub(crate) use subscribe::*;
 pub(crate) use subscription::*;
 pub(crate) use user_subscription::*;
 pub use ws_asset_ctx::*;

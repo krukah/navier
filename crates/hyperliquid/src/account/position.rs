@@ -1,5 +1,6 @@
-/// One open perp position from `clearinghouseState`. Built via `AccountPosition::builder`; the
-/// public surface is accessors.
+use crate::account::RawPosition;
+
+/// One open perp position from `clearinghouseState`; the public surface is accessors.
 pub struct AccountPosition {
     coin: String,
     szi: f64,
@@ -12,20 +13,6 @@ pub struct AccountPosition {
 }
 
 impl AccountPosition {
-    /// Start building from the two always-present fields; the `state` deserializer fills the rest.
-    pub(crate) fn builder(coin: String, szi: f64) -> PositionBuilder {
-        PositionBuilder(Self {
-            coin,
-            szi,
-            unrealized_pnl: 0.0,
-            entry_px: 0.0,
-            position_value: 0.0,
-            liquidation_px: None,
-            leverage: 0.0,
-            max_leverage: 0.0,
-        })
-    }
-
     /// The instrument symbol (e.g. `"ETH"`).
     pub fn coin(&self) -> &str {
         &self.coin
@@ -78,42 +65,18 @@ impl AccountPosition {
     }
 }
 
-/// Fluent builder for [`AccountPosition`] — keeps the deserializer's per-field wiring readable
-/// without an eight-argument constructor.
-pub(crate) struct PositionBuilder(AccountPosition);
-
-impl PositionBuilder {
-    pub(crate) fn unrealized_pnl(mut self, x: f64) -> Self {
-        self.0.unrealized_pnl = x;
-        self
-    }
-
-    pub(crate) fn entry_px(mut self, x: f64) -> Self {
-        self.0.entry_px = x;
-        self
-    }
-
-    pub(crate) fn position_value(mut self, x: f64) -> Self {
-        self.0.position_value = x;
-        self
-    }
-
-    pub(crate) fn liquidation_px(mut self, x: Option<f64>) -> Self {
-        self.0.liquidation_px = x;
-        self
-    }
-
-    pub(crate) fn leverage(mut self, x: f64) -> Self {
-        self.0.leverage = x;
-        self
-    }
-
-    pub(crate) fn max_leverage(mut self, x: f64) -> Self {
-        self.0.max_leverage = x;
-        self
-    }
-
-    pub(crate) fn build(self) -> AccountPosition {
-        self.0
+impl From<RawPosition> for AccountPosition {
+    /// Venue strings to `f64`; an unparseable field reads as `0` (no liquidation price as `None`).
+    fn from(raw: RawPosition) -> Self {
+        Self {
+            szi: raw.szi.parse().unwrap_or(0.0),
+            unrealized_pnl: raw.unrealized_pnl.parse().unwrap_or(0.0),
+            entry_px: raw.entry_px.parse().unwrap_or(0.0),
+            position_value: raw.position_value.parse().unwrap_or(0.0),
+            liquidation_px: raw.liquidation_px.and_then(|s| s.parse().ok()),
+            leverage: raw.leverage.value,
+            max_leverage: raw.max_leverage,
+            coin: raw.coin,
+        }
     }
 }

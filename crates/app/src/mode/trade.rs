@@ -117,7 +117,7 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
     vitals::serve(metrics_addr());
     {
         let user = account.clone();
-        let info_url = format!("{}/info", network.rest_url());
+        let info = hyperliquid::Info::new(network);
         // The poll is inventory's source of truth: every cycle it pushes each managed instrument's
         // authoritative `szi` onto the feedback ring (0 for any not currently held, so a flatten is
         // reflected), seeding the engine at startup and correcting drift across reconnects
@@ -132,7 +132,7 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
             let mut tick = tokio::time::interval(Duration::from_secs(3));
             loop {
                 tick.tick().await;
-                let state = match hyperliquid::account_state(&info_url, &user).await {
+                let state = match info.account_state(&user).await {
                     Ok(state) => state,
                     Err(error) => {
                         // Account gauges go stale on a failed poll; a run of these is what makes
@@ -191,12 +191,12 @@ pub(crate) async fn run(args: Vec<String>) -> Result<()> {
     // counter would zero on restart). Cumulative within the venue's most-recent-2000-fills window.
     {
         let user = account.clone();
-        let info_url = format!("{}/info", network.rest_url());
+        let info = hyperliquid::Info::new(network);
         tokio::spawn(async move {
             let mut tick = tokio::time::interval(Duration::from_secs(15));
             loop {
                 tick.tick().await;
-                match hyperliquid::fill_totals(&info_url, &user).await {
+                match info.fill_totals(&user).await {
                     Ok(totals) => {
                         vitals::metrics::realized_pnl(totals.realized_pnl());
                         vitals::metrics::fees(totals.fees());
@@ -293,8 +293,7 @@ async fn cancel_all_resting(
     agent_key: &str,
     universe: &base::Universe,
 ) -> Result<usize> {
-    let info_url = format!("{}/info", network.rest_url());
-    let orders = hyperliquid::open_orders(&info_url, account).await?;
+    let orders = hyperliquid::Info::new(network).open_orders(account).await?;
     if orders.is_empty() {
         return Ok(0);
     }
@@ -304,7 +303,7 @@ async fn cancel_all_resting(
         .collect();
     let wallet = AgentWallet::from_hex(agent_key, network)?;
     let nonce = SystemWall.now_unix_ms().millis();
-    hyperliquid::cancel_orders(&wallet, network, &cancels, nonce).await?;
+    wallet.cancel_orders(&cancels, nonce).await?;
     Ok(cancels.len())
 }
 
@@ -323,9 +322,9 @@ async fn set_leverage(
     let base = SystemWall.now_unix_ms().millis();
     for (i, instrument) in universe.instruments().iter().enumerate() {
         let lev = leverage.clamp(1, u32::from(instrument.max_leverage()));
-        let response =
-            hyperliquid::update_leverage(&wallet, network, instrument.asset().index(), cross, lev, base + i as u64)
-                .await?;
+        let response = wallet
+            .update_leverage(instrument.asset().index(), cross, lev, base + i as u64)
+            .await?;
         tracing::info!(coin = instrument.coin(), lev, cross, %response, "set leverage");
     }
     Ok(())

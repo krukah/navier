@@ -2,8 +2,8 @@
 //! poll. Venue-derived, so the figures survive a process restart (unlike a process-local counter).
 //! Control plane, never the hot path; venue decimal strings parsed to plain `f64` at the edge.
 
-use serde::Deserialize;
-
+use crate::Info;
+use crate::account::RawFill;
 use crate::errors::MetaError;
 
 /// Cumulative totals over the fills the venue returned: realized (closed) `PnL`, fees paid, traded
@@ -38,50 +38,35 @@ impl FillTotals {
     }
 }
 
-/// One `userFills` element — only the fields we total. REST stays tolerant (no
-/// `deny_unknown_fields`): the venue adds fill fields over time and a missing one must not blank the
-/// whole P&L poll.
-#[derive(Deserialize)]
-struct RawFill {
-    px: String,
-    sz: String,
-    fee: String,
-    #[serde(rename = "closedPnl", default)]
-    closed_pnl: String,
-}
-
-/// Parse a `userFills` response body (a JSON array) into [`FillTotals`].
-pub fn parse_fill_totals(body: &str) -> Result<FillTotals, MetaError> {
-    let raw: Vec<RawFill> = serde_json::from_str(body)?;
-    let mut totals = FillTotals::default();
-    for f in &raw {
-        let px: f64 = f.px.parse().unwrap_or(0.0);
-        let sz: f64 = f.sz.parse().unwrap_or(0.0);
-        totals.realized_pnl += f.closed_pnl.parse().unwrap_or(0.0);
-        totals.fees += f.fee.parse().unwrap_or(0.0);
-        totals.notional += px * sz;
+impl FillTotals {
+    /// Parse a `userFills` response body (a JSON array) into totals.
+    pub fn parse(body: &str) -> Result<Self, MetaError> {
+        let raw: Vec<RawFill> = serde_json::from_str(body)?;
+        let mut totals = Self::default();
+        for fill in &raw {
+            totals.realized_pnl += fill.closed_pnl();
+            totals.fees += fill.fee();
+            totals.notional += fill.notional();
+        }
+        totals.count = raw.len() as u64;
+        Ok(totals)
     }
-    totals.count = raw.len() as u64;
-    Ok(totals)
 }
 
-/// Fetch and total `userFills` for `user` from the `info` endpoint. The venue returns up to the most
-/// recent 2000 fills, so the totals are cumulative within that window — enough for a soak; an
-/// unbounded sum would page `userFillsByTime` (follow-up).
-pub async fn fill_totals(info_url: &str, user: &str) -> Result<FillTotals, MetaError> {
-    let body = reqwest::Client::new()
-        .post(info_url)
-        .json(&serde_json::json!({ "type": "userFills", "user": user }))
-        .send()
-        .await?
-        .text()
-        .await?;
-    parse_fill_totals(&body)
+impl Info {
+    /// Fetch and total `userFills` for `user`. The venue returns at most the latest 2000 fills, so
+    /// the totals are cumulative within that window; an unbounded sum would page `userFillsByTime`.
+    pub async fn fill_totals(&self, user: &str) -> Result<FillTotals, MetaError> {
+        let body = self
+            .query(&serde_json::json!({ "type": "userFills", "user": user }))
+            .await?;
+        FillTotals::parse(&body)
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::parse_fill_totals;
+    use super::FillTotals;
 
     #[test]
     fn totals_sum_fee_realized_and_notional() {
@@ -89,7 +74,7 @@ mod tests {
             {"coin":"ETH","px":"2000","sz":"0.5","fee":"0.10","closedPnl":"1.5","side":"B"},
             {"coin":"ETH","px":"2100","sz":"0.5","fee":"-0.04","closedPnl":"-0.5"}
         ]"#;
-        let t = parse_fill_totals(body).unwrap();
+        let t = FillTotals::parse(body).unwrap();
         assert_eq!(t.count(), 2);
         assert!((t.realized_pnl() - 1.0).abs() < 1e-9);
         assert!((t.fees() - 0.06).abs() < 1e-9);
@@ -98,7 +83,7 @@ mod tests {
 
     #[test]
     fn empty_fills_are_zero() {
-        let t = parse_fill_totals("[]").unwrap();
-        assert_eq!(t, super::FillTotals::default());
+        let t = FillTotals::parse("[]").unwrap();
+        assert_eq!(t, FillTotals::default());
     }
 }

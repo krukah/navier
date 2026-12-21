@@ -10,4 +10,8 @@ pub enum MetaError {
     /// The response was not the expected `meta` JSON shape.
     #[error("meta parse failed: {0}")]
     Parse(#[from] serde_json::Error),
+
+    /// The universe listed more assets than a `u32` asset index can name.
+    #[error("meta universe index overflows u32: {0}")]
+    AssetIndex(#[from] std::num::TryFromIntError),
 }

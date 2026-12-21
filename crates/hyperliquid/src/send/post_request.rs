@@ -3,6 +3,7 @@
 use serde::Serialize;
 
 use crate::ExchangeRequest;
+use crate::PostBody;
 
 /// The WS `post` frame: `{method:"post", id, request:{type:"action", payload:<ExchangeRequest>}}`
 /// (HYPERLIQUID §3.3). Preferred over REST `/exchange` — it skips the per-action TLS handshake, and
@@ -20,17 +21,12 @@ impl PostRequest {
         Self {
             method: "post",
             id,
-            request: PostBody {
-                kind: "action",
-                payload: action,
-            },
+            request: PostBody::action(action),
         }
     }
-}
 
-#[derive(Clone, Debug, Serialize)]
-struct PostBody {
-    #[serde(rename = "type")]
-    kind: &'static str,
-    payload: ExchangeRequest,
+    /// The serialized `post` frame for `request` under correlation `id`.
+    pub(crate) fn frame(id: u64, request: &ExchangeRequest) -> String {
+        serde_json::to_string(&Self::new(id, request.clone())).unwrap_or_default()
+    }
 }

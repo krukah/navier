@@ -47,7 +47,7 @@ pub(crate) fn archive(dir: String, out: String) -> Result<()> {
             let reader = BufReader::new(FrameDecoder::new(std::fs::File::open(&path)?));
             for line in reader.lines() {
                 let line = line?;
-                if let Ok(event) = hyperliquid::archive_book_event(&line, asset) {
+                if let Ok(event) = hyperliquid::ArchiveLine::decode(&line, asset) {
                     row(&mut w, &replay.observe(&event))?;
                     rows += 1;
                 }

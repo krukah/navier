@@ -1,4 +1,4 @@
-use hyperliquid::Signature;
+use crate::Signature;
 
 /// An SDK signature: minimal 0x-hex `r`/`s` and the `27`/`28` recovery id.
 #[derive(serde::Deserialize)]

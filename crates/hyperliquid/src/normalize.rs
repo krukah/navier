@@ -9,7 +9,7 @@ use crate::errors::NormalizeError;
 use crate::ws::{WsAssetCtx, WsBbo, WsBook, WsLevel, WsOrder, WsTrade, WsUserFills};
 
 /// One raw wire token (a side, cloid, or float decimal) awaiting normalization.
-struct WireToken<'a>(&'a str);
+struct WireToken<'src>(&'src str);
 
 impl WireToken<'_> {
     /// `"B"` → bid, `"A"` → ask.

@@ -72,12 +72,10 @@ impl Dag {
         let dir = self.crates();
         let mut actual: HashMap<String, BTreeSet<String>> = HashMap::new();
         let mut violations = Vec::new();
-
         let entries = match std::fs::read_dir(dir) {
             Ok(e) => e,
             Err(e) => return Err(vec![format!("cannot read {}: {e}", dir.display())]),
         };
-
         for entry in entries.flatten() {
             let manifest_path = entry.path().join("Cargo.toml");
             if !manifest_path.is_file() {
@@ -105,7 +103,6 @@ impl Dag {
                 .to_string();
             actual.insert(name, Self::dependencies(&parsed));
         }
-
         let workspace = actual.keys().cloned().collect::<BTreeSet<String>>();
         for (name, deps) in &actual {
             let Some(allowed) = Self::allowed(name) else {
@@ -122,7 +119,6 @@ impl Dag {
                 }
             }
         }
-
         if violations.is_empty() { Ok(()) } else { Err(violations) }
     }
 

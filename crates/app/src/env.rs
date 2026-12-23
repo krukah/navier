@@ -3,7 +3,7 @@ use crate::app_error::AppError;
 /// The secrets and identities read from the environment, never the CLI (so they stay out of shell
 /// history and the process list).
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Env {
+pub enum Env {
     MasterKey,
     AgentKey,
     AccountAddress,

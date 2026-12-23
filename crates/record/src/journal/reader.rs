@@ -6,13 +6,13 @@ use base::{AssetId, Cloid, Exec, Level, MonoInstant, Oid, Pxx, Qty, Side, WallMs
 
 use crate::stamps::Stamps;
 
-pub(crate) struct Reader<'a> {
-    bytes: &'a [u8],
+pub(crate) struct Reader<'bytes> {
+    bytes: &'bytes [u8],
     at: usize,
 }
 
-impl<'a> Reader<'a> {
-    pub(crate) fn new(bytes: &'a [u8]) -> Self {
+impl<'bytes> Reader<'bytes> {
+    pub(crate) fn new(bytes: &'bytes [u8]) -> Self {
         Self { bytes, at: 0 }
     }
 
@@ -103,7 +103,7 @@ impl<'a> Reader<'a> {
         &mut self.at
     }
 
-    const fn bytes(&self) -> &'a [u8] {
+    const fn bytes(&self) -> &'bytes [u8] {
         self.bytes
     }
 }

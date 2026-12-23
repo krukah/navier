@@ -1,8 +1,8 @@
+use crate::{AgentWallet, Network};
 use alloy_primitives::Address;
-use hyperliquid::{AgentWallet, Network};
 use serde::Serialize;
 
-use crate::sig::Sig;
+use super::sig::Sig;
 
 /// One golden vector: the signing inputs and the SDK's hash and per-network signatures.
 #[derive(serde::Deserialize)]
@@ -32,7 +32,6 @@ impl Vector {
             .map(|a| a.parse::<Address>().expect("vault address"));
         let hash = AgentWallet::action_hash(action, self.nonce(), vault, self.expires_after()).expect("hash");
         assert_eq!(format!("{hash:#x}"), self.connection_id(), "{} hash", self.name());
-
         for (network, expect) in [(Network::Mainnet, self.mainnet()), (Network::Testnet, self.testnet())] {
             let wallet = AgentWallet::from_hex(key, network).expect("wallet");
             let sig = wallet

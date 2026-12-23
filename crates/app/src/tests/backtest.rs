@@ -68,9 +68,7 @@ fn the_full_loop_quotes_then_fills_against_a_crossing_trade() {
     let mut ledger = Ledger::with_collateral(10_000.0);
     let fees = Fees::new(0.0001, 0.000_35);
     let margin = MarginModel::new(&Fixture::universe());
-
     let events = Backtest::simulate(&mut pipeline, &mut venue, &mut ledger, &fees, &margin, &mut source);
-
     assert_eq!(events, 3);
     let report = ledger.report(venue.placed(), 0.0001);
     assert!(report.placed() > 0, "the maker should have quoted");

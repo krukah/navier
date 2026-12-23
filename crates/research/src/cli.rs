@@ -161,7 +161,7 @@ impl Cli {
     }
 
     /// The argument following `name` in `rest`, if both are present.
-    fn flag_value<'a>(rest: &'a [String], name: &str) -> Option<&'a str> {
+    fn flag_value<'args>(rest: &'args [String], name: &str) -> Option<&'args str> {
         rest.iter()
             .position(|a| a == name)
             .and_then(|i| rest.get(i + 1))

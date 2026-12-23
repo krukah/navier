@@ -26,13 +26,13 @@ pub const DEFAULT_WEEK: [&str; 7] = [
 ];
 
 /// A VPIN bucket refit over Reservoir's daily fill files for a set of dates.
-pub struct Reservoir<'a> {
-    dates: &'a [&'a str],
+pub struct Reservoir<'dates> {
+    dates: &'dates [&'dates str],
 }
 
-impl<'a> Reservoir<'a> {
+impl<'dates> Reservoir<'dates> {
     /// A refit over `dates` (`YYYY-MM-DD`).
-    pub fn new(dates: &'a [&'a str]) -> Self {
+    pub fn new(dates: &'dates [&'dates str]) -> Self {
         Self { dates }
     }
 
@@ -94,20 +94,7 @@ impl<'a> Reservoir<'a> {
         }))
     }
 
-    const fn dates(&self) -> &'a [&'a str] {
+    const fn dates(&self) -> &'dates [&'dates str] {
         self.dates
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn bucket_usd_halves_and_divides_by_fifty() {
-        // 7 days, $700B both-sides ⇒ one-sided $350B ⇒ $50B/day ⇒ /50 = $1B bucket.
-        assert!((Reservoir::bucket_usd(700e9, 7) - 1e9).abs() < 1e-3);
-        // Halving is real: doubling the both-sides input doubles the bucket.
-        assert!((Reservoir::bucket_usd(1400e9, 7) - 2e9).abs() < 1e-3);
     }
 }

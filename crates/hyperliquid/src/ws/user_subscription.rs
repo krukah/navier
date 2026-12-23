@@ -7,14 +7,14 @@ use crate::ws::Subscribe;
 /// The inner object for a per-address user-channel subscribe (`orderUpdates`/`userFills`): keyed
 /// by `user` (our address), not `coin`.
 #[derive(Serialize)]
-pub(crate) struct UserSubscription<'a> {
+pub(crate) struct UserSubscription<'wire> {
     #[serde(rename = "type")]
-    kind: &'a str,
-    user: &'a str,
+    kind: &'wire str,
+    user: &'wire str,
 }
 
-impl<'a> UserSubscription<'a> {
-    fn message(kind: &'a str, user: &'a str) -> String {
+impl<'wire> UserSubscription<'wire> {
+    fn message(kind: &'wire str, user: &'wire str) -> String {
         Subscribe::message(Self { kind, user })
     }
 

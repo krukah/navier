@@ -56,7 +56,6 @@ fn replayed_session_drives_the_reference_maker_to_an_order_plan() {
     let journal = Fixture::reference_journal();
     let mut source = sim::JournalSource::open(journal.as_slice()).unwrap();
     let clock = source.clock();
-
     // One maker rung per side, $1 off the microprice; generous risk/budget so nothing clamps.
     let (px, qty, usd) = (Fixture::px, Fixture::qty, Fixture::usd);
     let maker = MicroPricer::new(
@@ -70,7 +69,6 @@ fn replayed_session_drives_the_reference_maker_to_an_order_plan() {
         Limits::new(500, qty("100"), usd("1000000"), qty("100")),
         Oms::new(px("0.01"), qty("0.001")),
     );
-
     // Replay the recorded events through the full loop, advancing the engine clock from the
     // virtual clock the source drives — exactly the live tick boundaries.
     let mut plans = BTreeMap::new();
@@ -79,7 +77,6 @@ fn replayed_session_drives_the_reference_maker_to_an_order_plan() {
         // only the final tick (mark known) clears the risk price-sanity gate and quotes.
         plans = pipeline.on_events(std::slice::from_ref(&event), clock.now());
     }
-
     let plan = plans.get(&BTC).expect("a plan for BTC once the mark is known");
     assert_eq!(Fixture::placed(plan), 2, "a two-sided maker quote reached the OrderPlan");
     assert_eq!(pipeline.position(BTC), SignedQty::zero()); // no fills replayed → still flat

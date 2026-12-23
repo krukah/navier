@@ -7,6 +7,9 @@ mod iter_sample;
 mod sample_rx;
 mod sample_tx;
 
+#[cfg(test)]
+mod tests;
+
 pub use drain::*;
 pub use iter_sample::*;
 pub use sample_rx::*;

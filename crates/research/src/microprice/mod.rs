@@ -7,5 +7,8 @@
 mod series;
 mod sweep;
 
+#[cfg(test)]
+mod tests;
+
 pub use series::*;
 pub use sweep::*;

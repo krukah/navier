@@ -27,7 +27,6 @@ async fn main() -> std::io::Result<()> {
     } else {
         "wss://api.hyperliquid-testnet.xyz/ws"
     };
-
     let (mut ws, _) = connect_async(url).await.expect("connect");
     let mut subs = vec![
         format!(r#"{{"type":"l2Book","coin":"{coin}"}}"#),
@@ -47,7 +46,6 @@ async fn main() -> std::io::Result<()> {
     let mut out = std::io::stdout().lock();
     let mut err = std::io::stderr().lock();
     writeln!(err, "subscribed {} channels on {net}/{coin}; capturing …", subs.len())?;
-
     let mut seen: HashSet<String> = HashSet::new();
     let want = if user.is_some() { 6 } else { 4 };
     let deadline = tokio::time::sleep(Duration::from_secs(30));

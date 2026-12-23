@@ -49,7 +49,6 @@ mod microprice_maker {
         let inv = InventoryView::new(&[]);
         let mut out = IntentBuf::new();
         MicroPricer::two_rung(Fixture::px(0.0)).on_features(&snap, &inv, &mut out);
-
         // 2 rungs per side → 4 intents; bids at 99 and 98, asks at 101 and 102.
         assert_eq!(out.len(), 4);
         let bids: Vec<_> = out

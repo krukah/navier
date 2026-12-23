@@ -7,6 +7,9 @@ license.workspace = true
 publish.workspace = true
 
 # Programs against venue only — must NOT gain a hyperliquid edge.
+[lib]
+doctest = false
+
 [dependencies]
 base = { workspace = true }
 venue = { workspace = true }

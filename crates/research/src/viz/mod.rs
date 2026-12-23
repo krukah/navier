@@ -24,6 +24,9 @@ mod stat;
 mod theme;
 mod vpin;
 
+#[cfg(test)]
+mod tests;
+
 pub use anchor::*;
 pub use canvas::*;
 pub use cvd::*;

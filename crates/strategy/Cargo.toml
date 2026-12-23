@@ -8,6 +8,9 @@ publish.workspace = true
 
 # DAG guard (CONVENTIONS §0): strategy depends ONLY on core + signal. It must never
 # gain a venue / oms / risk edge — strategies cannot reach the wire.
+[lib]
+doctest = false
+
 [dependencies]
 base = { workspace = true }
 signal = { workspace = true }

@@ -8,6 +8,9 @@ mod reservoir;
 mod sample;
 mod session;
 
+#[cfg(test)]
+mod tests;
+
 pub use fit::*;
 pub use microprice::*;
 pub use reservoir::*;

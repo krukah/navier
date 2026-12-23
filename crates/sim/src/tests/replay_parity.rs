@@ -6,8 +6,8 @@
 use std::fs;
 use std::path::PathBuf;
 
+use crate::{JournalSource, Replay};
 use serde_json::Value;
-use sim::{JournalSource, Replay};
 
 /// The committed reference fixtures and their comparison tolerance.
 struct Fixture;
@@ -30,11 +30,9 @@ fn harness_trajectory_matches_the_cross_language_contract() {
     let journal = fs::read(Fixture::dir().join("reference.journal")).unwrap();
     let expected: Value =
         serde_json::from_slice(&fs::read(Fixture::dir().join("reference.expected.json")).unwrap()).unwrap();
-
     let mut source = JournalSource::open(journal.as_slice()).unwrap();
     let rows = Replay::new().run(&mut source);
     assert_eq!(rows.len() as u64, expected["frames"].as_u64().unwrap());
-
     // The first row is the seed snapshot: its closed-form fair value is the parity contract.
     let first = &rows[0];
     let fs_exp = &expected["first_snapshot"];
@@ -43,7 +41,6 @@ fn harness_trajectory_matches_the_cross_language_contract() {
     Fixture::approx(first.imbalance().unwrap(), fs_exp["imbalance"].as_f64().unwrap());
     Fixture::approx(first.microprice().unwrap(), fs_exp["microprice"].as_f64().unwrap());
     Fixture::approx(first.depth_imbalance().unwrap(), fs_exp["depth_imbalance_l5_rho0_5"].as_f64().unwrap());
-
     // The funding context is carried by the trajectory once the asset-ctx event replays.
     let ctx_exp = &expected["asset_ctx"];
     let last = rows.last().unwrap();

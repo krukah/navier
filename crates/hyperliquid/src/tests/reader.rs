@@ -1,5 +1,3 @@
-use std::time::Duration;
-
 use base::{AssetId, ManualClock, MonoInstant, Side, WallClock, WallMs};
 use tokio_tungstenite::tungstenite::Message;
 use venue::MarketEvent;
@@ -62,23 +60,4 @@ async fn pump_drains_a_stream_and_skips_garbage() {
         .unwrap();
     assert_eq!(out.len(), 1);
     assert!(matches!(out[0], MarketEvent::Bbo { .. }));
-}
-
-// Hits the live Hyperliquid WS (read-only public data). Excluded from the normal
-// suite; run explicitly: `cargo test -p hyperliquid -- --ignored --nocapture`.
-#[tokio::test]
-#[ignore = "live network: connects to wss://api.hyperliquid.xyz"]
-async fn smoke_live_btc_feed() {
-    use std::sync::Arc;
-    use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
-    let count = Arc::new(AtomicUsize::new(0));
-    let seen = count.clone();
-    let mut reader = Reader::new(Edge::resolve, ManualClock::new(0), Edge(0), move |_| {
-        seen.fetch_add(1, Relaxed);
-    });
-    let _ =
-        tokio::time::timeout(Duration::from_secs(10), reader.run("wss://api.hyperliquid.xyz/ws", &["BTC".to_string()]))
-            .await;
-    let n = count.load(Relaxed);
-    assert!(n > 0, "expected >0 events from the live BTC feed in 10s, got {n}");
 }

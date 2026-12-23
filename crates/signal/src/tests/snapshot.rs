@@ -44,7 +44,6 @@ fn derived_signals_read_neutral_until_attached_then_project() {
     assert_eq!(bare.ofi(AssetId::new(0)), 0.0);
     assert_eq!(bare.vpin(AssetId::new(0)), None);
     assert_eq!(bare.sigma(AssetId::new(0), Horizon::Quote), None);
-
     let features = [Features::default()
         .with_ofi(1.5)
         .with_vpin(Some(0.4))

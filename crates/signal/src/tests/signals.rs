@@ -186,15 +186,12 @@ mod ofi {
         let mut ofi = Ofi::new();
         ofi.update(Some(Fixture::lvl(100.0, 5.0)), Some(Fixture::lvl(101.0, 3.0)), MonoInstant::new(1)); // seed → 0
         assert!((ofi.ofi(MonoInstant::new(1), ALL) - 0.0).abs() <= 1e-9);
-
         // Bid size +3 at the same price; ask unchanged ⇒ e = +3.
         ofi.update(Some(Fixture::lvl(100.0, 8.0)), Some(Fixture::lvl(101.0, 3.0)), MonoInstant::new(2));
         assert!((ofi.ofi(MonoInstant::new(2), ALL) - 3.0).abs() <= 1e-9);
-
         // Best ask moves down 101→100.5 ⇒ new supply −q^a = −4; bid unchanged ⇒ e = −4.
         ofi.update(Some(Fixture::lvl(100.0, 8.0)), Some(Fixture::lvl(100.5, 4.0)), MonoInstant::new(3));
         assert!((ofi.ofi(MonoInstant::new(3), ALL) - (-1.0)).abs() <= 1e-9); // 3 − 4
-
         // Best bid moves down 100→99 ⇒ demand pulled −q^b⁻ = −8; ask unchanged ⇒ e = −8.
         ofi.update(Some(Fixture::lvl(99.0, 6.0)), Some(Fixture::lvl(100.5, 4.0)), MonoInstant::new(4));
         assert!((ofi.ofi(MonoInstant::new(4), ALL) - (-9.0)).abs() <= 1e-9); // −1 − 8

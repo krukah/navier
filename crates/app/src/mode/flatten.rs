@@ -30,7 +30,6 @@ impl Flatten {
         let agent_key = Env::AgentKey.read()?;
         let account = Env::AccountAddress.read()?;
         let mut out = std::io::stdout().lock();
-
         let state = session.info().account_state(&account).await?;
         let szi = state
             .positions()
@@ -41,7 +40,6 @@ impl Flatten {
             writeln!(out, "no open {coin} position — nothing to flatten")?;
             return Ok(());
         }
-
         // Short → buy to close; long → sell to close. Size is the absolute position.
         let is_buy = szi < 0.0;
         let size = szi.abs();
@@ -62,7 +60,6 @@ impl Flatten {
             instrument.price(mid * (1.0 - slippage)).down()?
         };
         let sz = instrument.qty(size).nearest()?;
-
         writeln!(out, "network:  {network:?}")?;
         writeln!(out, "account:  {account}")?;
         writeln!(out, "position: {coin} szi={szi}")?;
@@ -77,7 +74,6 @@ impl Flatten {
             writeln!(out, "\n(dry run — re-run with --submit to send to {}/exchange)", network.rest_url())?;
             return Ok(());
         }
-
         let wallet = AgentWallet::from_hex(&agent_key, network)?;
         let nonce = SystemWall.now_unix_ms().millis();
         let cloid = Cloid::new(u128::from(nonce));

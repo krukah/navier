@@ -7,7 +7,7 @@ use crate::token::Token;
 
 /// Why a subcommand stopped. Every failure the binary can report, each carrying its typed cause.
 #[derive(thiserror::Error)]
-pub(crate) enum AppError {
+pub enum AppError {
     #[error("usage: {}", .0.usage())]
     Usage(Command),
     #[error("set {} to {}", .var.name(), .var.purpose())]

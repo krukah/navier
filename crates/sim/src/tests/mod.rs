@@ -6,6 +6,8 @@ mod fixture;
 mod journal;
 mod ledger;
 mod model;
+mod reference_journal;
 mod replay;
+mod replay_parity;
 mod report;
 mod sim_venue;

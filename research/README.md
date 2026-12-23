@@ -12,7 +12,7 @@ the committed parity fixture and the capture script.
 ## Layout
 
 - [`fixtures/`](./fixtures/) — the committed reference session: `reference.journal` (byte-reproducible
-  from `crates/sim/tests/reference_journal.rs`), `reference.expected.json`, `reference.signals.csv`.
+  from `crates/sim/src/tests/reference_journal.rs`), `reference.expected.json`, `reference.signals.csv`.
   Read by both the Rust parity gate and the `research` crate's tests.
 - [`capture.sh`](./capture.sh) — records the public mainnet WS to a journal (wraps `navier record`;
   no signing — inside the BUILD.md stop line).

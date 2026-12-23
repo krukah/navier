@@ -2,7 +2,7 @@
 //! reconstructs its book, and checks the best-level microprice and structural invariants against
 //! committed expected values. Both are byte-reproducible from this code, so the format cannot
 //! drift silently; the `research` crate relies on this anchor. After an intentional change,
-//! regenerate (never hand-edit) with `REGEN_FIXTURE=1 cargo test -p sim --test reference_journal`.
+//! regenerate (never hand-edit) with `REGEN_FIXTURE=1 cargo test -p sim reference_journal`.
 
 use std::fs;
 use std::path::PathBuf;
@@ -53,7 +53,6 @@ impl Fixture {
             SegmentHeader::new(MonoInstant::new(1_000), WallMs::new(1_700_000_000_000)),
         )
         .unwrap();
-
         let snapshot = L2SnapshotRecord::new(
             Self::stamps(1_001),
             AssetId::new(0),
@@ -70,7 +69,6 @@ impl Fixture {
         );
         w.append(kind::L2_SNAPSHOT, L2SnapshotRecord::SCHEMA_VERSION, &snapshot.encode())
             .unwrap();
-
         let trade = TradeRecord::new(
             Self::stamps(1_002),
             AssetId::new(0),
@@ -79,7 +77,6 @@ impl Fixture {
         );
         w.append(kind::TRADE, TradeRecord::SCHEMA_VERSION, &trade.encode())
             .unwrap();
-
         let bbo = BboRecord::new(
             Self::stamps(1_003),
             AssetId::new(0),
@@ -87,7 +84,6 @@ impl Fixture {
             Some(Self::lvl(10_050_000_000, 100_000_000)),
         );
         w.append(kind::BBO, BboRecord::SCHEMA_VERSION, &bbo.encode()).unwrap();
-
         let ctx = AssetCtxRecord::new(
             Self::stamps(1_004),
             AssetId::new(0),
@@ -97,7 +93,6 @@ impl Fixture {
         );
         w.append(kind::ASSET_CTX, AssetCtxRecord::SCHEMA_VERSION, &ctx.encode())
             .unwrap();
-
         w.flush().unwrap();
         buf
     }
@@ -109,7 +104,6 @@ impl Fixture {
         let mut book = Book::new();
         let mut first_snapshot: Option<Value> = None;
         let mut last_ctx: Option<Value> = None;
-
         let (_, mut reader) = JournalReader::open(bytes).unwrap();
         while let Some(frame) = reader.next_frame().unwrap() {
             match frame.tag() {
@@ -145,7 +139,6 @@ impl Fixture {
                 _ => {}
             }
         }
-
         json!({
             "frames": counts.0 + counts.1 + counts.2 + counts.3,
             "counts": {
@@ -168,21 +161,17 @@ impl Fixture {
 fn reference_journal_reconstructs_and_matches_the_parity_contract() {
     let canonical = Fixture::canonical_journal();
     let want = Fixture::expected(&canonical);
-
     if std::env::var_os("REGEN_FIXTURE").is_some() {
         fs::write(Fixture::journal_path(), &canonical).unwrap();
         fs::write(Fixture::expected_path(), format!("{}\n", serde_json::to_string_pretty(&want).unwrap())).unwrap();
     }
-
     // The committed fixture is byte-identical to what this code produces — so it is
     // reproducible and cannot rot silently against the format.
     let on_disk = fs::read(Fixture::journal_path()).unwrap();
     assert_eq!(on_disk, canonical, "committed journal drifted; rerun with REGEN_FIXTURE=1");
-
     // The committed expected values match a fresh reconstruction.
     let committed: Value = serde_json::from_slice(&fs::read(Fixture::expected_path()).unwrap()).unwrap();
     assert_eq!(committed, want, "committed expected.json drifted; rerun with REGEN_FIXTURE=1");
-
     // Reconstruct from the on-disk bytes and assert the structural invariants a reader
     // must hold: a clean, sorted, uncrossed book whose microprice sits inside the touch.
     let (_, mut reader) = JournalReader::open(on_disk.as_slice()).unwrap();
@@ -202,14 +191,12 @@ fn reference_journal_reconstructs_and_matches_the_parity_contract() {
             _ => {}
         }
     }
-
     assert!(!book.is_crossed());
     assert!(book.bids().windows(2).all(|w| w[0].price() > w[1].price()));
     assert!(book.asks().windows(2).all(|w| w[0].price() < w[1].price()));
     let (bid, ask) = (book.best_bid().unwrap(), book.best_ask().unwrap());
     let micro = microprice.unwrap();
     assert!(bid.price().as_f64() <= micro && micro <= ask.price().as_f64());
-
     // The microprice the gate pins is the first snapshot's reconstructed weighted mid.
     Fixture::approx(micro, committed["first_snapshot"]["microprice"].as_f64().unwrap());
 }

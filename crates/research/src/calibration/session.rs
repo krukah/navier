@@ -18,13 +18,13 @@ const NOTE: &str = "vpin_bucket_usd replaces SubstrateConfig.vpin_bucket; n=50, 
 OFI β (§4.4) and microprice g(I,S) (§2.3) are appended from the signals CSV when one is given.";
 
 /// A borrowed run of journal records — a whole session, or one asset's slice of it.
-pub struct Session<'a> {
-    recs: Vec<&'a Record>,
+pub struct Session<'recs> {
+    recs: Vec<&'recs Record>,
 }
 
-impl<'a> Session<'a> {
+impl<'recs> Session<'recs> {
     /// The session over every record, in event order.
-    pub fn new(recs: &'a [Record]) -> Self {
+    pub fn new(recs: &'recs [Record]) -> Self {
         Self {
             recs: recs.iter().collect(),
         }
@@ -33,7 +33,7 @@ impl<'a> Session<'a> {
     /// Per-asset calibration over the whole session (calibrate.py `calibrate`).
     pub fn report(&self) -> Value {
         let span = self.span_seconds();
-        let mut by_asset: BTreeMap<u32, Session<'a>> = BTreeMap::new();
+        let mut by_asset: BTreeMap<u32, Session<'recs>> = BTreeMap::new();
         for r in self.recs().iter().copied() {
             by_asset
                 .entry(r.asset().index())
@@ -135,31 +135,11 @@ impl<'a> Session<'a> {
         })
     }
 
-    const fn recs(&self) -> &[&'a Record] {
+    const fn recs(&self) -> &[&'recs Record] {
         self.recs.as_slice()
     }
 
-    fn recs_mut(&mut self) -> &mut Vec<&'a Record> {
+    fn recs_mut(&mut self) -> &mut Vec<&'recs Record> {
         &mut self.recs
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn market_data_calibration_over_reference() {
-        let fixtures = concat!(env!("CARGO_MANIFEST_DIR"), "/../../research/fixtures");
-        let recs = Record::load(format!("{fixtures}/reference.journal")).unwrap();
-        let report = Session::new(&recs).report();
-        let assets = report["assets"].as_object().unwrap();
-        assert_eq!(assets.keys().collect::<Vec<_>>(), ["0"]);
-        let btc = &assets["0"];
-        assert_eq!(btc["trade_count"].as_u64(), Some(1));
-        assert!((btc["trade_notional_usd"].as_f64().unwrap() - 100.5).abs() < 1e-6);
-        assert!(report["span_seconds"].as_f64().unwrap() > 0.0);
-        assert!(btc["vpin_bucket_usd"].as_f64().unwrap() > 0.0);
-        assert!(btc["mid_samples"].as_u64().unwrap() >= 2);
     }
 }

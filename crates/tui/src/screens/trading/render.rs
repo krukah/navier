@@ -27,14 +27,12 @@ impl TradingState {
             .constraints([Constraint::Percentage(42), Constraint::Percentage(58)])
             .split(area);
         self.order_form().render(frame, cols[0]);
-
         let right = Layout::default()
             .direction(Direction::Vertical)
             .constraints([Constraint::Percentage(55), Constraint::Percentage(45)])
             .split(cols[1]);
         self.render_positions(frame, right[0], snapshot, mids);
         self.render_resting(frame, right[1], resting);
-
         if self.mode() == Mode::Confirm {
             self.render_confirm(frame, area);
         }

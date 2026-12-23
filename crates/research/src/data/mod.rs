@@ -8,6 +8,9 @@ mod signal_column;
 mod signal_csv;
 mod stream;
 
+#[cfg(test)]
+mod tests;
+
 pub use lake::*;
 pub use record::*;
 pub(crate) use rows::*;

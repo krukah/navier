@@ -3,13 +3,13 @@ use base::MonoInstant;
 use crate::float::Float;
 
 /// A sampled `(time, equity)` series, and the risk statistics read off it.
-pub(crate) struct EquityCurve<'a>(&'a [(MonoInstant, f64)]);
+pub(crate) struct EquityCurve<'series>(&'series [(MonoInstant, f64)]);
 
-impl<'a> EquityCurve<'a> {
+impl<'series> EquityCurve<'series> {
     pub(crate) const NS_PER_SEC: u64 = 1_000_000_000;
     const SECS_PER_YEAR: f64 = 365.0 * 24.0 * 3600.0;
 
-    pub(crate) fn new(series: &'a [(MonoInstant, f64)]) -> Self {
+    pub(crate) fn new(series: &'series [(MonoInstant, f64)]) -> Self {
         Self(series)
     }
 

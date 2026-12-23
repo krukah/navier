@@ -17,7 +17,6 @@ fn folds_a_session_into_the_feature_buffers() {
     );
     sub.apply_funding(BTC, Pxx::from_mantissa(10_025_000_000), Pxx::from_mantissa(10_030_000_000), 1_250);
     let (fair, features) = sub.materialize(MonoInstant::new(3));
-
     // Closed-form: microprice of the seeded touch (0.6·100.5 + 0.4·100.0 = 100.3).
     assert!((fair[0].microprice().unwrap() - 100.3).abs() <= 1e-9);
     // Derived: a buy-aggressor trade of 1.5 lifts CVD; funding mark is carried.

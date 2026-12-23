@@ -8,6 +8,7 @@ mod normalize;
 mod reader;
 mod send;
 mod signing;
+mod signing_golden;
 mod translate;
 mod wire;
 mod ws;

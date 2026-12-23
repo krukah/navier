@@ -10,6 +10,14 @@ publish.workspace = true
 # decoder (the same one `sim` uses — not a second implementation) and the signal-output CSV
 # `app` emits. Heavy columnar/DB deps (polars, duckdb) are added per-module below and are
 # deliberately absent from every live-path crate.
+[lib]
+doctest = false
+
+[[bin]]
+name = "research"
+path = "src/main.rs"
+test = false
+
 [dependencies]
 base = { workspace = true }
 record = { workspace = true }

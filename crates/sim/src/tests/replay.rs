@@ -12,7 +12,6 @@ mod feature_row {
         let drifted = Fx::row(100, 100.3 + 1e-10);
         assert!(row.parity_eq(&drifted, 1e-9)); // within ε_sig
         assert!(!row.parity_eq(&drifted, 0.0)); // not bit-exact
-
         let moved = Fx::row(99, 100.3); // a fixed-point field differs
         assert!(!row.parity_eq(&moved, 1.0)); // no tolerance for fixed-point
     }

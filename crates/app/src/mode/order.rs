@@ -37,7 +37,6 @@ impl Order {
         let tif = if args.has("--alo") { Tif::Alo } else { Tif::Ioc };
         let slippage = args.number("--slippage")?.unwrap_or(0.02);
         let agent_key = Env::AgentKey.read()?;
-
         let universe = session.universe_of(std::slice::from_ref(&coin)).await?;
         let instrument = universe
             .instruments()
@@ -58,7 +57,6 @@ impl Order {
             instrument.price(raw_px).down()?
         };
         let sz = instrument.qty(size).nearest()?;
-
         let mut out = std::io::stdout().lock();
         writeln!(out, "network:  {network:?}")?;
         writeln!(
@@ -77,7 +75,6 @@ impl Order {
             writeln!(out, "\n(dry run — re-run with --submit to send to {}/exchange)", network.rest_url())?;
             return Ok(());
         }
-
         let wallet = AgentWallet::from_hex(&agent_key, network)?;
         let nonce = SystemWall.now_unix_ms().millis();
         let cloid = Cloid::new(u128::from(nonce));

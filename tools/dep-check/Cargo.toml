@@ -8,6 +8,9 @@ publish.workspace = true
 
 # Tooling crate: the layering check cargo-deny cannot do. It reads the
 # workspace manifests and asserts no crate depends on a crate above it in the DAG.
+[lib]
+doctest = false
+
 [dependencies]
 toml = { workspace = true }
 

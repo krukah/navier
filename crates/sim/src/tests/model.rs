@@ -87,7 +87,6 @@ mod maker_fill {
     fn fills_only_after_the_queue_ahead_clears() {
         // Resting bid at 100, 5.0 ahead of us, our size 3.0.
         let mut order = MakerFill::new(Side::Bid, Fx::px(100.0), Fx::qty(5.0), Fx::qty(3.0));
-
         // A sell of 4.0 into the bid clears 4.0 of the queue — no fill for us yet.
         assert_eq!(order.on_trade(Side::Ask, Fx::exec(100.0, 4.0)), Fx::qty(0.0));
         // Next sell of 3.0: clears the last 1.0 of queue, fills 2.0 of our 3.0.

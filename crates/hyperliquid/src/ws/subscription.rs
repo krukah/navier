@@ -6,14 +6,14 @@ use crate::ws::Subscribe;
 
 /// The inner object of a per-coin market-data subscribe.
 #[derive(Serialize)]
-pub(crate) struct Subscription<'a> {
+pub(crate) struct Subscription<'wire> {
     #[serde(rename = "type")]
-    kind: &'a str,
-    coin: &'a str,
+    kind: &'wire str,
+    coin: &'wire str,
 }
 
-impl<'a> Subscription<'a> {
-    fn message(kind: &'a str, coin: &'a str) -> String {
+impl<'wire> Subscription<'wire> {
+    fn message(kind: &'wire str, coin: &'wire str) -> String {
         Subscribe::message(Self { kind, coin })
     }
 

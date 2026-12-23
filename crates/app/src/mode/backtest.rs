@@ -79,7 +79,6 @@ impl Backtest {
             .iter()
             .map(base::Instrument::asset)
             .collect::<Vec<AssetId>>();
-
         // Placeholder ladder + risk/budget/oms — proves the loop, not a calibrated strategy.
         let (px, qty, usd) = (Pxx::from_f64, Qty::from_f64, Notional::from_f64);
         let params = MmParams::new(px(0.5), px(0.5), 3, qty(0.01), px(0.0));
@@ -88,21 +87,18 @@ impl Backtest {
         let limits = Limits::new(500, qty(100.0), usd(1_000_000.0), qty(100.0));
         let oms = Oms::new(px(0.01), qty(0.001));
         let mut pipeline = Pipeline::with_config(vec![maker], budget, limits, oms, config);
-
         // Placeholder fees (the maker rate's sign is unverified against HL) and 5ms each-way latency.
         let maker_rate = 0.0001;
         let fees = Fees::new(maker_rate, 0.000_35);
         let mut venue = SimVenue::new(self.fill(), Latency::new(5_000_000, 5_000_000));
         let mut ledger = Ledger::with_collateral(self.collateral());
         let margin = MarginModel::new(&universe);
-
         let file = std::fs::File::open(self.path()).map_err(|source| AppError::Read {
             path: self.path().clone(),
             source,
         })?;
         let mut source = JournalSource::open(BufReader::new(file))?;
         let events = Self::simulate(&mut pipeline, &mut venue, &mut ledger, &fees, &margin, &mut source);
-
         let mut stdout = std::io::stdout().lock();
         writeln!(
             stdout,

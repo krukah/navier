@@ -295,13 +295,11 @@ mod outcome {
     fn parse_response_extracts_id_and_classifies_each_status() {
         let resting = r#"{"channel":"post","data":{"id":42,"response":{"type":"action","payload":{"status":"ok","response":{"type":"order","data":{"statuses":[{"resting":{"oid":777}}]}}}}}}"#;
         assert_eq!(Outcome::parse_response(resting), (Some(42), vec![Outcome::Resting(777)]));
-
         let rejected = r#"{"channel":"post","data":{"id":7,"response":{"payload":{"status":"ok","response":{"type":"order","data":{"statuses":[{"error":"Price must be divisible by tick size."}]}}}}}}"#;
         assert_eq!(
             Outcome::parse_response(rejected),
             (Some(7), vec![Outcome::Rejected("Price must be divisible by tick size.".to_string())])
         );
-
         assert_eq!(Outcome::parse_response("not json"), (None, Vec::new()));
     }
 }

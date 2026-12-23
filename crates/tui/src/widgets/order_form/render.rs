@@ -22,7 +22,6 @@ impl OrderFormState {
             self.select_row(FormField::ReduceOnly, "reduce", self.reduce_only().label()),
             Line::from(""),
         ];
-
         for err in self.errors() {
             lines.push(Line::from(Span::styled(format!("• {err}"), Style::default().fg(Color::Red))));
         }
@@ -33,7 +32,6 @@ impl OrderFormState {
             };
             lines.push(Line::from(Span::styled(text, Style::default().fg(color))));
         }
-
         let border = if self.focused() {
             Style::default().fg(Color::Cyan)
         } else {

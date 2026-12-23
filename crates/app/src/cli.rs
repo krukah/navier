@@ -5,13 +5,13 @@ use crate::cli_args::CliArgs;
 use crate::command::Command;
 
 /// The `navier` command line: a subcommand name and its arguments.
-pub(crate) struct Cli {
+pub struct Cli {
     command: Option<Command>,
     args: CliArgs,
 }
 
 impl Cli {
-    pub(crate) fn from_env() -> Self {
+    pub fn from_env() -> Self {
         let mut args = std::env::args().skip(1);
         let command = args.next().as_deref().and_then(Command::parse);
         Self {
@@ -21,7 +21,7 @@ impl Cli {
     }
 
     /// Run the subcommand, or print the usage when none was recognized.
-    pub(crate) async fn run(self) -> Result<(), AppError> {
+    pub async fn run(self) -> Result<(), AppError> {
         let Self { command, args } = self;
         match command {
             Some(command) => command.run(args).await,

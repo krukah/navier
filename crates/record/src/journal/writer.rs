@@ -5,10 +5,10 @@ use base::{AssetId, Cloid, Exec, Level, Oid, Pxx, Qty, Side, WallMs};
 
 use crate::stamps::Stamps;
 
-pub(crate) struct Writer<'a>(&'a mut Vec<u8>);
+pub(crate) struct Writer<'buf>(&'buf mut Vec<u8>);
 
-impl<'a> Writer<'a> {
-    pub(crate) fn new(buf: &'a mut Vec<u8>) -> Self {
+impl<'buf> Writer<'buf> {
+    pub(crate) fn new(buf: &'buf mut Vec<u8>) -> Self {
         Self(buf)
     }
 

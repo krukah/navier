@@ -5,6 +5,9 @@
 mod transitions;
 mod validate;
 
+#[cfg(test)]
+mod tests;
+
 use base::Universe;
 
 use crate::widgets::input::InputState;

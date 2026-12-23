@@ -3,7 +3,7 @@
 
 #[test]
 fn workspace_respects_the_dependency_dag() {
-    if let Err(violations) = dep_check::Dag::workspace().check() {
+    if let Err(violations) = crate::Dag::workspace().check() {
         panic!("navier dependency-direction violations ({}):\n  - {}", violations.len(), violations.join("\n  - "));
     }
 }

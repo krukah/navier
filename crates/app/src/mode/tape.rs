@@ -42,7 +42,6 @@ impl Tape {
                 }
             }
         });
-
         let mut out = std::io::stdout().lock();
         let mut engine = Engine::new();
         let mut last: HashMap<AssetId, (i64, i64)> = HashMap::new();

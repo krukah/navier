@@ -25,7 +25,7 @@ impl Otlp {
     /// `None` leaves tracing untouched: traces are off, or there is no tokio runtime to batch on.
     pub(crate) fn layer<S>() -> Option<OpenTelemetryLayer<S, opentelemetry_sdk::trace::Tracer>>
     where
-        S: Subscriber + for<'a> LookupSpan<'a>,
+        S: Subscriber + for<'span> LookupSpan<'span>,
     {
         let endpoint = std::env::var("OTEL_EXPORTER_OTLP_ENDPOINT").ok()?;
         if tokio::runtime::Handle::try_current().is_err() {

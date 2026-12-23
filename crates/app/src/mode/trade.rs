@@ -95,7 +95,6 @@ impl Trade {
         let (feedback_tx, feedback_rx) = FeedbackTx::ring(1024);
         let feedback_tx: SharedFeedback = Arc::new(Mutex::new(feedback_tx));
         let (action_tx, action_rx) = tokio::sync::mpsc::channel(256);
-
         let execution = Execution::new(AgentWallet::from_hex(self.agent_key(), network)?, SystemWall, action_tx);
         // A venue rejection loops the refused cloid back so the OMS re-places that rung.
         let reject_feedback = Arc::clone(&feedback_tx);
@@ -104,7 +103,6 @@ impl Trade {
                 let _ = tx.push(EngineFeedback::Reject(cloid));
             }
         });
-
         let assets = self
             .universe()
             .instruments()
@@ -118,7 +116,6 @@ impl Trade {
         let pipeline =
             Pipeline::with_config(vec![maker], self.config().budget(), self.config().limits(), oms, self.substrate()?);
         let spinner = Spinner::new(pipeline, MonoClock::new());
-
         vitals::Prometheus::serve(Session::metrics_addr());
         tokio::spawn(Self::poll_account(
             self.session(),
@@ -130,7 +127,6 @@ impl Trade {
         self.spawn_reader(ingress_tx);
         Self::spawn_engine(spinner, ingress_rx, feedback_rx, egress_tx);
         self.spawn_control_plane(execution, egress_rx);
-
         // Run until Ctrl-C, then cancel every resting order so a killed process leaves no orphans
         // (the dead-man's switch is volume-gated and off on a fresh account).
         tokio::select! {

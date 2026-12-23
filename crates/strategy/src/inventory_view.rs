@@ -10,13 +10,13 @@ use crate::inventory::Inventory;
 /// reduce-only / target-inventory behavior, but only own fills (via the OMS loopback) move
 /// actual inventory. An asset outside the buffer reads as flat.
 #[derive(Clone, Copy)]
-pub struct InventoryView<'a> {
-    inventories: &'a [Inventory],
+pub struct InventoryView<'held> {
+    inventories: &'held [Inventory],
 }
 
-impl<'a> InventoryView<'a> {
+impl<'held> InventoryView<'held> {
     /// Assemble the view over the engine's `inventories` buffer (indexed by `AssetId`).
-    pub fn new(inventories: &'a [Inventory]) -> Self {
+    pub fn new(inventories: &'held [Inventory]) -> Self {
         Self { inventories }
     }
 
@@ -34,7 +34,7 @@ impl<'a> InventoryView<'a> {
         self.get(asset).and_then(Inventory::basis)
     }
 
-    const fn inventories(&self) -> &'a [Inventory] {
+    const fn inventories(&self) -> &'held [Inventory] {
         self.inventories
     }
 }

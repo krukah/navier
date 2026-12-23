@@ -1,10 +1,10 @@
-use hyperliquid::{
+use crate::{
     BatchModifyAction, CancelAction, CancelByCloidAction, L1Action, ModifyTarget, OrderAction, OrderWire,
     ScheduleCancelAction, Tif, UpdateIsolatedMarginAction, UpdateLeverageAction,
 };
 
-use crate::dummy::Dummy;
-use crate::vector::Vector;
+use super::dummy::Dummy;
+use super::vector::Vector;
 
 const FIXTURE: &str = include_str!("../golden/l1_vectors.json");
 const CLOID: &str = "0x00000000000000000000000000000001";

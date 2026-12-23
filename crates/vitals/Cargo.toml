@@ -9,6 +9,9 @@ publish.workspace = true
 # A foundational infra crate, like `base`: depends only on `base` (for the engine clock
 # instant) and the telemetry third-party set. The hot-path SPSC sample ring reuses `rtrb`,
 # the same primitive `engine` uses for the ingress ring.
+[lib]
+doctest = false
+
 [dependencies]
 base = { workspace = true }
 tracing = { workspace = true }

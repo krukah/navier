@@ -101,12 +101,10 @@ mod strategy {
         let snap = Snapshot::new(&fair, MonoInstant::new(1));
         let inv = InventoryView::new(&[]);
         let mut out = IntentBuf::new();
-
         let mut quoter = AnchorQuoter {
             size: Qty::from_mantissa(100_000_000),
         };
         quoter.on_features(&snap, &inv, &mut out);
-
         assert_eq!(out.len(), 1);
         let intent = out.iter().next().unwrap();
         // Microprice of the seed book is 100.3 (0.6·100.5 + 0.4·100.0).

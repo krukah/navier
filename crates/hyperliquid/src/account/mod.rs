@@ -15,6 +15,9 @@ mod raw_position;
 mod raw_state;
 mod state;
 
+#[cfg(test)]
+mod tests;
+
 pub use fills::*;
 pub use open_order::*;
 pub use position::*;

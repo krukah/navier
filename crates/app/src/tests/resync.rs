@@ -61,7 +61,6 @@ impl Link {
 #[tokio::test]
 async fn book_recovers_cleanly_from_the_snapshot_after_a_forced_disconnect() {
     let mut engine = Engine::new();
-
     // Session 1: connect, seed, then the one-sided update lands right as the link drops.
     for event in Link::session(&[SNAP_PRE, BBO_ONE_SIDED]).await {
         engine.apply(event);
@@ -69,14 +68,12 @@ async fn book_recovers_cleanly_from_the_snapshot_after_a_forced_disconnect() {
     let degraded = engine.book(BTC).expect("seeded from the first snapshot");
     assert!(degraded.best_ask().is_none(), "ask side emptied before the disconnect");
     assert_eq!(degraded.mid(), None, "no fair value while degraded — the engine must not quote");
-
     // Forced disconnect: the stream ended; the supervisor reconnects and re-subscribes.
     // Session 2: the reconnect's first l2Book is a full isSnapshot at the moved market.
     for event in Link::session(&[SNAP_POST]).await {
         engine.apply(event);
     }
     let book = engine.book(BTC).expect("still present after reseed");
-
     // Both sides are whole again, fair value is restored, and the book is clean.
     assert!(!book.is_crossed());
     assert_eq!(book.best_bid().unwrap().price().as_f64(), 105_000.0);
@@ -84,7 +81,6 @@ async fn book_recovers_cleanly_from_the_snapshot_after_a_forced_disconnect() {
     assert_eq!(book.mid(), Some(105_000.5));
     assert_eq!(book.bids().len(), 2);
     assert_eq!(book.asks().len(), 2);
-
     // No level from before the gap survived the reseed — the snapshot is authoritative.
     let stale = [104_250.5, 104_250.0, 104_249.0, 104_251.0, 104_252.0];
     assert!(

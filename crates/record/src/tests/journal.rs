@@ -75,7 +75,6 @@ mod recorder {
         recorder.record(&trade, WallMs::new(9)).unwrap();
         recorder.flush().unwrap();
         let bytes = recorder.into_inner();
-
         let (_, mut reader) = JournalReader::open(bytes.as_slice()).unwrap();
         let first = reader.next_frame().unwrap().unwrap();
         assert_eq!(first.tag(), kind::L2_SNAPSHOT);

@@ -3,4 +3,6 @@
 
 mod backtest;
 mod calibration;
+mod resync;
+mod spin_loop;
 mod trade_config;

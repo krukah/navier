@@ -4,7 +4,7 @@ use crate::mode::{Agent, Backtest, Config, Faucet, Flatten, Order, Probe, Record
 
 /// One `navier` subcommand.
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Command {
+pub enum Command {
     Tape,
     Record,
     Replay,
